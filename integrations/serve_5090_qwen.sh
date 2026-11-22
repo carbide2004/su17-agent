@@ -29,6 +29,11 @@ export CUDA_VISIBLE_DEVICES="$uuid" HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 PYTH
 export XDG_CACHE_HOME="$run/cache" HF_HOME="$run/cache/hf" VLLM_CACHE_ROOT="$run/cache/vllm"
 export TRITON_CACHE_DIR="$run/cache/triton" VLLM_NO_USAGE_STATS=1
 export PATH="$run/venv/bin:$PATH"
+# Triton 3.7 bundles a CUDA 13.1 Blackwell assembler; R570 cannot load its cubins.
+ptxas="$run/venv/lib/python3.12/site-packages/nvidia/cuda_nvcc/bin/ptxas"
+[[ -x $ptxas && -O $ptxas ]]
+export TRITON_PTXAS_BLACKWELL_PATH="$ptxas" VLLM_USE_DEEP_GEMM=0
+export TRITON_CACHE_DIR="$run/cache/triton-cu129"
 headers="$run/python-headers/Python-3.12.15"
 if [[ -f $headers/Include/Python.h && -f $headers/pyconfig.h ]]; then
     export CPATH="$headers/Include:$headers${CPATH:+:$CPATH}"
