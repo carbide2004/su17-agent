@@ -30,6 +30,19 @@ class SitlBody:
         self.poll, self.stale = poll_seconds, stale_seconds
         self._serial = asyncio.Lock()
 
+    async def wait_ready(self, timeout):
+        deadline = asyncio.get_running_loop().time() + timeout
+        while True:
+            data = self._status()
+            if data is not None:
+                if data.get('ready') is True:
+                    return self._decode(data)
+                if data.get('mode') in ('stopped', 'failsafe'):
+                    raise Rejected('SITL stopped before it was ready')
+            if asyncio.get_running_loop().time() >= deadline:
+                raise TimeoutError('SITL did not become ready')
+            await asyncio.sleep(self.poll)
+
     def _read(self, path, limit):
         if path.resolve(strict=True) != path:
             raise Rejected('symbolic links are not allowed in the exchange')

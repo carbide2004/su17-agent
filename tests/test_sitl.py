@@ -68,6 +68,17 @@ class TestSitlBody(unittest.IsolatedAsyncioTestCase):
         receipt = await asyncio.wait_for(task, 1.)
         self.assertEqual((receipt.action_id, receipt.finished_ns, receipt.settled), ('a1', 129, True))
 
+    async def test_wait_for_ready_or_stop(self):
+        self.publish(ready=False, mode='starting')
+        waiting = asyncio.create_task(self.client.wait_ready(.4))
+        await asyncio.sleep(.01)
+        self.assertFalse(waiting.done())
+        self.publish()
+        self.assertTrue((await waiting).position_hold_confirmed)
+        self.publish(ready=False, mode='failsafe')
+        with self.assertRaisesRegex(Rejected, 'before it was ready'):
+            await self.client.wait_ready(.4)
+
     async def test_stale_state_removes_authority(self):
         old = time.time() - 20
         os.utime(self.root / 'status.json', (old, old))

@@ -22,6 +22,8 @@ async def run(args):
     # Reserve the audit filename before sending the first body request.
     with args.audit.open('x', encoding='utf-8') as output:
         try:
+            if args.wait_ready > 0:
+                await body.wait_ready(args.wait_ready)
             result = await runner.run(args.task)
             print(json.dumps(result, ensure_ascii=False, allow_nan=False), flush=True)
             return 0 if result['status'] == 'completed' else 2
@@ -40,6 +42,8 @@ def main():
     p.add_argument('--task-timeout', type=float, default=90.)
     p.add_argument('--model-timeout', type=float, default=15.)
     p.add_argument('--body-timeout', type=float, default=8.)
+    p.add_argument('--wait-ready', type=float, default=0., metavar='SECONDS',
+                   help='Wait for SITL to confirm it is ready before sending the task')
     return asyncio.run(run(p.parse_args()))
 
 
