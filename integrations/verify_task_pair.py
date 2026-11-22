@@ -34,6 +34,8 @@ def verify(path, exchange, tool):
         meta = record['frame']
         raw = exchange / 'frames' / ident
         h = hashlib.sha256((raw / 'rgb.jpg').read_bytes()).hexdigest()
+        if record.get('jpeg_sha256') != h:
+            raise ValueError(f'{ident}: archived JPEG does not match the audit')
         if (raw / 'depth.f32le').stat().st_size != meta['width'] * meta['height'] * 4:
             raise ValueError(f'{ident}: depth shape does not match captured RGB')
         request_context = [e['context'] for e in events if e['event'] == 'model_request'

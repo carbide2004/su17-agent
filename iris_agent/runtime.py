@@ -373,8 +373,9 @@ class Agent:
                                                                     frame.camera_to_local[0][2]))
             task.image_frame = frame.id
             metadata = frame.metadata()
-            task.facts[frame.id] = dict(frame=metadata, jpeg_sha256=hashlib.sha256(frame.image_jpeg).hexdigest())
-            return dict(status='succeeded', frame=metadata, evidence_id=frame.id)
+            digest = hashlib.sha256(frame.image_jpeg).hexdigest()
+            task.facts[frame.id] = dict(frame=metadata, jpeg_sha256=digest)
+            return dict(status='succeeded', frame=metadata, evidence_id=frame.id, jpeg_sha256=digest)
         if name == 'measure':
             frame = task.frames[args['frame_id']]
             result = dict(status='succeeded', evidence_id=call_id,
