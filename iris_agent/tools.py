@@ -37,8 +37,20 @@ TOOLS = (
 )
 
 
-def schemas(allowed):
-    return deepcopy([t for t in TOOLS if t["function"]["name"] in allowed])
+def schemas(allowed, *, settled_actions=None):
+    output = deepcopy([t for t in TOOLS if t["function"]["name"] in allowed])
+    for tool in output:
+        function = tool['function']
+        p = function['parameters']
+        if function['name'] == 'observe' and settled_actions is not None:
+            if settled_actions:
+                p['properties']['after_action_id']['enum'] = list(settled_actions)
+            else:
+                del p['properties']['after_action_id']
+        for name, spec in p['properties'].items():
+            if name not in p['required']:
+                p['properties'][name] = {'anyOf': [spec, {'type': 'null'}], 'default': None}
+    return output
 
 
 def _validate(value, schema):
@@ -63,9 +75,16 @@ def parse_call(call, allowed):
     if not isinstance(name, str) or name not in allowed:
         raise ValueError("tool not enabled")
     schema = next(t["function"]["parameters"] for t in TOOLS if t["function"]["name"] == name)
-    if (not isinstance(args, dict) or not set(schema["required"]) <= set(args) <= set(schema["properties"])
-            or not all(_validate(v, schema["properties"][k]) for k, v in args.items())):
-        raise ValueError("invalid tool arguments")
+    if not isinstance(args, dict) or not set(args) <= set(schema["properties"]):
+        raise ValueError("tool arguments contain unrecognized fields")
+    # Some tool decoders emit null for omitted optional arguments.
+    args = {k: v for k, v in args.items() if v is not None or k in schema["required"]}
+    missing = set(schema["required"]) - set(args)
+    if missing:
+        raise ValueError("missing argument: " + ", ".join(sorted(missing)))
+    for k, v in args.items():
+        if not _validate(v, schema["properties"][k]):
+            raise ValueError(f"invalid argument: {k}")
     if any(k in args and not (args[k][0] < args[k][2] and args[k][1] < args[k][3])
            for k in ("roi", "reference_roi")):
         raise ValueError("ROI must have positive width and height")

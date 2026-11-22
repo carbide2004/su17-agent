@@ -289,20 +289,27 @@ class Agent:
                     allowed.discard('look')
                 if task.uses['observations'] >= task.limits.observations:
                     allowed.discard('observe')
+                if not task.frames:
+                    allowed.difference_update(('measure', 'recall', 'list_observations'))
                 context = self._snapshot(task, state)
                 frame = task.frames.get(task.image_frame)
                 task.image_frame = None
+                definitions = schemas(allowed, settled_actions=tuple(task.actions))
                 task.uses['model_calls'] += 1
                 self._log(task, 'model_request', context=context, enabled=sorted(allowed))
                 phase = 'model'
-                answer = await self._race(task, lambda: self._model(task, context, schemas(allowed),
+                answer = await self._race(task, lambda: self._model(task, context, definitions,
                                                                     frame.image_jpeg if frame else None),
                                           task.limits.model_seconds)
                 call_id = f"c{task.uses['model_calls']}"
                 try:
                     name, args = parse_call(answer, allowed)
                 except ValueError as exc:
-                    task.last = dict(call_id=call_id, status='rejected', reason=str(exc))
+                    candidate = answer.get('name') if isinstance(answer, dict) else None
+                    tool = candidate if isinstance(candidate, str) and candidate in allowed else None
+                    task.last = dict(call_id=call_id, status='rejected', reason=str(exc), tool=tool)
+                    if tool is not None and isinstance(answer.get('arguments'), dict):
+                        self._log(task, 'tool_requested', tool=tool, call_id=call_id, arguments=answer['arguments'])
                     self._log(task, 'tool_result', result=task.last)
                     continue
                 phase = 'body'
