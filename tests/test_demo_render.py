@@ -130,7 +130,8 @@ class TestDemoRender(unittest.TestCase):
                 count = sum(round(shot.duration * demo.FPS) for task in tasks for shot in task.shots)
                 self.assertEqual(command[command.index('-frames:v') + 1], str(count))
                 self.assertEqual(manifest.count('duration '), sum(len(task.shots) for task in tasks))
-                self.assertEqual(manifest.count('option framerate 24'), manifest.count('duration ') + 1)
+                self.assertEqual(manifest.count("file '"), manifest.count('duration ') + 1)
+                self.assertNotIn('option ', manifest)  # Ubuntu's ffmpeg 4.4 rejects concat options.
                 Path(command[-1]).write_bytes(b'test only: mocked ffmpeg output')
             run.side_effect = fake_encoder
             duration = demo.render(tasks, demo.Layout(font, 0), 'ffmpeg', output, preview)

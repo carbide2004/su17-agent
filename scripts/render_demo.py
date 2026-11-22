@@ -318,7 +318,7 @@ class Layout:
         scale = min(w / photo.width, h / photo.height)
         sw, sh = max(1, round(photo.width * scale)), max(1, round(photo.height * scale))
         left, top = x + (w - sw) // 2, y + (h - sh) // 2
-        image.paste(photo.resize((sw, sh), Image.Resampling.LANCZOS), (left, top))
+        image.paste(photo.resize((sw, sh), getattr(Image, 'Resampling', Image).LANCZOS), (left, top))
         for i, (x1, y1, x2, y2) in enumerate(shot.boxes):
             coords = (left + min(sw - 1, round(x1 * sw)), top + min(sh - 1, round(y1 * sh)),
                       left + min(sw - 1, round(x2 * sw)), top + min(sh - 1, round(y2 * sh)))
@@ -413,9 +413,8 @@ def render(tasks, layout, ffmpeg, output, preview):
                 layout.shot(task, shot, index).save(root / name)
                 count = round(shot.duration * FPS)
                 frames += count
-                # A 24 Hz time base preserves the rounded per-card duration.
-                manifest += [f"file '{name}'\noption framerate {FPS}", f'duration {count / FPS:.8f}']
-        manifest.append(f"file '{name}'\noption framerate {FPS}")
+                manifest += [f"file '{name}'", f'duration {count / FPS:.8f}']
+        manifest.append(f"file '{name}'")
         (root / 'events.txt').write_text('\n'.join(manifest) + '\n', encoding='ascii')
         staged_mp4 = root / 'video.mp4'
         staged_preview = root / f'preview{preview.suffix.lower()}'
