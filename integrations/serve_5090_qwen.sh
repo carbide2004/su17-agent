@@ -54,6 +54,7 @@ exec timeout --signal=INT --kill-after=15s 1500s "$run/venv/bin/vllm" serve "$mo
     --tensor-parallel-size 1 --enforce-eager --gpu-memory-utilization 0.92 \
     --max-model-len 8192 --max-num-seqs 1 --kv-cache-dtype fp8 \
     --attention-backend TRITON_ATTN --mm-encoder-attn-backend TORCH_SDPA \
+    --kernel-config '{"linear_backend_per_quant":{"nvfp4_w4a4":"cutlass"}}' \
     --limit-mm-per-prompt '{"image":1,"video":0}' \
     --chat-template "$model/chat_template.jinja" \
     --enable-auto-tool-choice --tool-call-parser qwen3_coder --reasoning-parser qwen3 \
