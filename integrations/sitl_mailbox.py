@@ -223,7 +223,9 @@ class SitlMailbox:
             self.complete(error="PX4 has not confirmed airborne position hold")
             return
         self.deadline_ns = self.stamp + (4 * SECOND if operation == "capture" else 5 * SECOND)
-        self.wall_deadline_ns = monotonic_ns() + 7 * SECOND
+        # Isaac can run well below real time when it shares the host with inference.
+        # Simulation deadlines still bound exposure and motion; wall time catches stalls.
+        self.wall_deadline_ns = monotonic_ns() + 45 * SECOND
         if operation == "capture":
             after = req["after_ns"]
             if type(after) is not int or not 0 <= after <= self.stamp or req["pose_epoch"] != self.epoch:
