@@ -32,7 +32,7 @@ export PATH="$run/venv/bin:$PATH"
 # Triton 3.7 bundles a CUDA 13.1 Blackwell assembler; R570 cannot load its cubins.
 ptxas="$run/venv/lib/python3.12/site-packages/nvidia/cuda_nvcc/bin/ptxas"
 [[ -x $ptxas && -O $ptxas ]]
-export TRITON_PTXAS_BLACKWELL_PATH="$ptxas" VLLM_USE_DEEP_GEMM=0
+export TRITON_PTXAS_BLACKWELL_PATH="$ptxas" VLLM_USE_DEEP_GEMM=0 VLLM_USE_FLASHINFER_SAMPLER=0
 export TRITON_CACHE_DIR="$run/cache/triton-cu129"
 headers="$run/python-headers/Python-3.12.15"
 if [[ -f $headers/Include/Python.h && -f $headers/pyconfig.h ]]; then
@@ -53,6 +53,7 @@ exec timeout --signal=INT --kill-after=15s 1500s "$run/venv/bin/vllm" serve "$mo
     --served-model-name iris-qwen --host 127.0.0.1 --port "$port" \
     --tensor-parallel-size 1 --enforce-eager --gpu-memory-utilization 0.92 \
     --max-model-len 8192 --max-num-seqs 1 --kv-cache-dtype fp8 \
+    --attention-backend TRITON_ATTN --mm-encoder-attn-backend TORCH_SDPA \
     --limit-mm-per-prompt '{"image":1,"video":0}' \
     --chat-template "$model/chat_template.jinja" \
     --enable-auto-tool-choice --tool-call-parser qwen3_coder --reasoning-parser qwen3 \
