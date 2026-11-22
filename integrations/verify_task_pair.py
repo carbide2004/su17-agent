@@ -50,6 +50,8 @@ def verify(path, exchange, tool):
         result = dict(measurement=proof, frame=captures[proof['frame_id']])
     else:
         actions = {r['action_id']: r for r in results if r['tool'] == 'look' and r.get('settled')}
+        if len(actions) != 1 or not any(abs(a['actual_yaw_delta_deg'] + 20) <= 3 for a in actions.values()):
+            raise ValueError(f'{path.name}: expected one confirmed turn of approximately -20 degrees')
         proof = next(((capture, actions[action]) for ident, capture in captures.items()
                       if ident in refs and (action := requests[capture['call_id']]['arguments'].get('after_action_id'))
                       in actions and capture['frame']['stamp_ns'] > actions[action]['finished_ns']), None)

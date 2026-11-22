@@ -244,6 +244,8 @@ class Agent:
         memory = dict(observations=known, evidence=list(task.facts))
         if measurements:
             memory['measurements'] = measurements
+        if task.actions:
+            memory['settled_actions'] = [deepcopy(task.facts[a]) for a in task.actions]
         return dict(task_id=task.id, user_instruction=task.instruction, user_answers=task.answers[:],
                     state=self._state_dict(body), active_action=task.active_action,
                     memory=memory, last_tool=deepcopy(task.last),
@@ -434,7 +436,10 @@ class Agent:
                 raise _UnverifiedMotion
             task.actions[action] = receipt
             result = dict(status='succeeded', action_id=action, evidence_id=action,
-                          finished_ns=receipt.finished_ns, heading_deg=receipt.heading_deg, settled=True)
+                          finished_ns=receipt.finished_ns, initial_heading_deg=s.heading_deg,
+                          heading_deg=receipt.heading_deg, requested_yaw_delta_deg=args['yaw_delta_deg'],
+                          actual_yaw_delta_deg=(receipt.heading_deg - s.heading_deg + 180.) % 360. - 180.,
+                          settled=True)
             task.facts[action] = result
             return result
         if name == 'hold':
