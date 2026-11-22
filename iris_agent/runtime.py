@@ -296,7 +296,8 @@ class Agent:
                 context = self._snapshot(task, state)
                 frame = task.frames.get(task.image_frame)
                 task.image_frame = None
-                definitions = schemas(allowed, settled_actions=tuple(task.actions))
+                definitions = schemas(allowed, settled_actions=tuple(task.actions),
+                                      evidence_ids=(*task.frames, *(x for x in task.facts if x not in task.frames)))
                 task.uses['model_calls'] += 1
                 self._log(task, 'model_request', context=context, enabled=sorted(allowed))
                 phase = 'model'
@@ -322,8 +323,11 @@ class Agent:
                     task.last = dict(call_id=call_id, tool=name, status='waiting', question=args['question'])
                     return await self._done(task, 'waiting', args['question'])
                 if name == 'finish':
-                    refs = args['evidence_ids']
+                    refs = list(dict.fromkeys(args['evidence_ids']))
                     if set(refs) <= task.facts.keys() and (refs or args['status'] not in ('completed', 'partial')):
+                        # A cited action can carry the image explicitly captured after it.
+                        followed_by = [k for k in task.frames if task.facts[k].get('after_action_id') in refs]
+                        refs = list(dict.fromkeys([*refs, *followed_by]))
                         task.last = dict(call_id=call_id, tool=name, status='accepted', evidence_ids=refs)
                         self._log(task, 'tool_result', result=task.last)
                         return await self._done(task, args['status'], args['summary'], refs)
@@ -388,8 +392,11 @@ class Agent:
             task.image_frame = frame.id
             metadata = frame.metadata()
             digest = hashlib.sha256(frame.image_jpeg).hexdigest()
-            task.facts[frame.id] = dict(frame=metadata, jpeg_sha256=digest)
-            return dict(status='succeeded', frame=metadata, evidence_id=frame.id, jpeg_sha256=digest)
+            evidence = dict(frame=metadata, jpeg_sha256=digest)
+            if 'after_action_id' in args:
+                evidence['after_action_id'] = args['after_action_id']
+            task.facts[frame.id] = evidence
+            return dict(status='succeeded', evidence_id=frame.id, **evidence)
         if name == 'measure':
             frame = task.frames[args['frame_id']]
             result = dict(status='succeeded', evidence_id=call_id,

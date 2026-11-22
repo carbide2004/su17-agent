@@ -37,7 +37,7 @@ TOOLS = (
 )
 
 
-def schemas(allowed, *, settled_actions=None):
+def schemas(allowed, *, settled_actions=None, evidence_ids=None):
     output = deepcopy([t for t in TOOLS if t["function"]["name"] in allowed])
     for tool in output:
         function = tool['function']
@@ -47,6 +47,8 @@ def schemas(allowed, *, settled_actions=None):
                 p['properties']['after_action_id']['enum'] = list(settled_actions)
             else:
                 del p['properties']['after_action_id']
+        if function['name'] == 'finish' and evidence_ids:
+            p['properties']['evidence_ids']['items']['enum'] = list(evidence_ids)
         for name, spec in p['properties'].items():
             if name not in p['required']:
                 p['properties'][name] = {'anyOf': [spec, {'type': 'null'}], 'default': None}
