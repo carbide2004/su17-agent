@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Start the verified ModelScope checkpoint on one explicitly selected idle card.
+set -e -o pipefail
+[[ $# == 3 && $(hostname) == ubuntu-SYS-522GA-NRT && $(id -un) == haowen ]]
+root=/data3/haowen/px4-pegasus
+cd -- "$1"
+run=$(pwd -P)
+[[ $run == "$1" && $run == "$root"/runs/iris-model-* && -O . && $(stat -c '%a' .) == 700 ]]
+gpu=$2
+port=$3
+[[ $gpu =~ ^[0-7]$ && $port =~ ^[0-9]{4,5}$ && $port -ge 1024 && $port -le 65535 ]]
+[[ -z $(ss -H -ltn "sport = :$port") && -x venv/bin/vllm && -O venv/bin/vllm ]]
+model="$root/models/qwen38-27b-nvfp4-HXIaGG/model"
+[[ $(realpath -e "$model") == "$model" && -O $model && -f $model/config.json && -O $model/config.json ]]
+IFS=, read -r uuid free util < <(nvidia-smi -i "$gpu" --query-gpu=uuid,memory.free,utilization.gpu --format=csv,noheader,nounits)
+uuid=${uuid// /}; free=${free// /}; util=${util// /}
+[[ $uuid == GPU-* && $util == 0 && $free =~ ^[0-9]+$ && $free -ge 30720 ]]
+umask 077
+export CUDA_VISIBLE_DEVICES="$uuid" HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 PYTHONNOUSERSITE=1
+export XDG_CACHE_HOME="$run/cache" HF_HOME="$run/cache/hf" VLLM_CACHE_ROOT="$run/cache/vllm"
+export TRITON_CACHE_DIR="$run/cache/triton" VLLM_NO_USAGE_STATS=1
+ulimit -c 0
+printf 'Run %s; Qwen GPU %s; endpoint http://127.0.0.1:%s/v1\n' "$run" "$gpu" "$port"
+"$run/venv/bin/python" - <<'PY'
+import torch
+assert torch.cuda.device_count() == 1
+assert torch.cuda.get_device_capability() == (12, 0)
+a = torch.arange(32, dtype=torch.float32, device='cuda')
+assert float(a.sum().item()) == 496.0
+print('torch', torch.__version__, 'runtime CUDA', torch.version.cuda, 'basic CUDA operation passed', flush=True)
+PY
+set -o noclobber
+exec timeout --signal=INT --kill-after=15s 1500s "$run/venv/bin/vllm" serve "$model" \
+    --served-model-name iris-qwen --host 127.0.0.1 --port "$port" \
+    --tensor-parallel-size 1 --enforce-eager --gpu-memory-utilization 0.92 \
+    --max-model-len 8192 --max-num-seqs 1 --kv-cache-dtype fp8 \
+    --limit-mm-per-prompt '{"image":1,"video":0}' \
+    --chat-template "$model/chat_template.jinja" \
+    --enable-auto-tool-choice --tool-call-parser qwen3_coder --reasoning-parser qwen3 \
+    > "$run/vllm-$port.log" 2>&1

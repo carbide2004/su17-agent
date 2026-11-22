@@ -18,7 +18,8 @@ async def run(args):
     model = QwenClient(args.endpoint, args.model, api_key=os.environ.get('IRIS_QWEN_API_KEY'),
                        enable_thinking=False if args.no_thinking else None)
     runner = Agent(model, body, Limits(task_seconds=args.task_timeout, model_seconds=args.model_timeout,
-                                       body_seconds=args.body_timeout))
+                                       body_seconds=args.body_timeout, model_calls=args.model_calls,
+                                       observations=args.observations, turns=args.turns))
     # Reserve the audit filename before sending the first body request.
     with args.audit.open('x', encoding='utf-8') as output:
         try:
@@ -42,6 +43,9 @@ def main():
     p.add_argument('--task-timeout', type=float, default=90.)
     p.add_argument('--model-timeout', type=float, default=15.)
     p.add_argument('--body-timeout', type=float, default=8.)
+    p.add_argument('--model-calls', type=int, default=8)
+    p.add_argument('--observations', type=int, default=3)
+    p.add_argument('--turns', type=int, default=2)
     p.add_argument('--wait-ready', type=float, default=0., metavar='SECONDS',
                    help='Wait for SITL to confirm it is ready before sending the task')
     return asyncio.run(run(p.parse_args()))
