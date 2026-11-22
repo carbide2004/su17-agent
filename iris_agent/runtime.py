@@ -329,9 +329,14 @@ class Agent:
                 else:
                     try:
                         tool_result = await self._execute(task, call_id, name, args)
-                    except (Rejected, MeasurementError, KeyError) as exc:
-                        status = 'not_confirmed' if isinstance(exc, MeasurementError) else 'rejected'
-                        tool_result = dict(status=status, reason=str(exc))
+                    except MeasurementError as exc:
+                        # Let the model revise its box while it can see the same source image.
+                        task.image_frame = args['frame_id']
+                        tool_result = dict(status='not_confirmed', reason=str(exc),
+                                           roi=args['roi'], frame_id=args['frame_id'],
+                                           hint='缩小框，只保留物体上深度连续的一小块实心表面。不要重复同一框；再测不到就如实交付图像和不确定性。')
+                    except (Rejected, KeyError) as exc:
+                        tool_result = dict(status='rejected', reason=str(exc))
                     task.last = dict(call_id=call_id, tool=name, **tool_result)
                 self._log(task, 'tool_result', result=task.last)
             return await self._done(task, 'not_confirmed', '任务预算已用完。', reason='budget', hold=task.attempted_action)
