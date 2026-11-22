@@ -28,6 +28,11 @@ export VLLM_API_KEY
 export CUDA_VISIBLE_DEVICES="$uuid" HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 PYTHONNOUSERSITE=1
 export XDG_CACHE_HOME="$run/cache" HF_HOME="$run/cache/hf" VLLM_CACHE_ROOT="$run/cache/vllm"
 export TRITON_CACHE_DIR="$run/cache/triton" VLLM_NO_USAGE_STATS=1
+export PATH="$run/venv/bin:$PATH"
+headers="$run/python-headers/Python-3.12.15"
+if [[ -f $headers/Include/Python.h && -f $headers/pyconfig.h ]]; then
+    export CPATH="$headers/Include:$headers${CPATH:+:$CPATH}"
+fi
 ulimit -c 0
 printf 'Run %s; Qwen GPU %s; endpoint http://127.0.0.1:%s/v1\n' "$run" "$gpu" "$port"
 "$run/venv/bin/python" - <<'PY'
