@@ -23,4 +23,8 @@ python -B -m unittest discover -s tests -v
 
 `python -m iris_agent --help` 查看入口。运行时连接同一台主机上的 Qwen 服务，并与 SITL 进程通过本次运行的私有目录交换状态、请求和观测。`--audit` 指向一个新文件，保存可复核的任务 JSONL 记录。模型权重与运行证据放在仓库外；后续演示只提交整理后的短片和预览。
 
-当前不开放平移、起飞和降落工具。转向由 SITL 实际反馈确认，正常任务结束和飞机最终状态分开报告。
+当前不开放平移、起飞和降落工具。转向由 SITL 实际反馈确认，任务结果和飞机最终状态分开报告。
+
+- [Isaac/PX4 接入说明](integrations/ISAAC_PX4.md) — RGB-D 同帧位姿、原地转向和仿真测试。
+- [5090 推理环境](integrations/QWEN_5090.md) — 已验的 CUDA 12.9 组合、模型版本和本机认证。
+- [两项任务的证据检查](integrations/verify_task_pair.py) — 核对空记忆、图像 SHA-256、测量引用、转向完成时间和最终飞控状态。
