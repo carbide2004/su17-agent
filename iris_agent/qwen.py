@@ -29,6 +29,10 @@ _SYSTEM_PROMPT = (
     "判断两个物体是否相邻时，在同一帧指定两个区域，使用 roi 和 reference_roi 一起测量。"
     "证据不足时，先获取证据；任务本身不明确时，向操作员澄清。"
 )
+_JSON_INSTRUCTION = (
+    '\n只返回一个 JSON 对象，包含 name 和 arguments，符合响应给定的 JSON Schema。'
+    '当前飞控状态已在任务上下文里；不要为了开始任务而反复刷新状态。'
+)
 _CHAT_PATH = "/v1/chat/completions"
 _DEFAULT_MAX_RESPONSE_BYTES = 1024 * 1024
 _ENDPOINT = re.compile(
@@ -167,7 +171,7 @@ class QwenClient:
 
     def __init__(self, endpoint: str, model: str, *, api_key: str | None = None,
                  max_response_bytes: int = _DEFAULT_MAX_RESPONSE_BYTES,
-                 enable_thinking: bool | None = None):
+                 enable_thinking: bool | None = None, constrained_json: bool = False):
         self._host, self._port = _endpoint_address(endpoint)
         if not isinstance(model, str) or not model.strip():
             raise QwenError("Qwen model must be a non-empty string")
@@ -182,6 +186,7 @@ class QwenClient:
         self._api_key = api_key
         self._max_response_bytes = max_response_bytes
         self._enable_thinking = enable_thinking
+        self._constrained_json = constrained_json
 
     def decide(self, context: dict, *, tools: list[dict], image: bytes | None, timeout: float) -> dict:
         """Return one tool name and its decoded argument object, or raise QwenError."""
@@ -195,26 +200,51 @@ class QwenClient:
         if not isinstance(context, dict):
             raise QwenError("Qwen context must be a JSON object")
         try:
-            content: str | list[dict] = _encode(context)
+            system = _SYSTEM_PROMPT
+            if self._constrained_json:
+                system += _JSON_INSTRUCTION
+                content: str | list[dict] = _encode({"context": context, "tools": tools})
+            else:
+                content = _encode(context)
             if image is not None:
                 content = [{"type": "text", "text": content},
                            {"type": "image_url", "image_url": {"url": _image_url(image)}}]
             request = {
                 "model": self._model,
-                "messages": [{"role": "system", "content": _SYSTEM_PROMPT},
+                "messages": [{"role": "system", "content": system},
                              {"role": "user", "content": content}],
-                "tools": tools,
-                "tool_choice": "required",
-                "parallel_tool_calls": False,
                 "n": 1,
                 "stream": False,
             }
+            if self._constrained_json:
+                branches = [{"type": "object", "properties": {
+                    "name": {"type": "string", "enum": [t["function"]["name"]]},
+                    "arguments": t["function"]["parameters"],
+                }, "required": ["name", "arguments"], "additionalProperties": False} for t in tools]
+                request["structured_outputs"] = {"json": {"anyOf": branches}}
+                request.update(temperature=0, max_tokens=768)
+            else:
+                request.update(tools=tools, tool_choice="required", parallel_tool_calls=False)
             if self._enable_thinking is not None:
                 request["chat_template_kwargs"] = {"enable_thinking": self._enable_thinking}
             body = _encode(request).encode("utf-8")
         except (TypeError, ValueError, RecursionError, OverflowError):
             raise QwenError("Qwen request is not JSON serializable") from None
-        result = _parse_call(self._post(body, deadline), names)
+        response = self._post(body, deadline)
+        if self._constrained_json:
+            try:
+                data = _decode(response.decode('utf-8'))
+                choice, = data['choices']
+                if choice['finish_reason'] != 'stop':
+                    raise ValueError
+                result = _decode(choice['message']['content'])
+                if (not isinstance(result, dict) or set(result) != {'name', 'arguments'}
+                        or result['name'] not in names or not isinstance(result['arguments'], dict)):
+                    raise ValueError
+            except (ValueError, KeyError, TypeError, RecursionError):
+                raise QwenError('Qwen did not return a complete constrained tool call') from None
+        else:
+            result = _parse_call(response, names)
         _remaining(deadline)
         return result
 

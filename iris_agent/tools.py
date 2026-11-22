@@ -19,8 +19,8 @@ def _tool(name, description, properties=None, required=()):
 
 
 TOOLS = (
-    _tool("get_state", "读取飞控、定位和当前动作状态。"),
-    _tool("observe", "拍摄一张新的前视 RGB-D；可要求拍摄时间晚于指定转向完成。",
+    _tool("get_state", "刷新飞控状态。当前飞控状态已经随任务上下文传入；不需要刷新时直接执行任务。"),
+    _tool("observe", "拍摄一张新的前视 RGB-D。若要证明是转向完成后的新图，after_action_id 填已完成的动作 ID；没有先转向则不填。",
           {"after_action_id": ID}),
     _tool("measure", "在保存的同一帧里测距。ROI 为左上原点归一化 [x1,y1,x2,y2]。框住物体内部的一块清晰表面，避开边缘、镂空和背景。第二个框用于估计两个可见区域代表点的地面间距。",
           {"frame_id": ID, "roi": BOX, "reference_roi": BOX}, ("frame_id", "roi")),

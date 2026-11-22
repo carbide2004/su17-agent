@@ -122,6 +122,23 @@ class QwenClientTests(unittest.TestCase):
         self.assertEqual(user["role"], "user")
         self.assertEqual(json.loads(user["content"]), CONTEXT)
 
+    def test_constrained_json_uses_one_branch_per_tool(self):
+        from iris_agent.tools import schemas
+
+        tools = schemas({'observe', 'look'}, settled_actions=())
+        call = {'name': 'observe', 'arguments': {}}
+        wire_body = {'choices': [{'finish_reason': 'stop', 'message': {'content': json.dumps(call)}}]}
+        sock = self.wire(http_response(json.dumps(wire_body).encode()))
+        client = QwenClient('http://localhost:8000', 'local-qwen', constrained_json=True)
+        self.assertEqual(self.decide(client=client, tools=tools), call)
+        payload = sock.request()[2]
+        self.assertNotIn('tool_choice', payload)
+        branches = payload['structured_outputs']['json']['anyOf']
+        self.assertEqual({x['properties']['name']['enum'][0] for x in branches}, {'observe', 'look'})
+        branch = next(x for x in branches if x['properties']['name']['enum'] == ['observe'])
+        self.assertIs(branch['properties']['arguments']['additionalProperties'], False)
+        self.assertEqual(branch['properties']['arguments']['properties'], {})
+
     def test_disable_thinking_is_opt_in(self):
         client = QwenClient("http://localhost:8000", "local-qwen", enable_thinking=False)
         sock = self.wire(http_response(self.valid_body))
