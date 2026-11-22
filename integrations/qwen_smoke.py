@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import time
 
@@ -21,7 +22,8 @@ def main():
     if not 0 < args.image.stat().st_size <= 4 * 1024 * 1024:
         parser.error('provide one captured JPEG or PNG, at most 4 MiB')
     rgb = args.image.read_bytes()
-    model = QwenClient(args.endpoint, 'iris-qwen', enable_thinking=False)
+    model = QwenClient(args.endpoint, 'iris-qwen', api_key=os.environ.get('IRIS_QWEN_API_KEY'),
+                       enable_thinking=False)
     # This is a model-only check with observation evidence, not a task flight.
     allowed = {'finish'}
     request = dict(user_instruction='描述图片里一个清晰可见的物体并调用 finish。证据 ID 是 f-smoke。',

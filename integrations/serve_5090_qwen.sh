@@ -16,6 +16,15 @@ IFS=, read -r uuid free util < <(nvidia-smi -i "$gpu" --query-gpu=uuid,memory.fr
 uuid=${uuid// /}; free=${free// /}; util=${util// /}
 [[ $uuid == GPU-* && $util == 0 && $free =~ ^[0-9]+$ && $free -ge 30720 ]]
 umask 077
+# Other users on the server can also reach its loopback interface.
+key="$run/api-key"
+if [[ ! -e $key && ! -L $key ]]; then
+    (set -o noclobber; "$run/venv/bin/python" -c 'import secrets; print(secrets.token_urlsafe(32))' > "$key")
+fi
+[[ -f $key && -O $key && ! -L $key && $(stat -c '%a' "$key") == 600 ]]
+IFS= read -r VLLM_API_KEY < "$key"
+[[ $VLLM_API_KEY =~ ^[a-zA-Z0-9_-]{43}$ ]]
+export VLLM_API_KEY
 export CUDA_VISIBLE_DEVICES="$uuid" HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 PYTHONNOUSERSITE=1
 export XDG_CACHE_HOME="$run/cache" HF_HOME="$run/cache/hf" VLLM_CACHE_ROOT="$run/cache/vllm"
 export TRITON_CACHE_DIR="$run/cache/triton" VLLM_NO_USAGE_STATS=1
