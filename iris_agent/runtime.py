@@ -315,6 +315,8 @@ class Agent:
                 if name == 'finish':
                     refs = args['evidence_ids']
                     if set(refs) <= task.facts.keys() and (refs or args['status'] not in ('completed', 'partial')):
+                        task.last = dict(call_id=call_id, tool=name, status='accepted', evidence_ids=refs)
+                        self._log(task, 'tool_result', result=task.last)
                         return await self._done(task, args['status'], args['summary'], refs)
                     task.last = dict(call_id=call_id, tool=name, status='rejected', reason='missing or unknown evidence')
                 else:
