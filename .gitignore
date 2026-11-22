@@ -16,3 +16,4 @@ dist/
 models/
 runs/
 .sitl-test-*/
+.test-sitl-*/
