@@ -87,12 +87,13 @@ class TestAgent(unittest.IsolatedAsyncioTestCase):
 
     async def test_turn_then_capture_uses_flight_receipt(self):
         m = ScriptedModel(call('look', yaw_delta_deg=-30), call('observe', after_action_id='a1'),
-                          call('finish', status='completed', summary='已拍摄', evidence_ids=['f1','a1']))
+                          call('finish', status='completed', summary='已拍摄', evidence_ids=['a1', 'a1']))
         body = FakeBody()
         agent = Agent(m, body)
         result = await agent.run('向左转，然后拍一张照片')
         self.assertEqual(result['status'], 'completed', agent.history())
         self.assertEqual(body.turns, [('a1', -30)])
+        self.assertEqual(result['evidence_ids'], ['a1', 'f1'])
         action = m.requests[1][0]['last_tool']
         frame = m.requests[2][0]['memory']['observations'][0]
         self.assertGreater(frame['stamp_ns'], action['finished_ns'])
