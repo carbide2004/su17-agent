@@ -22,7 +22,7 @@ TOOLS = (
     _tool("get_state", "读取飞控、定位和当前动作状态。"),
     _tool("observe", "拍摄一张新的前视 RGB-D；可要求拍摄时间晚于指定转向完成。",
           {"after_action_id": ID}),
-    _tool("measure", "在保存的同一帧里测距。ROI 为左上原点归一化 [x1,y1,x2,y2]。第二个框用于估计两个可见区域的地面间距。",
+    _tool("measure", "在保存的同一帧里测距。ROI 为左上原点归一化 [x1,y1,x2,y2]。框住物体内部的一块清晰表面，避开边缘、镂空和背景。第二个框用于估计两个可见区域代表点的地面间距。",
           {"frame_id": ID, "roi": BOX, "reference_roi": BOX}, ("frame_id", "roi")),
     _tool("list_observations", "列出本任务看过的方向、帧和测量证据，不返回图像。"),
     _tool("recall", "按帧编号回看本任务的原始 RGB，不重拍。", {"frame_id": ID}, ("frame_id",)),
