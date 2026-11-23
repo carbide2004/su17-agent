@@ -114,7 +114,8 @@ async def run(args):
     body = SitlBody(args.exchange)
     model = QwenClient(args.endpoint, args.model, api_key=os.environ.get('SU17_QWEN_API_KEY'),
                        enable_thinking=False if args.no_thinking or args.action_reasoning else None,
-                       action_reasoning=args.action_reasoning, context_tokens=args.context_tokens)
+                       action_reasoning=args.action_reasoning, image_notes=args.image_notes,
+                       context_tokens=args.context_tokens)
     limits = Limits(task_seconds=args.task_timeout, model_seconds=args.model_timeout,
                     body_seconds=args.body_timeout, action_seconds=args.action_timeout,
                     model_calls=args.model_calls)
@@ -142,6 +143,7 @@ def main():
     p.add_argument('--model', default='su17-qwen')
     p.add_argument('--no-thinking', action='store_true', help='Use the Qwen chat template without thinking')
     p.add_argument('--action-reasoning', action='store_true', help='Request a private note before each constrained action')
+    p.add_argument('--image-notes', action='store_true', help='Carry brief model observations of attached images within a turn')
     p.add_argument('--context-tokens', type=int, choices=(8192, 12288, 16384), default=8192,
                    help='Match the context length configured on the model server')
     p.add_argument('--constrained-json', action='store_true', help='Use vLLM JSON Schema (already enabled)')

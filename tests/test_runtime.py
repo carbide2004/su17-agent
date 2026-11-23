@@ -132,6 +132,20 @@ class TestAgent(unittest.IsolatedAsyncioTestCase):
         events = [json.loads(line) for line in report.getvalue().splitlines()]
         self.assertEqual([e['seq'] for e in events], list(range(1, len(events)+1)))
 
+    async def test_image_note_keeps_source_without_becoming_evidence(self):
+        m = ScriptedModel(call('look'), {**call('turn', yaw_delta_deg=45), 'observation': '边上有候选。'},
+                          {**speech('还未核实。', 'f1'), 'observation': '无附件，丢弃。'}, speech('新任务。'))
+        agent = Agent(m, FakeBody())
+        result = await agent.run('找一个可见目标')
+        self.assertEqual(result['evidence_ids'], ['f1'])
+        context, _, image = m.requests[2]
+        self.assertIsNone(image)
+        self.assertEqual(context['earlier_image_notes'], [dict(frame_id='f1', crop=None,
+                                                               historical=False, text='边上有候选。')])
+        self.assertEqual(context['memory']['evidence'], ['f1', 'a2'])
+        await agent.run('换个任务')
+        self.assertNotIn('earlier_image_notes', m.requests[3][0])
+
     async def test_turn_then_capture_does_not_add_evidence_automatically(self):
         m = ScriptedModel(call('turn', yaw_delta_deg=-30), call('look', after_action_id='f1'),
                           call('look'), speech('已转向。', 'a1'))

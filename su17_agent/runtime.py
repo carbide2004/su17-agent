@@ -13,7 +13,7 @@ from typing import Protocol, TextIO
 from uuid import uuid4
 
 from .observation import Frame
-from .qwen import QwenError, parse_speech
+from .qwen import OBSERVATION_LENGTH, QwenError, parse_speech
 from .tools import (TOOL_NAMES, ActionReceipt, Body, BodyState, Rejected, ToolExecutor,
                     TURN_LIMIT_DEG, UnverifiedMotion, confirmed_receipt, parse_call, schemas)
 
@@ -60,6 +60,7 @@ class _Turn:
     historical_evidence: set[str] = field(default_factory=set)
     image_frame: str | None = None
     image_jpeg: bytes | None = None
+    image_notes: dict = field(default_factory=dict)
     pose_epoch: str | None = None
     active_action: str | None = None
     attempted_action: bool = False
@@ -365,6 +366,7 @@ class Agent:
                     attachment_frame_id=turn.image_frame,
                     attachment_historical=turn.image_frame in turn.historical_evidence,
                     conversation=deepcopy(list(self._dialogue)),
+                    **({'earlier_image_notes': list(turn.image_notes.values())} if turn.image_notes else {}),
                     tool_steps=deepcopy([*self._historical_steps, *turn.steps]), budget=budget)
 
     async def _bounded_stop_call(self, operation, limit):
@@ -472,6 +474,8 @@ class Agent:
                 context = self._snapshot(turn, state, unavailable)
                 frame = turn.frames.get(turn.image_frame)
                 image = turn.image_jpeg if turn.image_jpeg is not None else frame.image_jpeg if frame else None
+                source_frame = turn.image_frame
+                crop = turn.last.get('source_normalized_bounds') if turn.image_jpeg is not None else None
                 turn.image_frame = turn.image_jpeg = None
                 definitions = schemas(allowed, frame_ids=tuple(turn.frames))
                 turn.model_calls += 1
@@ -482,6 +486,19 @@ class Agent:
                                           turn.limits.model_seconds)
                 self._check_live(turn)
                 self._log(turn, 'model_reply', call_id=call_id, reply=answer)
+                if isinstance(answer, dict) and 'observation' in answer:
+                    answer = dict(answer)
+                    note = answer.pop('observation')
+                    if (source_frame is not None and isinstance(note, str) and note.strip()
+                            and len(note) <= OBSERVATION_LENGTH):
+                        # Keep visual notes separate from evidence and never let a crop replace the whole view.
+                        key = source_frame, crop is not None
+                        turn.image_notes.pop(key, None)
+                        turn.image_notes[key] = dict(frame_id=source_frame, crop=crop,
+                                                     historical=source_frame in turn.historical_evidence,
+                                                     text=note.strip())
+                        if len(turn.image_notes) > 8:
+                            del turn.image_notes[next(iter(turn.image_notes))]
                 candidate = answer.get('name') if isinstance(answer, dict) else None
                 candidate = candidate if isinstance(candidate, str) else None
                 if candidate == 'speak':

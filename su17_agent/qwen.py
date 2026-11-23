@@ -32,6 +32,10 @@ _SYSTEM_PROMPT = (
 _CONTEXT_TOKENS = 8192
 _OUTPUT_TOKENS = 768
 _REASONING_LENGTH = 180
+OBSERVATION_LENGTH = 120
+_OBSERVATION_PROMPT = ('有图时先在 observation 写附件上直接可见、对任务有用的信息：位置、部位、外观和看不清的地方。'
+                       '没有相关线索就填 null；不要写计划或把猜测当事实。结合本图与 earlier_image_notes 决定下一步。'
+                       'earlier_image_notes 是你对旧图的简记，不是新的观测；要核实就回看对应原图。')
 _REASONING_PROMPT = ('先在 reasoning 字段用一两句梳理已知、缺口和下一步理由，再填写 name 与 arguments。'
                      'reasoning 只供本次决定，不是观测证据。')
 _TEMPLATE_RESERVE = 512
@@ -197,6 +201,8 @@ def _bounded_content(context: dict, tools: list[dict], *, image: bool,
         memory['observations'] = [_fields(entry, ('frame_id', 'heading_deg', 'after_action_id',
                                                 'camera_hfov_deg', 'historical', 'current_epoch')) for entry in last]
         context['memory'] = memory
+    if 'earlier_image_notes' in context:
+        context['earlier_image_notes'] = list(context['earlier_image_notes'])
     while True:
         content = _encode({'context': context, 'tools': visible})
         if len(content.encode('utf-8')) <= allowance:
@@ -208,6 +214,8 @@ def _bounded_content(context: dict, tools: list[dict], *, image: bool,
             context['conversation'].pop(0)
         elif len(context.get('tool_steps', [])) > 1:
             context['tool_steps'].pop(0)
+        elif context.get('earlier_image_notes'):
+            context['earlier_image_notes'].pop(0)
         elif context.get('tool_steps'):
             context['tool_steps'].pop()
         elif len(context.get('completed_actions_this_turn', [])) > 2:
@@ -303,7 +311,8 @@ class QwenClient:
     def __init__(self, endpoint: str, model: str, *, api_key: str | None = None,
                  max_response_bytes: int = _DEFAULT_MAX_RESPONSE_BYTES,
                  enable_thinking: bool | None = None, constrained_json: bool = True,
-                 action_reasoning: bool = False, context_tokens: int = _CONTEXT_TOKENS):
+                 action_reasoning: bool = False, image_notes: bool = False,
+                 context_tokens: int = _CONTEXT_TOKENS):
         self._host, self._port = _endpoint_address(endpoint)
         if not isinstance(model, str) or not model.strip():
             raise QwenError("Qwen model must be a non-empty string")
@@ -318,7 +327,10 @@ class QwenClient:
             raise QwenError('Qwen action reasoning requires constrained JSON')
         if type(context_tokens) is not int or context_tokens not in (8192, 12288, 16384):
             raise QwenError('Qwen context tokens must match 8192, 12288 or 16384 on the server')
+        if type(image_notes) is not bool or (image_notes and not constrained_json):
+            raise QwenError('Qwen image notes require constrained JSON')
         self._action_reasoning = action_reasoning
+        self._image_notes = image_notes
         self._context_tokens = context_tokens
         self._model = model
         self._api_key = api_key
@@ -342,7 +354,12 @@ class QwenClient:
             tools = [*tools, _SPEAK]
         names = _tool_names(tools)
         try:
-            system_prompt = _SYSTEM_PROMPT + ('\n' + _REASONING_PROMPT if self._action_reasoning else '')
+            observe = self._image_notes and image is not None
+            system_prompt = _SYSTEM_PROMPT
+            if self._image_notes:
+                system_prompt += '\n' + _OBSERVATION_PROMPT
+            if self._action_reasoning:
+                system_prompt += '\n' + _REASONING_PROMPT
             if self._constrained_json:
                 content: str | list[dict] = _bounded_content(context, tools, image=image is not None,
                                                             context_tokens=self._context_tokens,
@@ -363,8 +380,11 @@ class QwenClient:
                 branches = []
                 for tool in tools:
                     function = tool['function']
-                    # Put the private note first, so it can inform the constrained action.
+                    # Read the image before deciding; preserve only the observation, not the reasoning.
                     properties = {}
+                    if observe:
+                        properties['observation'] = {'anyOf': [{'type': 'string', 'minLength': 1,
+                                                               'maxLength': OBSERVATION_LENGTH}, {'type': 'null'}]}
                     if self._action_reasoning:
                         properties['reasoning'] = {'type': 'string', 'minLength': 1, 'maxLength': _REASONING_LENGTH}
                     properties.update(name={'type': 'string', 'enum': [function['name']]},
@@ -398,11 +418,19 @@ class QwenClient:
                     note = result.pop('reasoning', None) if isinstance(result, dict) else None
                     if not isinstance(note, str) or not note.strip() or len(note) > _REASONING_LENGTH:
                         raise ValueError
-                if (not isinstance(result, dict) or set(result) != {'name', 'arguments'}
-                        or result['name'] not in names or not isinstance(result['arguments'], dict)):
+                if not isinstance(result, dict):
+                    raise ValueError
+                observation = result.pop('observation') if observe else None
+                if observation is not None and (not isinstance(observation, str) or not observation.strip()
+                                                or len(observation) > OBSERVATION_LENGTH):
+                    raise ValueError
+                if (set(result) != {'name', 'arguments'} or result['name'] not in names
+                        or not isinstance(result['arguments'], dict)):
                     raise ValueError
                 if result['name'] == 'speak':
                     parse_speech(result)
+                if observation:
+                    result['observation'] = observation.strip()
             except (ValueError, KeyError, TypeError, RecursionError):
                 raise QwenError('Qwen did not return one complete constrained action') from None
         else:

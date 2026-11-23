@@ -115,6 +115,18 @@ class QwenClientTests(unittest.TestCase):
             with self.assertRaises(QwenError):
                 self.decide(client=client)
 
+    def test_image_note_is_only_requested_with_an_attachment(self):
+        client = QwenClient('http://localhost:8000', 'local-qwen', action_reasoning=True, image_notes=True)
+        reply = {'reasoning': '对照可见区域。', **LOOK}
+        for image in (b'\xff\xd8\xff\xd9', None):
+            action = {'observation': '右侧有候选，边缘被遮挡。', **reply} if image else reply
+            sock = self.wire(http_response(completion(action)))
+            self.assertEqual(self.decide(client=client, image=image),
+                             {k: v for k, v in action.items() if k != 'reasoning'})
+            branch = sock.request()[2]['structured_outputs']['json']['anyOf'][0]
+            expected = ['observation'] if image else []
+            self.assertEqual(branch['required'], expected + ['reasoning', 'name', 'arguments'])
+
     def test_rejects_multiple_unknown_invalid_or_truncated_actions(self):
         for action, finish_reason in (([LOOK, LOOK], 'stop'), ({**LOOK, 'name': 'turn'}, 'stop'),
                                       ({**LOOK, 'arguments': []}, 'stop'),
