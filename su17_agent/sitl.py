@@ -15,7 +15,7 @@ from uuid import uuid4
 from .observation import Frame, FrameHeading, MAX_HEADING_AGE_NS
 from .tools import (MOTION_METRICS, ActionReceipt, BodyState, Rejected, UnverifiedMotion, angle,
                     can_move_or_turn, confirmed_receipt, endpoint_tolerance, finite_number, in_startup_box,
-                    move_target, parse_call, valid_position)
+                    heading_step, move_target, parse_call, valid_position)
 
 _SECOND = 1_000_000_000
 # Leave time for the bridge's motion deadline followed by measured braking/hold.
@@ -236,8 +236,9 @@ class SitlBody:
             raise Rejected(f'PX4 has not confirmed actual {operation} and hold') from None
 
     async def _motion(self, operation, action_id, **args):
+        absolute_turn = operation == 'turn' and 'target_heading_deg' in args
         try:
-            parse_call(dict(name=operation, arguments=args), {operation})
+            parse_call(dict(name=operation, arguments=args), {operation}, absolute_turn=absolute_turn)
         except ValueError as exc:
             raise Rejected(str(exc)) from None
         generation = self._stop_generation
@@ -250,7 +251,9 @@ class SitlBody:
                 raise Rejected('SITL position hold is not confirmed')
             if operation == 'turn':
                 op = 'yaw'
-                payload = dict(yaw_deg=angle(current.heading_deg + args['yaw_delta_deg']))
+                target = (heading_step(current.heading_deg, args['target_heading_deg']) if absolute_turn
+                          else angle(current.heading_deg + args['yaw_delta_deg']))
+                payload = dict(yaw_deg=target)
             else:
                 op = 'move_body'
                 if not current.translation_authorized:
@@ -291,8 +294,13 @@ class SitlBody:
                     raise
                 raise UnverifiedMotion(str(exc)) from exc
 
-    async def turn(self, *, action_id, yaw_delta_deg):
-        return await self._motion('turn', action_id, yaw_delta_deg=yaw_delta_deg)
+    async def turn(self, *, action_id, yaw_delta_deg=None, target_heading_deg=None):
+        args = {}
+        if yaw_delta_deg is not None:
+            args['yaw_delta_deg'] = yaw_delta_deg
+        if target_heading_deg is not None:
+            args['target_heading_deg'] = target_heading_deg
+        return await self._motion('turn', action_id, **args)
 
     async def move(self, *, action_id, front_m, right_m, up_m):
         return await self._motion('move', action_id, front_m=front_m, right_m=right_m, up_m=up_m)

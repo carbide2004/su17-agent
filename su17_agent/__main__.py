@@ -120,7 +120,8 @@ async def run(args):
                     model_calls=args.model_calls)
     # Reserve the audit filename before sending the first body request.
     with args.audit.open('x', encoding='utf-8') as output:
-        runner = Agent(model, body, limits, audit=output, motion_allowed=args.allow_motion)
+        runner = Agent(model, body, limits, audit=output, motion_allowed=args.allow_motion,
+                       absolute_turn=args.absolute_turn)
         if args.wait_ready > 0:
             await body.wait_ready(args.wait_ready)
         if args.task is not None:
@@ -149,6 +150,7 @@ def main():
     p.add_argument('--input-source', choices=('operator', 'proxy'), default='operator',
                    help='Use proxy to mark input entered on the operator’s behalf in the audit')
     p.add_argument('--allow-motion', action='store_true', help='Enable the move tool when the simulator also authorizes it')
+    p.add_argument('--absolute-turn', action='store_true', help='Use an absolute heading instead of a relative turn angle')
     defaults = Limits()
     p.add_argument('--task-timeout', type=float, default=defaults.task_seconds, help='Total wall-clock seconds per turn')
     p.add_argument('--model-timeout', type=float, default=60.)
