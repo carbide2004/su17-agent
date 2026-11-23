@@ -91,7 +91,7 @@ class Agent:
         self.executor = ToolExecutor(body)
         self.session_id = uuid4().hex
         # The whole conversation: what the user said, what the model said and did, and what came back.
-        # 'text' is always present; a user message may carry one 'image' with its 'frame_id'.
+        # Roles are user, assistant and tool. A tool result may carry one 'image' with its 'frame_id'.
         self.messages: list[dict] = []
         self.frames: dict[str, Frame] = {}
         self.frame_number = 0
@@ -134,12 +134,15 @@ class Agent:
         self._call_number += 1
         return f'c{self._call_number}'
 
-    def _user(self, text, *, frame_id=None, image=None):
-        """Append to the last user message, or start one after the model has spoken."""
-        if not self.messages or self.messages[-1]['role'] != 'user':
-            self.messages.append(dict(role='user', text=text))
+    def _tell(self, text, *, frame_id=None, image=None):
+        """Add to what the model reads next: the result of its call, or a note on the latest message."""
+        last = self.messages[-1]
+        if 'call' in last:
+            self.messages.append(dict(role='tool', call_id=last['call']['id'], text=text))
+        elif last['role'] == 'assistant':
+            return  # The model already finished speaking; the next turn starts with the user.
         else:
-            self.messages[-1]['text'] += '\n' + text
+            last['text'] += '\n' + text
         if image is not None:
             self.messages[-1].update(image=image, frame_id=frame_id)
 
@@ -151,8 +154,7 @@ class Agent:
             raise ValueError('invalid input source')
         now = asyncio.get_running_loop().time()
         turn = self._turn = _Turn(uuid4().hex, instruction, now + self.limits.task_seconds, input_source)
-        self._user('用户：' + instruction)
-        self.messages[-1]['instruction'] = True
+        self.messages.append(dict(role='user', text=instruction, instruction=True))
         try:
             return await self._drive(turn)
         finally:
@@ -269,8 +271,8 @@ class Agent:
             status['unavailable'] = unavailable
         status['left'] = f'{calls} 步, {seconds} 秒'
         if calls == 1:
-            status['left'] += '；只能 speak'
-        return '状态：' + _compact(status)
+            status['left'] += '；这一步只能说话，不能再用工具'
+        return '[状态] ' + _compact(status)
 
     async def _bounded_stop_call(self, operation, limit):
         # Unlike wait_for(), this does not wait indefinitely for a cancelled adapter to unwind.
@@ -333,7 +335,7 @@ class Agent:
             result.update(status='failed', reason='audit_error', summary='审计记录不可写。')
         turn.result = result
         if status != 'spoken':
-            self._user(f'系统：上一轮未完成（{reason}）。{summary}')
+            self._tell(f'[系统] 本轮未完成（{reason}）。{summary}')
         return result
 
     async def _drive(self, turn):
@@ -354,8 +356,8 @@ class Agent:
                                                         motion_unconfirmed=self._motion_unconfirmed)
                 # Do not spend the last model request on a tool whose result it cannot use.
                 last = self.limits.model_calls - turn.model_calls == 1
-                allowed = {'speak'} if last else (TOOL_NAMES - unavailable.keys())
-                self._user(self._status(turn, state, unavailable))
+                allowed = set() if last else TOOL_NAMES - unavailable.keys()
+                self._tell(self._status(turn, state, unavailable))
                 definitions = schemas(allowed, frame_ids=tuple(self.frames))
                 turn.model_calls += 1
                 call_id = self._next_call_id()
@@ -367,22 +369,24 @@ class Agent:
                 try:
                     answer = await self._race(turn, lambda: self._ask(turn, messages, definitions),
                                               self.limits.model_seconds)
-                    name, args = parse_call(dict(name=answer['name'], arguments=answer['arguments']), allowed)
+                    call = answer['call']
+                    if call is not None:
+                        name, args = parse_call(call, allowed)
                 except (BadReply, ValueError) as exc:
                     self._check_live(turn)
                     self._log(turn, 'bad_reply', call_id=call_id, detail=str(exc)[:500])
                     turn.bad_replies += 1
                     if turn.bad_replies >= BAD_REPLY_LIMIT:
                         raise QwenError('Qwen kept returning invalid actions') from None
-                    self._user(f'系统：上次回复无效（{str(exc)[:200]}），没有执行。请重新给出一个动作。')
+                    self._tell(f'[系统] 上次回复无效（{str(exc)[:200]}），没有执行。请重新回复。')
                     continue
                 turn.bad_replies = 0
                 self._check_live(turn)
                 self._log(turn, 'model_reply', call_id=call_id, reply=answer)
-                self.messages.append(dict(role='assistant', text=_compact(
-                    dict(thought=answer['thought'], name=name, arguments=args))))
-                if name == 'speak':
-                    return self._done(turn, 'spoken', args['text'])
+                self.messages.append(dict(role='assistant', text=answer['text']))
+                if call is None:
+                    return self._done(turn, 'spoken', answer['text'])
+                self.messages[-1]['call'] = dict(call, id=call_id)
                 phase = 'body'
                 motion_pending = name == 'hover'
                 limit = self.limits.action_seconds if name in (*MOTIONS, 'hover') else self.limits.body_seconds
@@ -405,7 +409,7 @@ class Agent:
                 self._check_live(turn)
                 self._log(turn, 'tool_result', call_id=call_id, tool=name, result=result)
                 frame_id = result.get('frame_id')
-                self._user(f'工具 {name}：' + _compact(self.executor.brief(result)), frame_id=frame_id, image=image)
+                self._tell(_compact(self.executor.brief(result)), frame_id=frame_id, image=image)
                 while len(self.frames) > KEPT_FRAMES:
                     del self.frames[next(iter(self.frames))]
             return self._done(turn, 'not_confirmed', '本轮操作次数已用完。', reason='budget')

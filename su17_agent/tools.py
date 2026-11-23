@@ -89,8 +89,6 @@ TOOLS = (
     _tool("climb", "垂直升降，单位为米，上升为正、下降为负，单次幅度 0.02–0.50。完成后自动拍新图。",
           {"up_m": {"type": "number", "minimum": -MOVE_LIMIT_M, "maximum": MOVE_LIMIT_M}}, ("up_m",)),
     _tool("hover", "停止运动，等飞控确认在当前位置悬停；不降落。"),
-    _tool("speak", "对用户说话并结束本轮。汇报时说清：依据哪些图，哪里没看到、被挡住或看不准，以及你自己做了什么假设。",
-          {"text": {"type": "string", "minLength": 1, "maxLength": 2000}}, ("text",)),
 )
 TRANSLATIONS = ('forward', 'climb')
 MOTIONS = ('turn', *TRANSLATIONS)
@@ -162,8 +160,11 @@ def parse_call(call, allowed):
     if not isinstance(name, str) or name not in allowed:
         raise ValueError('tool not enabled')
     schema = next(t['function']['parameters'] for t in TOOLS if t['function']['name'] == name)
+    if not schema['required']:
+        args = {}  # Qwen tends to fill something in. These tools have nothing to set.
     if not isinstance(args, dict) or set(args) != set(schema['required']):
-        raise ValueError(f'{name} takes exactly: ' + (', '.join(schema['required']) or 'no arguments'))
+        raise ValueError(f'{name} takes exactly: ' + (', '.join(schema['required']) or 'no arguments')
+                         + f', got: {args!r}'[:200])
     for k, v in args.items():
         if not _validate(v, schema['properties'][k]):
             raise ValueError(f'invalid argument: {k}={v!r}, expected {schema["properties"][k]}')

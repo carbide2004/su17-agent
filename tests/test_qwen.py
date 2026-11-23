@@ -11,12 +11,14 @@ from su17_agent.tools import schemas
 
 JPEG = b'\xff\xd8\xff\xd9'
 CONTEXT = [dict(role='user', text='用户：拍一张前视图', instruction=True)]
-LOOK = {'thought': '先看。', 'name': 'look', 'arguments': {}}
+LOOK = {'name': 'look', 'arguments': {}}
 
 
-def completion(action, *, finish_reason='stop'):
+def completion(text='', *calls, finish_reason='stop'):
+    calls = [dict(id=f't{i}', type='function', function=dict(name=c['name'], arguments=json.dumps(c['arguments'])))
+             for i, c in enumerate(calls)]
     return json.dumps({'choices': [{'finish_reason': finish_reason,
-                                   'message': {'content': json.dumps(action)}}]}).encode()
+                                   'message': {'content': text, 'tool_calls': calls}}]}).encode()
 
 
 def http_response(body, *, status='200 OK', extra_headers=''):
@@ -68,7 +70,7 @@ class StalledReader(io.BytesIO):
 
 class QwenClientTests(unittest.TestCase):
     def setUp(self):
-        self.tools = schemas({'look', 'speak'})
+        self.tools = schemas({'look'})
         self.client = QwenClient('http://localhost:8000/v1', 'local-qwen')
         self.connect = self.enter_patch('socket.create_connection')
         self.connect.side_effect = AssertionError('unexpected socket connection')
@@ -87,45 +89,52 @@ class QwenClientTests(unittest.TestCase):
     def decide(self, *, client=None, context=CONTEXT, timeout=2):
         return (client or self.client).decide(context, tools=self.tools, timeout=timeout)
 
-    def test_sends_alternating_turns_with_several_images(self):
-        context = [*CONTEXT, dict(role='assistant', text='{}'), dict(role='user', text='结果', image=JPEG, frame_id='f1'),
-                   dict(role='assistant', text='{}'), dict(role='user', text='结果', image=JPEG, frame_id='f2')]
-        sock = self.wire(http_response(completion(LOOK)))
-        self.assertEqual(self.decide(context=context), LOOK)
+    def test_sends_tool_results_with_several_images(self):
+        context = [*CONTEXT]
+        for i in (1, 2):
+            context += [dict(role='assistant', text='想', call=dict(LOOK, id=f'c{i}')),
+                        dict(role='tool', call_id=f'c{i}', text='结果', image=JPEG, frame_id=f'f{i}')]
+        sock = self.wire(http_response(completion('先看。', LOOK)))
+        self.assertEqual(self.decide(context=context), dict(text='先看。', call=LOOK))
         first, _, request = sock.request()
         self.assertEqual(first, 'POST /v1/chat/completions HTTP/1.1')
         self.assertEqual([m['role'] for m in request['messages']],
-                         ['system', 'user', 'assistant', 'user', 'assistant', 'user'])
+                         ['system', 'user', 'assistant', 'tool', 'assistant', 'tool'])
+        self.assertEqual(request['messages'][2]['tool_calls'][0]['id'], request['messages'][3]['tool_call_id'])
         self.assertIn('f2', request['messages'][-1]['content'][0]['text'])
         self.assertEqual(request['messages'][3]['content'][1], {'type': 'image_url', 'image_url': {
             'url': 'data:image/jpeg;base64,' + base64.b64encode(JPEG).decode('ascii')}})
-        branches = request['structured_outputs']['json']['anyOf']
-        self.assertEqual({b['properties']['name']['enum'][0] for b in branches}, {'look', 'speak'})
-        self.assertEqual(list(branches[0]['properties']), ['thought', 'name', 'arguments'])
+        self.assertEqual(request['tools'], self.tools)
 
-    def test_rejects_truncated_or_malformed_actions(self):
-        for action, reason in ((LOOK, 'length'), ([LOOK], 'stop'), ({'name': 'look', 'arguments': {}}, 'stop')):
-            with self.subTest(action=action, reason=reason), self.assertRaises(BadReply):
-                self.wire(http_response(completion(action, finish_reason=reason)))
+    def test_plain_text_is_speech_even_with_quotes(self):
+        text = '你说的"第二层"是从哪边数？'
+        self.wire(http_response(completion(text)))
+        self.assertEqual(self.decide(), dict(text=text, call=None))
+
+    def test_rejects_truncated_empty_or_multiple_actions(self):
+        for body in (completion('半句', finish_reason='length'), completion(''), completion('', LOOK, LOOK),
+                     completion('<tool_call><function=look>')):
+            with self.subTest(body=body), self.assertRaises(BadReply):
+                self.wire(http_response(body))
                 self.decide()
 
     def test_fit_drops_oldest_images_then_steps_but_keeps_the_request(self):
         messages = [dict(role='user', text='旧' * 900, instruction=True), dict(role='assistant', text='说完'),
-                    dict(role='user', text='用户：现在的任务', instruction=True)]
+                    dict(role='user', text='现在的任务', instruction=True)]
         for i in range(8):
-            messages += [dict(role='assistant', text=f'动作{i}'),
-                         dict(role='user', text='x' * 300, image=JPEG, frame_id=f'f{i}')]
+            messages += [dict(role='assistant', text='想', call=dict(LOOK, id=f'c{i}')),
+                         dict(role='tool', call_id=f'c{i}', text='x' * 300, image=JPEG, frame_id=f'f{i}')]
         kept = fit(messages, 100_000)
         self.assertEqual([m['frame_id'] for m in kept if 'image' in m], [f'f{i}' for i in range(8 - MAX_IMAGES, 8)])
         self.assertIn('zoom', kept[4]['text'])
         kept = fit(messages, 4_000)
-        self.assertEqual(kept[0]['text'], '用户：现在的任务')
-        self.assertEqual([m['role'] for m in kept], ['user', 'assistant'] * (len(kept) // 2) + ['user'])
+        self.assertEqual(kept[0]['text'], '现在的任务')
+        self.assertEqual([m['role'] for m in kept], ['user'] + ['assistant', 'tool'] * (len(kept) // 2))
         self.assertEqual(kept[-1]['frame_id'], 'f7')
         self.assertIn('image', kept[-1])
         self.assertEqual(len(messages), 19)
         with self.assertRaises(QwenError):
-            fit(messages, 500)
+            fit(messages, 300)
 
     def test_only_loopback_and_no_implicit_credentials_or_proxy(self):
         for endpoint in ('http://example.org/v1', 'http://0.0.0.0:8000',
@@ -133,7 +142,7 @@ class QwenClientTests(unittest.TestCase):
             with self.subTest(endpoint=endpoint), self.assertRaises(QwenError):
                 QwenClient(endpoint, 'local-qwen', api_key='fixture-key')
         self.connect.assert_not_called()
-        sock = self.wire(http_response(completion(LOOK)))
+        sock = self.wire(http_response(completion('先看。', LOOK)))
         with patch('os.environ', {'OPENAI_API_KEY': 'fixture-key', 'QWEN_API_KEY': 'fixture-key',
                                   'HTTP_PROXY': 'http://proxy.invalid:1234'}):
             self.decide()
@@ -152,11 +161,11 @@ class QwenClientTests(unittest.TestCase):
                 self.assertEqual(sock.request()[1]['authorization'], 'bearer fixture-key')
                 self.connect.assert_called_once()
 
-    def test_response_size_limit_on_valid_constrained_reply(self):
-        body = completion(LOOK)
+    def test_response_size_limit(self):
+        body = completion('先看。', LOOK)
         client = QwenClient('http://localhost', 'local-qwen', max_response_bytes=len(body))
         self.wire(http_response(body))
-        self.assertEqual(self.decide(client=client), LOOK)
+        self.assertEqual(self.decide(client=client)['call'], LOOK)
         self.wire(http_response(body + b' '))
         with self.assertRaises(QwenError):
             self.decide(client=client)

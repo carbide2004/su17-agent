@@ -26,7 +26,7 @@ run=$(pwd -P)
 gpu=$2
 port=$3
 context=$4
-[[ $context == 8192 || $context == 12288 || $context == 16384 ]]
+[[ $context == 8192 || $context == 12288 || $context == 16384 || $context == 32768 ]]
 cache_run=$5
 [[ $cache_run == "$root"/runs/su17-agent-* && $(realpath -e "$cache_run") == "$cache_run" && -O $cache_run && $(stat -c '%a' "$cache_run") == 700 ]]
 [[ $gpu =~ ^[0-7]$ && $port =~ ^[0-9]{4,5}$ && $port -ge 1024 && $port -le 65535 ]]

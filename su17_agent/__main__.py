@@ -140,7 +140,7 @@ def main():
     p.add_argument('--audit', type=Path, required=True, help='Write and flush events to a new JSONL file')
     p.add_argument('--endpoint', default='http://127.0.0.1:8000/v1')
     p.add_argument('--model', default='su17-qwen')
-    p.add_argument('--context-tokens', type=int, default=16384,
+    p.add_argument('--context-tokens', type=int, default=32768,
                    help='Match the context length configured on the model server')
     p.add_argument('--task', help='Send one message instead of reading lines from stdin')
     p.add_argument('--input-source', choices=('operator', 'proxy'), default='operator',

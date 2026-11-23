@@ -8,8 +8,6 @@ class ToolSchemaTests(unittest.TestCase):
         for value in ('20', None, True, 90, 0, float('nan')):
             with self.subTest(value=value), self.assertRaisesRegex(ValueError, 'yaw_delta_deg'):
                 parse_call({'name': 'turn', 'arguments': {'yaw_delta_deg': value}}, {'turn'})
-        with self.assertRaises(ValueError):
-            parse_call({'name': 'look', 'arguments': {'yaw_delta_deg': 20}}, {'look'})
 
     def test_only_forward_and_vertical_translation_exist(self):
         self.assertEqual({'forward', 'climb', 'turn', 'hover'} - TOOL_NAMES, set())
@@ -35,6 +33,9 @@ class ToolSchemaTests(unittest.TestCase):
         self.assertLessEqual({'forward', 'climb'}, (TOOL_NAMES - ToolExecutor.unavailable({}, state, motion_allowed=True).keys()))
         denied = BodyState('airborne_hold', True, 'p1', 100, 0., (0., 0., -1.), True, True)
         self.assertFalse({'forward', 'climb'} & (TOOL_NAMES - ToolExecutor.unavailable({}, denied, motion_allowed=True).keys()))
+
+    def test_arguments_to_a_tool_without_parameters_are_ignored(self):
+        self.assertEqual(parse_call({'name': 'look', 'arguments': {'yaw_delta_deg': '0'}}, {'look'}), ('look', {}))
 
     def test_decoding_grammar_does_not_bound_numbers(self):
         turn, = schemas({'turn'})

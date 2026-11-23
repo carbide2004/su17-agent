@@ -13,11 +13,11 @@ from su17_agent.tools import move_target
 
 
 def call(name, **arguments):
-    return dict(thought='想法', name=name, arguments=arguments)
+    return dict(text='想法', call=dict(name=name, arguments=arguments))
 
 
 def speech(text):
-    return call('speak', text=text)
+    return dict(text=text, call=None)
 
 
 class ScriptedModel:
@@ -97,7 +97,7 @@ class TestAgent(unittest.IsolatedAsyncioTestCase):
         agent = Agent(m, body, audit=report)
         first = await agent.run('拍一张', input_source='proxy')
         self.assertEqual((first['status'], first['summary']), ('spoken', 'f1 里有东西吗？'))
-        self.assertEqual([r['text'] for r in m.requests[0][0]][0].splitlines()[0], '用户：拍一张')
+        self.assertEqual(m.requests[0][0][0]['text'].splitlines()[0], '拍一张')
         # A completed motion brings its own new photo, taken after the confirmed receipt.
         self.assertEqual([x.get('frame_id') for x in m.requests[2][0] if 'image' in x], ['f1', 'f2'])
         self.assertEqual(body.capture_after[1], agent.last_action[1].finished_ns)
@@ -105,9 +105,10 @@ class TestAgent(unittest.IsolatedAsyncioTestCase):
         second = await agent.run('量一下')
         self.assertEqual(second['session_id'], first['session_id'])
         roles = [x['role'] for x in m.requests[-1][0]]
-        self.assertEqual(roles, ['user', 'assistant'] * (len(roles) // 2) + ['user'])
-        self.assertIn('用户：拍一张', m.said(4))
-        self.assertIn('用户：量一下', m.said(4))
+        self.assertEqual(roles, ['user', 'assistant', 'tool', 'assistant', 'tool', 'assistant',
+                                 'user', 'assistant', 'tool'])
+        self.assertIn('拍一张', m.said(4))
+        self.assertIn('量一下', m.said(4))
         self.assertIn('range_m', m.said(4))
         events = [json.loads(line) for line in report.getvalue().splitlines()]
         self.assertEqual([e['seq'] for e in events], list(range(1, len(events)+1)))
@@ -139,13 +140,13 @@ class TestAgent(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(body.turns, [])
         self.assertEqual((await agent.run('再看'))['reason'], 'model_error')
         self.assertEqual((await agent.run('继续'))['summary'], '又好了。')
-        self.assertIn('上一轮未完成', m.said(6))
+        self.assertIn('本轮未完成', m.said(6))
 
     async def test_last_request_can_only_speak(self):
         m = ScriptedModel(call('look'), speech('只拍了一张。'))
         result = await Agent(m, FakeBody(), Limits(model_calls=2)).run('找东西')
         self.assertEqual(result['status'], 'spoken')
-        self.assertEqual(m.requests[1][1], {'speak'})
+        self.assertEqual(m.requests[1][1], set())
 
     async def test_cancelled_model_reply_cannot_act_during_replacement_turn(self):
         started, released = asyncio.Event(), threading.Event()
