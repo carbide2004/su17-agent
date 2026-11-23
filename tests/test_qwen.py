@@ -115,6 +115,17 @@ class QwenClientTests(unittest.TestCase):
             with self.assertRaises(QwenError):
                 self.decide(client=client)
 
+    def test_truncated_reasoning_retries_once_without_private_note(self):
+        client = QwenClient('http://localhost:8000', 'local-qwen', action_reasoning=True)
+        with patch.object(client, '_post', side_effect=[completion(LOOK, finish_reason='length'),
+                                                       completion(SPEAK)]) as post:
+            self.assertEqual(self.decide(client=client), SPEAK)
+        first, second = [call.args for call in post.call_args_list]
+        self.assertEqual(first[1], second[1])
+        for request, reasoning in ((first[0], True), (second[0], False)):
+            branches = json.loads(request)['structured_outputs']['json']['anyOf']
+            self.assertTrue(all(('reasoning' in branch['required']) == reasoning for branch in branches))
+
     def test_image_note_is_only_requested_with_an_attachment(self):
         client = QwenClient('http://localhost:8000', 'local-qwen', action_reasoning=True, image_notes=True)
         reply = {'reasoning': '对照可见区域。', **LOOK}
