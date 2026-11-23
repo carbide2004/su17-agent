@@ -3,7 +3,7 @@ import json
 import math
 import unittest
 
-from iris_agent.observation import Frame, MeasurementError, measure
+from su17_agent.observation import Frame, MeasurementError, measure
 
 
 # Map camera right/down/forward to local Y/Z/X with a translated origin.

@@ -9,7 +9,7 @@
 在本机已配置好的 Linux Isaac Python 环境中，选用已分配的 GPU 和未占用的 PX4 SITL instance。`$run` 应是当前用户拥有的 `0700` 目录，`mailbox` 和 `test` 都不要预建：
 
 ```sh
-MAVLINK20=1 python -B "$checkout/iris-agent/integrations/isaac_px4_sitl.py" \
+MAVLINK20=1 python -B "$checkout/su17-agent/integrations/isaac_px4_sitl.py" \
   --tools-dir "$checkout/tools" --run-dir "$run/mailbox" --output "$run/test" \
   --seconds 120 --gpu "$gpu" --instance "$instance" \
   --scene "$scene" --asset "$checkout/isaac-models/assets/sensors/d435i/d435i.usda" \
@@ -36,5 +36,5 @@ MAVLINK20=1 python -B "$checkout/iris-agent/integrations/isaac_px4_sitl.py" \
 本地协议和调度测试（不需 Isaac/PX4）：
 
 ```sh
-python -B -m unittest discover -v -s iris-agent/integrations -p test_sitl_bridge.py
+python -B -m unittest discover -v -s su17-agent/integrations -p test_sitl_bridge.py
 ```

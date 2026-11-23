@@ -11,7 +11,7 @@ import unittest
 from unittest.mock import patch
 from uuid import uuid4
 
-from iris_agent.runtime import Agent
+from su17_agent.runtime import Agent
 from scripts import render_demo as demo
 from test_runtime import FakeBody, ScriptedModel, call
 
@@ -62,7 +62,7 @@ class TestDemoRender(unittest.TestCase):
         return [demo.load_task(audit, mailbox) for audit, mailbox in zip(self.audits, self.mailboxes)]
 
     def font(self):
-        explicit = os.environ.get('IRIS_DEMO_TEST_FONT')
+        explicit = os.environ.get('SU17_DEMO_TEST_FONT')
         candidates = [Path(explicit)] if explicit else [
             Path(os.environ.get('WINDIR', 'C:/Windows')) / 'Fonts' / 'msyh.ttc',
             Path('/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc'),
@@ -70,7 +70,7 @@ class TestDemoRender(unittest.TestCase):
         for path in candidates:
             if path.is_file():
                 return path
-        self.skipTest('no installed CJK font; set IRIS_DEMO_TEST_FONT')
+        self.skipTest('no installed CJK font; set SU17_DEMO_TEST_FONT')
 
     def test_audit_to_shots_uses_task_local_jpegs_and_real_measurement(self):
         search, turn = self.load()

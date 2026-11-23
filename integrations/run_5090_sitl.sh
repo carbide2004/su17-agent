@@ -5,7 +5,7 @@ set -e -o pipefail
 root=/data3/haowen/px4-pegasus
 cd -- "$1"
 run=$(pwd -P)
-[[ $run == "$1" && $run == "$root"/runs/iris-agent-* && -O . && ! -L . ]]
+[[ $run == "$1" && $run == "$root"/runs/su17-agent-* && -O . && ! -L . ]]
 [[ $(stat -c '%a' .) == 700 ]]
 gpu=$2
 instance=$3

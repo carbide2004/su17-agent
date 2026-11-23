@@ -8,8 +8,8 @@ import os
 from pathlib import Path
 import time
 
-from iris_agent.qwen import QwenClient
-from iris_agent.tools import parse_call, schemas
+from su17_agent.qwen import QwenClient
+from su17_agent.tools import parse_call, schemas
 
 
 def main():
@@ -22,7 +22,7 @@ def main():
     if not 0 < args.image.stat().st_size <= 4 * 1024 * 1024:
         parser.error('provide one captured JPEG or PNG, at most 4 MiB')
     rgb = args.image.read_bytes()
-    model = QwenClient(args.endpoint, 'iris-qwen', api_key=os.environ.get('IRIS_QWEN_API_KEY'),
+    model = QwenClient(args.endpoint, 'su17-qwen', api_key=os.environ.get('SU17_QWEN_API_KEY'),
                        enable_thinking=False)
     # This is a model-only check with observation evidence, not a task flight.
     allowed = {'finish'}

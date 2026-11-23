@@ -8,7 +8,7 @@ import json
 import math
 from pathlib import Path
 
-from iris_agent.sitl import SitlBody
+from su17_agent.sitl import SitlBody
 
 
 async def verify(exchange, yaw_delta):

@@ -11,7 +11,7 @@ run=$(realpath -e "$1")
 root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
 cd -- "$root"
 umask 077
-base=(python3 -B -m iris_agent --exchange "$run/mailbox" --endpoint "http://127.0.0.1:$2/v1"
+base=(python3 -B -m su17_agent --exchange "$run/mailbox" --endpoint "http://127.0.0.1:$2/v1"
       --no-thinking --constrained-json --wait-ready 480 --task-timeout 300 --model-timeout 70 --body-timeout 55
       --model-calls 12)
 search_status=0

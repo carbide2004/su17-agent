@@ -218,7 +218,7 @@ class Agent:
                 pass  # The task already ended and its event loop has closed.
 
         try:
-            threading.Thread(target=worker, name='iris-model', daemon=True).start()
+            threading.Thread(target=worker, name='su17-model', daemon=True).start()
         except BaseException:
             self._model_slot.release()
             raise

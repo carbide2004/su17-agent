@@ -15,7 +15,7 @@ from .sitl import SitlBody
 
 async def run(args):
     body = SitlBody(args.exchange)
-    model = QwenClient(args.endpoint, args.model, api_key=os.environ.get('IRIS_QWEN_API_KEY'),
+    model = QwenClient(args.endpoint, args.model, api_key=os.environ.get('SU17_QWEN_API_KEY'),
                        enable_thinking=False if args.no_thinking else None,
                        constrained_json=args.constrained_json)
     runner = Agent(model, body, Limits(task_seconds=args.task_timeout, model_seconds=args.model_timeout,
@@ -38,7 +38,7 @@ def main():
     p.add_argument('--exchange', type=Path, required=True)
     p.add_argument('--audit', type=Path, required=True)
     p.add_argument('--endpoint', default='http://127.0.0.1:8000/v1')
-    p.add_argument('--model', default='iris-qwen')
+    p.add_argument('--model', default='su17-qwen')
     p.add_argument('--no-thinking', action='store_true', help='Use the Qwen chat template without thinking')
     p.add_argument('--constrained-json', action='store_true', help='Constrain tool output using vLLM JSON Schema')
     p.add_argument('--task', required=True)

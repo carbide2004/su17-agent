@@ -21,7 +21,7 @@ from sitl_yaw_link import make_link
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from iris_agent.sitl import SitlBody
+from su17_agent.sitl import SitlBody
 
 
 TICK = 40_000_000

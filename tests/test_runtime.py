@@ -5,8 +5,8 @@ import json
 import threading
 import unittest
 
-from iris_agent.observation import Frame
-from iris_agent.runtime import ActionReceipt, Agent, BodyState, Limits
+from su17_agent.observation import Frame
+from su17_agent.runtime import ActionReceipt, Agent, BodyState, Limits
 
 
 def call(name, **arguments):

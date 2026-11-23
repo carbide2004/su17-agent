@@ -113,7 +113,7 @@ def add_hooks(legacy, bridge, motion_class):
 
     namespace = dict(vars(legacy), bridge=bridge, YawHoldLink=motion_class,
                      ColorCamera=ColorCamera, SitlVisionOdometry=VisionAdapter)
-    exec(compile(source, legacy.__file__ + " [Iris agent hooks]", "exec"), namespace)
+    exec(compile(source, legacy.__file__ + " [SU17 Agent hooks]", "exec"), namespace)
     return namespace["run"]
 
 

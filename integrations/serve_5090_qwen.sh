@@ -5,7 +5,7 @@ set -e -o pipefail
 root=/data3/haowen/px4-pegasus
 cd -- "$1"
 run=$(pwd -P)
-[[ $run == "$1" && $run == "$root"/runs/iris-model-* && -O . && $(stat -c '%a' .) == 700 ]]
+[[ $run == "$1" && ( $run == "$root"/runs/su17-model-* || $run == "$root"/runs/iris-model-* ) && -O . && $(stat -c '%a' .) == 700 ]]
 gpu=$2
 port=$3
 [[ $gpu =~ ^[0-7]$ && $port =~ ^[0-9]{4,5}$ && $port -ge 1024 && $port -le 65535 ]]
@@ -50,7 +50,7 @@ print('torch', torch.__version__, 'runtime CUDA', torch.version.cuda, 'basic CUD
 PY
 set -o noclobber
 exec timeout --signal=INT --kill-after=15s 1500s "$run/venv/bin/vllm" serve "$model" \
-    --served-model-name iris-qwen --host 127.0.0.1 --port "$port" \
+    --served-model-name su17-qwen --host 127.0.0.1 --port "$port" \
     --tensor-parallel-size 1 --enforce-eager --gpu-memory-utilization 0.92 \
     --max-model-len 8192 --max-num-seqs 1 --kv-cache-dtype fp8 \
     --attention-backend TRITON_ATTN --mm-encoder-attn-backend TORCH_SDPA \

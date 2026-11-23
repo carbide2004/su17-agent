@@ -6,8 +6,8 @@ import struct
 import time
 import unittest
 
-from iris_agent.runtime import Rejected
-from iris_agent.sitl import SitlBody
+from su17_agent.runtime import Rejected
+from su17_agent.sitl import SitlBody
 
 
 class TestSitlBody(unittest.IsolatedAsyncioTestCase):

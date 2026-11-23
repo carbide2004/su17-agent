@@ -6,7 +6,7 @@ import threading
 import unittest
 from unittest.mock import patch
 
-from iris_agent.qwen import QwenClient, QwenError
+from su17_agent.qwen import QwenClient, QwenError
 
 
 TOOLS = [{"type": "function", "function": {
@@ -123,7 +123,7 @@ class QwenClientTests(unittest.TestCase):
         self.assertEqual(json.loads(user["content"]), CONTEXT)
 
     def test_constrained_json_uses_one_branch_per_tool(self):
-        from iris_agent.tools import schemas
+        from su17_agent.tools import schemas
 
         tools = schemas({'observe', 'look'}, settled_actions=())
         call = {'name': 'observe', 'arguments': {}}

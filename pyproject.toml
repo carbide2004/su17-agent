@@ -3,12 +3,12 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "iris-embodied-agent"
+name = "su17-embodied-agent"
 version = "0.1.0"
-description = "Evidence-driven task runner for the Iris in simulation"
+description = "Evidence-driven task runner for SU17 Agent in simulation"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = []
 
 [tool.setuptools]
-packages = ["iris_agent"]
+packages = ["su17_agent"]

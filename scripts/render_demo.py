@@ -1,6 +1,6 @@
 r"""Render two terminal Agent audit files and their archived SITL JPEGs for the README.
 
-Example (from iris-agent; use an installed CJK font, e.g. Windows msyh.ttc):
+Example (from su17-agent; use an installed CJK font, e.g. Windows msyh.ttc):
   python scripts/render_demo.py --run search.jsonl search-mailbox \
       --run turn.jsonl turn-mailbox --font /path/to/NotoSansCJK-Regular.ttc \
       --output demo.mp4 --preview demo.png
@@ -330,7 +330,7 @@ class Layout:
 
     def shot(self, task, shot, index):
         image, draw = self.canvas()
-        self.label(draw, 32, 22, 'IRIS / AGENT', 36)
+        self.label(draw, 32, 22, 'SU17 Agent', 36)
         self.label(draw, 882, 30, '默认仓库 SITL  /  审计回放', 24, BLUE)
         self.panel(draw, (32, 76, 1248, 172))
         self.label(draw, 48, 88, f'用户任务  {index}/2', 18, BLUE)
@@ -384,7 +384,7 @@ class Layout:
 
     def preview(self, tasks):
         image, draw = self.canvas()
-        self.label(draw, 32, 25, 'IRIS / AGENT', 36)
+        self.label(draw, 32, 25, 'SU17 Agent', 36)
         self.label(draw, 516, 33, '默认仓库 SITL  /  两项任务的机载观测', 24, BLUE)
         for i, task in enumerate(tasks):
             shot = task.preview()
@@ -402,7 +402,7 @@ class Layout:
 
 
 def render(tasks, layout, ffmpeg, output, preview):
-    root = output.parent.resolve() / f'.iris-demo-{uuid4().hex}'
+    root = output.parent.resolve() / f'.su17-demo-{uuid4().hex}'
     # On Windows, inherit the output directory's permissions; mode 0700 uses a separate ACL.
     root.mkdir(mode=0o777 if os.name == 'nt' else 0o700)
     try:

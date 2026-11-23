@@ -1,6 +1,6 @@
 import unittest
 
-from iris_agent.tools import parse_call, schemas
+from su17_agent.tools import parse_call, schemas
 
 
 class ToolSchemaTests(unittest.TestCase):

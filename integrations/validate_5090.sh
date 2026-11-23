@@ -10,7 +10,7 @@ port=$4
 model_gpu=$5
 sitl_gpu=$6
 [[ $model_gpu != "$sitl_gpu" && $port =~ ^[0-9]{4,5}$ ]]
-[[ $model_run == "$base"/iris-model-* && $run == "$base"/iris-agent-task-pair-* && $smoke_image == "$base"/iris-agent-*/mailbox/frames/*/rgb.jpg ]]
+[[ ( $model_run == "$base"/su17-model-* || $model_run == "$base"/iris-model-* ) && $run == "$base"/su17-agent-task-pair-* && ( $smoke_image == "$base"/su17-agent-*/mailbox/frames/*/rgb.jpg || $smoke_image == "$base"/iris-agent-*/mailbox/frames/*/rgb.jpg ) ]]
 for dir in "$model_run" "$run"; do
     [[ $(realpath -e "$dir") == "$dir" && -d $dir && -O $dir && $(stat -c '%a' "$dir") == 700 ]]
 done
@@ -39,8 +39,8 @@ for ((i=0;i<210;i++)); do
 done
 [[ $ready == 1 ]] || { echo 'Qwen did not become ready' >&2; exit 1; }
 [[ -f $model_run/api-key && -O $model_run/api-key && ! -L $model_run/api-key ]]
-IFS= read -r IRIS_QWEN_API_KEY < "$model_run/api-key"
-export IRIS_QWEN_API_KEY
+IFS= read -r SU17_QWEN_API_KEY < "$model_run/api-key"
+export SU17_QWEN_API_KEY
 PYTHONPATH="$run" /usr/bin/python3 -B integrations/qwen_smoke.py "$smoke_image" qwen-smoke.json --endpoint "http://127.0.0.1:$port/v1"
 
 instance=''
