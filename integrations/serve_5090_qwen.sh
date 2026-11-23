@@ -2,14 +2,22 @@
 # Start the verified ModelScope checkpoint on one explicitly selected idle card.
 set -e -o pipefail
 execution=(--enforce-eager)
-if [[ ${1:-} == --cuda-graphs ]]; then
-    execution=()
-    shift
-fi
-if [[ $# != 5 ]]; then
-    printf 'Usage: %s [--cuda-graphs] MODEL_RUN GPU PORT CONTEXT_TOKENS PRIVATE_AGENT_RUN\n' "$0" >&2
+affinity=()
+usage() {
+    printf 'Usage: %s [--cuda-graphs] [--cpu-list LIST] MODEL_RUN GPU PORT CONTEXT_TOKENS PRIVATE_AGENT_RUN\n' "$0" >&2
     exit 2
-fi
+}
+while [[ ${1:-} == --* ]]; do
+    case "$1" in
+        --cuda-graphs) execution=(); shift ;;
+        --cpu-list)
+            [[ ${2:-} =~ ^[0-9]+(-[0-9]+)?(,[0-9]+(-[0-9]+)?)*$ ]] || usage
+            affinity=(taskset -c "$2")
+            shift 2 ;;
+        *) usage ;;
+    esac
+done
+[[ $# == 5 ]] || usage
 [[ $(hostname) == ubuntu-SYS-522GA-NRT && $(id -un) == haowen ]]
 root=/data3/haowen/px4-pegasus
 cd -- "$1"
@@ -65,7 +73,7 @@ assert float(a.sum().item()) == 496.0
 print('torch', torch.__version__, 'runtime CUDA', torch.version.cuda, 'basic CUDA operation passed', flush=True)
 PY
 set -o noclobber
-exec timeout --signal=INT --kill-after=15s 2700s "$run/venv/bin/vllm" serve "$model" \
+exec "${affinity[@]}" timeout --signal=INT --kill-after=15s 2700s "$run/venv/bin/vllm" serve "$model" \
     --served-model-name su17-qwen --host 127.0.0.1 --port "$port" \
     --tensor-parallel-size 1 "${execution[@]}" --gpu-memory-utilization 0.92 \
     --max-model-len "$context" --max-num-seqs 1 --kv-cache-dtype fp8 \
