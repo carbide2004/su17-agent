@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import hashlib
 import math
 import re
@@ -329,8 +329,11 @@ class ToolExecutor:
         state = await run(self.body.state)
         historical = task.historical_evidence
         observations = [dict(frame_id=ref, stamp_ns=frame.stamp_ns, pose_epoch=frame.pose_epoch,
-                             heading_deg=task.frame_headings[ref], historical=ref in historical,
-                             current_epoch=frame.pose_epoch == state.pose_epoch) for ref, frame in task.frames.items()]
+                             heading_deg=frame.px4_heading.heading_deg if frame.px4_heading else None,
+                             camera_hfov_deg=round(frame.camera_hfov_deg, 2), historical=ref in historical,
+                             current_epoch=(state.simulation and state.pose_valid and frame.pose_epoch == state.pose_epoch
+                                             and frame.stamp_ns <= state.stamp_ns))
+                        for ref, frame in task.frames.items()]
         fields = ('frame_id', 'stamp_ns', 'pose_epoch', 'range_m', 'bearing_deg', 'ground_separation_m',
                   'operation', 'status', 'finished_ns', 'heading_deg', 'position_m', 'actual_yaw_delta_deg',
                   'requested_body_displacement_m', 'actual_body_displacement_m', 'settled', 'metrics')
@@ -360,12 +363,15 @@ class ToolExecutor:
                 or not re.fullmatch(r'[A-Za-z0-9_-]{1,96}', frame.id)
                 or any(frame.id == previous.id for previous in task.frames.values())):
             raise Rejected('observation is stale, duplicated, or from a different pose epoch')
+        if (action_id is not None and frame.px4_heading is not None
+                and frame.px4_heading.attitude_received_ns < receipt.finished_ns):
+            # The photo is new, but this attitude message predates the confirmed action.
+            frame = replace(frame, px4_heading=None)
         task.frame_number += 1
         ref = f'f{task.frame_number}'
         emit('frame_saved', call_id=call_id, evidence_id=ref, frame_id=frame.id, stamp_ns=frame.stamp_ns,
              after_ns=after, after_action_id=action_id)
         task.frames[ref] = frame
-        task.frame_headings[ref] = math.degrees(math.atan2(frame.camera_to_local[1][2], frame.camera_to_local[0][2]))
         task.image_frame, task.image_jpeg = ref, None
         evidence = dict(frame=dict(frame.metadata(), frame_id=ref),
                         jpeg_sha256=hashlib.sha256(frame.image_jpeg).hexdigest())

@@ -25,6 +25,8 @@ from sitl_motion import (BOX_MARGIN_M, DEPTH_MAX_AGE_NS, DEPTH_PERIOD_NS, DEPTH_
 
 SECOND = 1_000_000_000
 FEEDBACK_NS = 220_000_000
+# Match the runtime's maximum allowed age for capture heading metadata.
+CAPTURE_HEADING_MAX_AGE_NS = 100_000_000
 VIO_NS = 250_000_000
 STATUS_NS = 40_000_000
 SETTLE_NS = 350_000_000
@@ -519,6 +521,16 @@ class SitlMailbox:
         return self.exposure is None or stamp - self.exposure[0] > VIO_NS
 
     def expose(self, stamp, rgb, depth, metadata, body_frd_from_color):
+        feedback = self.feedback
+        if (self.pose_valid and self.confirmed and feedback is not None and feedback.quiet
+                and 0 <= stamp - feedback.attitude_stamp <= CAPTURE_HEADING_MAX_AGE_NS):
+            # The PX4 message arrived recently on the camera clock. Unlike Basalt,
+            # PX4 ATTITUDE is asynchronous and has no exposure timestamp.
+            forward_n, forward_e = body_frd_from_color[:2, 2]
+            if math.hypot(forward_n, forward_e) > 1e-6:
+                metadata = dict(metadata, px4_heading=dict(
+                    heading_deg=feedback.yaw_deg, attitude_received_ns=feedback.attitude_stamp,
+                    camera_yaw_offset_deg=math.degrees(math.atan2(forward_e, forward_n))))
         self.exposure = stamp, rgb, depth, metadata, body_frd_from_color
 
     def observe_estimate(self, stamp, pos, quat):

@@ -6,7 +6,7 @@ import threading
 import unittest
 
 from su17_agent.__main__ import interact
-from su17_agent.observation import Frame
+from su17_agent.observation import Frame, FrameHeading
 from su17_agent.qwen import QwenError
 from su17_agent.runtime import ActionReceipt, Agent, BodyState, Limits
 
@@ -40,6 +40,8 @@ class FakeBody:
         self.force_bad_receipt = False
         self.force_bad_stop = False
         self.old_frame = False
+        self.include_frame_heading = True
+        self.heading_receipt_offset_ns = 0
         self.on_turn = None
         self.on_stop = None
 
@@ -52,8 +54,13 @@ class FakeBody:
         self.current = replace(self.current, stamp_ns=after_ns+2)
         camera_to_local = ((0., 0., 1., 0.), (-1., 0., 0., 0.),
                            (0., -1., 0., 1.), (0., 0., 0., 1.))
-        return Frame(f'{self.frames:032x}', after_ns+1 if not self.old_frame else after_ns, pose_epoch,
-                     16, 16, b'\xff\xd8\xff\xd9', (2.,)*256, 16., 16., 7.5, 7.5, camera_to_local)
+        stamp = after_ns+1 if not self.old_frame else after_ns
+        yaw = (self.current.heading_deg + 180.) % 360. - 180.
+        heading = (FrameHeading(yaw, stamp + self.heading_receipt_offset_ns, 0.)
+                   if self.include_frame_heading else None)
+        return Frame(f'{self.frames:032x}', stamp, pose_epoch,
+                     16, 16, b'\xff\xd8\xff\xd9', (2.,)*256, 16., 16., 7.5, 7.5, camera_to_local,
+                     px4_heading=heading)
 
     async def turn(self, *, action_id, yaw_delta_deg):
         self.turns.append((action_id, yaw_delta_deg))
@@ -132,6 +139,68 @@ class TestAgent(unittest.IsolatedAsyncioTestCase):
         self.assertGreater(frame['stamp_ns'], action['finished_ns'])
         self.assertEqual(m.requests[3][0]['tool_steps'][-1]['tool_result']['after_action_id'], 'a1')
 
+    async def test_heading_coverage_uses_captures_not_turn_receipts(self):
+        body = FakeBody()
+        body.current = replace(body.current, heading_deg=10.)
+        m = ScriptedModel(call('look'), call('turn', yaw_delta_deg=30), call('look'),
+                          call('review', frame_id='f1'), speech('已拍两张。', 'f1', 'f2'))
+        result = await Agent(m, body).run('比较已观察方位')
+        self.assertEqual(result['status'], 'spoken')
+        empty, first, turned, second, reviewed = [c['heading_coverage']['current_turn'] for c, _, _ in m.requests]
+        self.assertEqual(empty['observed_deg'], [])
+        self.assertEqual(empty['unobserved_deg'], [[0., 360.]])
+        self.assertEqual(first['observed_deg'], [[0., 36.57], [343.43, 360.]])
+        self.assertEqual(first['unobserved_deg'], [[36.57, 343.43]])
+        self.assertEqual(turned, first)
+        self.assertIn('look', m.requests[2][1])
+        self.assertEqual(second['observed_deg'], [[0., 66.57], [343.43, 360.]])
+        self.assertEqual(reviewed, second)
+        observations = m.requests[3][0]['memory']['observations']
+        self.assertEqual([f['heading_deg'] for f in observations], [10., 40.])
+        self.assertEqual(observations[0]['camera_hfov_deg'], 53.13)
+
+    async def test_heading_coverage_keeps_history_separate_and_requires_a_current_epoch(self):
+        body = FakeBody()
+        m = ScriptedModel(call('look'), speech('图。', 'f1'), speech('无新图。'),
+                          speech('当前定位不可用。'), speech('时钟回退。'), speech('新的定位参考系。'))
+        agent = Agent(m, body)
+        await agent.run('拍一张')
+        await agent.run('查询方位')
+        coverage = m.requests[2][0]['heading_coverage']
+        self.assertEqual(coverage['pose_epoch'], 'p1')
+        self.assertEqual(coverage['current_turn']['observed_deg'], [])
+        self.assertTrue(coverage['historical_cached']['observed_deg'])
+        valid_state = body.current
+        body.current = replace(valid_state, pose_valid=False)
+        await agent.run('定位失效后查询')
+        self.assertIsNone(m.requests[3][0]['heading_coverage']['current_turn'])
+        self.assertIsNone(m.requests[3][0]['heading_coverage']['historical_cached'])
+        body.current = replace(valid_state, stamp_ns=10)
+        await agent.run('时钟回退后查询')
+        self.assertEqual(m.requests[4][0]['heading_coverage']['historical_cached']['observed_deg'], [])
+        body.current = replace(valid_state, pose_epoch='p2')
+        await agent.run('重新定位后查询')
+        self.assertEqual(m.requests[5][0]['heading_coverage']['historical_cached']['observed_deg'], [])
+        self.assertTrue(m.requests[5][0]['memory']['observations'][0]['historical'])
+
+    async def test_heading_coverage_ignores_missing_and_pre_action_telemetry(self):
+        body = FakeBody()
+        body.include_frame_heading = False
+
+        def turn(_):
+            body.include_frame_heading = True
+            body.heading_receipt_offset_ns = -2
+            return call('turn', yaw_delta_deg=30)
+
+        m = ScriptedModel(call('look'), turn, call('look'), speech('图。', 'f1', 'f2'))
+        result = await Agent(m, body).run('拍摄，转向后再拍')
+        self.assertEqual(result['evidence_ids'], ['f1', 'f2'])
+        context = m.requests[-1][0]
+        self.assertEqual(context['heading_coverage']['current_turn'], dict(
+            observed_deg=[], unobserved_deg=[[0., 360.]], frames_without_heading=2))
+        self.assertEqual([f['heading_deg'] for f in context['memory']['observations']], [None, None])
+        self.assertNotIn('px4_heading', context['tool_steps'][-1]['tool_result']['frame'])
+
     async def test_full_rotation_and_fresh_views_have_only_a_total_budget(self):
         body = FakeBody()
         actions = [step for _ in range(8) for step in (call('turn', yaw_delta_deg=45), call('look'))]
@@ -143,6 +212,8 @@ class TestAgent(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(body.current.heading_deg, 360.)
         self.assertEqual(body.frames, 8)
         self.assertEqual(result['evidence_ids'], ['f1', 'f8'])
+        self.assertEqual(m.requests[-1][0]['heading_coverage']['current_turn']['observed_deg'], [[0., 360.]])
+        self.assertEqual(m.requests[-1][0]['heading_coverage']['current_turn']['unobserved_deg'], [])
         for i in range(8):
             context, enabled, _ = m.requests[2*i+1]
             self.assertIn('look', enabled)

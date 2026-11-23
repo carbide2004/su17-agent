@@ -53,7 +53,6 @@ class _Turn:
     frame_number: int = 0
     facts: dict[str, dict] = field(default_factory=dict)
     last_action: tuple[str, ActionReceipt] | None = None
-    frame_headings: dict[str, float | None] = field(default_factory=dict)
     model_calls: int = 0
     stop_call_id: str | None = None
     steps: deque = field(default_factory=lambda: deque(maxlen=16))
@@ -87,6 +86,41 @@ def _consume(future):
         future.exception()
 
 
+def _heading_intervals(frames):
+    intervals, without_heading = [], 0
+    for frame in frames:
+        heading = frame.px4_heading
+        if heading is None:
+            without_heading += 1
+            continue
+        left, right = frame.horizontal_fov_offsets_deg()
+        center = (heading.heading_deg + heading.camera_yaw_offset_deg) % 360.
+        start = (center + left) % 360.
+        stop = start + (right - left)
+        if stop > 360.:
+            intervals.extend(((start, 360.), (0., stop - 360.)))
+        else:
+            intervals.append((start, stop))
+
+    observed = []
+    for start, stop in sorted(intervals):
+        start, stop = round(start, 2), round(stop, 2)
+        if start >= stop:
+            continue
+        if observed and start <= observed[-1][1]:
+            observed[-1][1] = max(observed[-1][1], stop)
+        else:
+            observed.append([start, stop])
+    unobserved, end = [], 0.
+    for start, stop in observed:
+        if end < start:
+            unobserved.append([end, start])
+        end = stop
+    if end < 360.:
+        unobserved.append([end, 360.])
+    return dict(observed_deg=observed, unobserved_deg=unobserved, frames_without_heading=without_heading)
+
+
 class Agent:
     """One live user turn at a time. A spoken response always yields to the user."""
 
@@ -107,7 +141,6 @@ class Agent:
         self._historical_steps: deque = deque(maxlen=4)
         self._frames: dict[str, Frame] = {}
         self._frame_number = 0
-        self._frame_headings: dict[str, float | None] = {}
         self._facts: dict[str, dict] = {}
         self._last_action: tuple[str, ActionReceipt] | None = None
         self._idle_stop: asyncio.Task | None = None
@@ -157,7 +190,7 @@ class Agent:
         now = asyncio.get_running_loop().time()
         turn = _Turn(uuid4().hex, instruction, now + self.limits.task_seconds, self.limits, input_source,
                      frames=dict(self._frames), frame_number=self._frame_number, facts=dict(self._facts),
-                     frame_headings=dict(self._frame_headings), historical_evidence=set(self._facts),
+                     historical_evidence=set(self._facts),
                      last_action=self._last_action)
         self._turn = turn
         try:
@@ -267,12 +300,25 @@ class Agent:
         return await reply
 
     def _snapshot(self, turn, state, unavailable):
+        valid_pose = state.simulation and state.pose_valid
         observations = [dict(frame_id=ref, stamp_ns=f.stamp_ns, pose_epoch=f.pose_epoch,
-                             heading_deg=turn.frame_headings[ref],
+                             heading_deg=f.px4_heading.heading_deg if f.px4_heading else None,
+                             camera_hfov_deg=round(f.camera_hfov_deg, 2),
                              after_action_id=turn.facts[ref].get('after_action_id'),
-                             current_epoch=f.pose_epoch == state.pose_epoch,
+                             current_epoch=(valid_pose and f.pose_epoch == state.pose_epoch
+                                             and f.stamp_ns <= state.stamp_ns),
                              historical=ref in turn.historical_evidence)
                         for ref, f in turn.frames.items()]
+        current_frames, historical_frames = [], []
+        for observation, frame in zip(observations, turn.frames.values()):
+            if observation['current_epoch']:
+                (historical_frames if observation['historical'] else current_frames).append(frame)
+        coverage = dict(pose_epoch=state.pose_epoch if valid_pose else None,
+                        convention='PX4 NED 方位角：0° 为北，右转递增，区间按 [0, 360] 展开。',
+                        basis='由前视相机水平视场和曝光前邻近接收的 PX4 实测航向估算，并非同帧。'
+                              '仅记录角度，拍摄位置可能不同；未覆盖指所列照片未确认覆盖该角度。',
+                        current_turn=_heading_intervals(current_frames) if valid_pose else None,
+                        historical_cached=_heading_intervals(historical_frames) if valid_pose else None)
         calls_left = turn.limits.model_calls - turn.model_calls
         seconds_left = max(0., turn.deadline - asyncio.get_running_loop().time())
         final_call = calls_left == 1
@@ -290,7 +336,7 @@ class Agent:
         return dict(session_id=self.session_id, task_id=turn.id, user_instruction=turn.instruction,
                     state=self.executor.state_dict(state), active_action=turn.active_action,
                     latest_confirmed_action=latest, unavailable_tools=unavailable,
-                    memory=dict(observations=observations, evidence=list(turn.facts)),
+                    heading_coverage=coverage, memory=dict(observations=observations, evidence=list(turn.facts)),
                     attachment_frame_id=turn.image_frame,
                     attachment_historical=turn.image_frame in turn.historical_evidence,
                     conversation=deepcopy(list(self._dialogue)),
@@ -367,7 +413,6 @@ class Agent:
         self._last_action = turn.last_action
         self._frame_number = turn.frame_number
         self._frames = dict(list(turn.frames.items())[-4:])
-        self._frame_headings = {k: turn.frame_headings[k] for k in self._frames}
         nonframes = [(k, v) for k, v in turn.facts.items() if k not in turn.frames and 'frame' not in v]
         self._facts = dict(nonframes[-12:])
         self._facts.update((k, turn.facts[k]) for k in self._frames)

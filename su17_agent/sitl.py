@@ -12,7 +12,7 @@ import sys
 import time
 from uuid import uuid4
 
-from .observation import Frame
+from .observation import Frame, FrameHeading, MAX_HEADING_AGE_NS
 from .tools import (MOTION_METRICS, ActionReceipt, BodyState, Rejected, UnverifiedMotion, angle,
                     can_move_or_turn, confirmed_receipt, endpoint_tolerance, finite_number, in_startup_box,
                     move_target, parse_call, valid_position)
@@ -194,9 +194,23 @@ class SitlBody:
                 raise ValueError
             transform = tuple(tuple(row) for row in meta['camera_to_local'])
             return Frame(identifier, meta['stamp_ns'], meta['pose_epoch'], w, h, image,
-                         tuple(depth), meta['fx'], meta['fy'], meta['cx'], meta['cy'], transform)
+                         tuple(depth), meta['fx'], meta['fy'], meta['cx'], meta['cy'], transform,
+                         px4_heading=self._frame_heading(meta))
         except (KeyError, FileNotFoundError, ValueError, TypeError):
             raise Rejected('incomplete or invalid capture') from None
+
+    @staticmethod
+    def _frame_heading(meta):
+        sample = meta.get('px4_heading')
+        if not isinstance(sample, dict):
+            return None
+        try:
+            heading = FrameHeading(sample['heading_deg'], sample['attitude_received_ns'],
+                                   sample['camera_yaw_offset_deg'])
+        except (KeyError, ValueError):
+            return None
+        # Missing or stale telemetry should not discard an otherwise valid RGB-D frame.
+        return heading if 0 <= meta['stamp_ns'] - heading.attitude_received_ns <= MAX_HEADING_AGE_NS else None
 
     def _receipt(self, action_id, identifier, operation, current, data):
         state = self._decode(data)
