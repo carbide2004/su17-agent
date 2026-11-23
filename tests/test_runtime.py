@@ -9,7 +9,6 @@ from su17_agent.__main__ import interact
 from su17_agent.observation import Frame, FrameHeading
 from su17_agent.qwen import QwenError
 from su17_agent.runtime import ActionReceipt, Agent, BodyState, Limits
-from su17_agent.tools import heading_step
 
 
 def call(name, **arguments):
@@ -65,14 +64,12 @@ class FakeBody:
                      16, 16, b'\xff\xd8\xff\xd9', (2.,)*256, 16., 16., self.frame_cx, 7.5, camera_to_local,
                      px4_heading=heading)
 
-    async def turn(self, *, action_id, yaw_delta_deg=None, target_heading_deg=None):
-        self.turns.append((action_id, yaw_delta_deg if target_heading_deg is None else target_heading_deg))
+    async def turn(self, *, action_id, yaw_delta_deg):
+        self.turns.append((action_id, yaw_delta_deg))
         old = self.current
         if self.on_turn:
             await self.on_turn()
-        heading = (heading_step(old.heading_deg, target_heading_deg) if target_heading_deg is not None
-                   else old.heading_deg + yaw_delta_deg)
-        self.current = replace(old, heading_deg=heading, stamp_ns=old.stamp_ns+10)
+        self.current = replace(old, heading_deg=old.heading_deg+yaw_delta_deg, stamp_ns=old.stamp_ns+10)
         s = self.current
         return ActionReceipt(action_id, s.stamp_ns, s.heading_deg, not self.force_bad_receipt,
                              s.position_m, s.pose_epoch, 'turn-request', 'turn', old.position_m,
@@ -126,20 +123,6 @@ class TestAgent(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(m.requests[4][2])
         events = [json.loads(line) for line in report.getvalue().splitlines()]
         self.assertEqual([e['seq'] for e in events], list(range(1, len(events)+1)))
-
-    async def test_absolute_turn_reports_measured_step_without_claiming_final_heading(self):
-        body = FakeBody()
-        m = ScriptedModel(call('turn', target_heading_deg=100), call('turn', target_heading_deg=80),
-                          speech('转向结束。', 'a2'))
-        agent = Agent(m, body, absolute_turn=True)
-        self.assertEqual((await agent.run('转向'))['status'], 'spoken')
-        first = m.requests[1][0]['tool_steps'][-1]['tool_result']
-        self.assertEqual((first['requested_heading_deg'], first['target_heading_deg'], first['heading_deg']),
-                         (100., 45., 45.))
-        self.assertFalse(first['requested_heading_reached'])
-        second = m.requests[2][0]['tool_steps'][-1]['tool_result']
-        self.assertEqual(second['heading_deg'], 80.)
-        self.assertTrue(second['requested_heading_reached'])
 
     async def test_turn_then_capture_does_not_add_evidence_automatically(self):
         m = ScriptedModel(call('turn', yaw_delta_deg=-30), call('look', after_action_id='f1'),

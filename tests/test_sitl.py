@@ -82,19 +82,6 @@ class TestSitlBody(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((receipt.request_id, receipt.heading_deg), (req['id'], -165.))
         self.assertEqual(receipt.metrics, dict.fromkeys(MOTION_METRICS, 0.))
 
-    async def test_absolute_turn_wraps_and_uses_one_bounded_mailbox_request(self):
-        for yaw, goal, expected in ((-10., 10., 10.), (165., 250., -150.), (0., 180., -45.)):
-            with self.subTest(yaw=yaw, goal=goal):
-                self.state['yaw_deg'] = yaw
-                self.publish()
-                previous = json.loads((self.root / 'request.json').read_bytes())['id'] if yaw != -10. else None
-                task = asyncio.create_task(self.client.turn(action_id='a1', target_heading_deg=goal))
-                req = await self.request(after=previous)
-                self.assertEqual((req['op'], req['pose_epoch'], req['yaw_deg']), ('yaw', 'test-origin', expected))
-                self.finish(req, yaw=expected)
-                self.assertEqual((await task).target_heading_deg, expected)
-                self.assertEqual(await self.request(), req)
-
     async def test_move_disabled_by_default_and_checks_box_before_sending(self):
         displacement = dict(action_id='a2', front_m=.3, right_m=0., up_m=0.)
         self.assertFalse((await self.client.state()).translation_authorized)

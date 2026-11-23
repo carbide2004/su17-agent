@@ -24,19 +24,6 @@ class ToolSchemaTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             parse_call({'name': 'look', 'arguments': {'yaw_delta_deg': 20}}, {'look'})
 
-    def test_absolute_and_relative_turn_expose_only_one_argument(self):
-        for absolute, field, good, bad in (
-                (False, 'yaw_delta_deg', 45, 90), (True, 'target_heading_deg', 360, 361)):
-            with self.subTest(absolute=absolute):
-                schema, = schemas({'turn'}, absolute_turn=absolute)
-                other = 'yaw_delta_deg' if absolute else 'target_heading_deg'
-                self.assertEqual(set(schema['function']['parameters']['properties']), {field})
-                valid = dict(name='turn', arguments={field: good})
-                self.assertEqual(parse_call(valid, {'turn'}, absolute_turn=absolute), ('turn', valid['arguments']))
-                for args in ({field: bad}, {field: good, other: 30}, {field: True}):
-                    with self.assertRaises(ValueError):
-                        parse_call(dict(name='turn', arguments=args), {'turn'}, absolute_turn=absolute)
-
     def test_move_limits_vector_and_uses_body_axes(self):
         call = {'name': 'move', 'arguments': {'front_m': .3, 'right_m': .4, 'up_m': 0}}
         self.assertEqual(parse_call(call, {'move'}), ('move', call['arguments']))

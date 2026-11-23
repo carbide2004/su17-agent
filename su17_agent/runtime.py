@@ -125,11 +125,11 @@ class Agent:
     """One live user turn at a time. A spoken response always yields to the user."""
 
     def __init__(self, model: Model, body: Body, limits: Limits | None = None, *,
-                 motion_allowed: bool = False, absolute_turn: bool = False, audit: TextIO | None = None):
+                 motion_allowed: bool = False, audit: TextIO | None = None):
         self.model, self.body = model, body
         self.limits = limits or Limits()
         self.motion_allowed = motion_allowed is True
-        self.executor = ToolExecutor(body, absolute_turn=absolute_turn)
+        self.executor = ToolExecutor(body)
         self.session_id = uuid4().hex
         self._turn: _Turn | None = None
         self._events: deque = deque(maxlen=256)
@@ -448,7 +448,7 @@ class Agent:
                 frame = turn.frames.get(turn.image_frame)
                 image = turn.image_jpeg if turn.image_jpeg is not None else frame.image_jpeg if frame else None
                 turn.image_frame = turn.image_jpeg = None
-                definitions = schemas(allowed, frame_ids=tuple(turn.frames), absolute_turn=self.executor.absolute_turn)
+                definitions = schemas(allowed, frame_ids=tuple(turn.frames))
                 turn.model_calls += 1
                 call_id = self._next_call_id()
                 self._log(turn, 'model_request', call_id=call_id, context=context, enabled=sorted(allowed | {'speak'}))
@@ -470,7 +470,7 @@ class Agent:
                     self._check_live(turn)
                     return self._done(turn, 'spoken', speech['text'], evidence=speech['evidence_ids'])
                 try:
-                    name, args = parse_call(answer, allowed, absolute_turn=self.executor.absolute_turn)
+                    name, args = parse_call(answer, allowed)
                 except ValueError as exc:
                     reason = unavailable.get(candidate, str(exc))
                     self._tool_result(turn, call_id, candidate, {}, dict(status='rejected', reason=reason))

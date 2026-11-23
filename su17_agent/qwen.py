@@ -126,8 +126,6 @@ def _fields(record, fields):
 def _short_step(step):
     result = step['tool_result']
     short = _fields(result, _RECEIPT_FIELDS)
-    if 'requested_heading_deg' in result:
-        short.update(_fields(result, ('requested_heading_deg', 'requested_heading_reached', 'target_heading_deg')))
     if 'frame' in result:
         short.update(_fields(result['frame'], ('frame_id', 'stamp_ns')))
     if 'body' in result:
@@ -161,9 +159,7 @@ def _bounded_content(context: dict, tools: list[dict], *, image: bool,
         if (not step.get('historical') and result.get('status') == 'succeeded'
                 and result.get('tool') in ('turn', 'move') and result.get('action_id')):
             keys = ('tool', 'action_id', 'finished_ns', 'actual_yaw_delta_deg', 'actual_body_displacement_m')
-            if 'requested_heading_deg' in result:
-                keys += ('heading_deg', 'target_heading_deg', 'requested_heading_deg', 'requested_heading_reached')
-            settled.append(_fields(result, keys))
+            settled.append({key: result[key] for key in keys if key in result})
     if settled:
         context['completed_actions_this_turn'] = settled[-8:]
     # The full validation schema goes to vLLM separately. Inline a shorter tool list for the model.
@@ -177,12 +173,9 @@ def _bounded_content(context: dict, tools: list[dict], *, image: bool,
         function = tool['function']
         params = function['parameters']
         required = params.get('required', [])
-        name = function['name']
-        description = descriptions.get(name, function.get('description', ''))
-        if name == 'turn' and 'target_heading_deg' in required:
-            description = function['description']
-        visible.append(dict(name=name, description=description,
-                            arguments=[key if key in required else key + '?' for key in params.get('properties', {})]))
+        visible.append(dict(name=function['name'], description=descriptions.get(function['name'], function.get('description', '')),
+                            arguments=[name if name in required else name + '?'
+                                       for name in params.get('properties', {})]))
     dialogue = context.get('conversation')
     steps = context.get('tool_steps')
     if dialogue is not None:

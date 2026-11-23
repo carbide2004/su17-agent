@@ -65,8 +65,7 @@ class Body(Protocol):
 
     async def state(self) -> BodyState: ...
     async def observe(self, *, after_ns: int, pose_epoch: str) -> Frame: ...
-    async def turn(self, *, action_id: str, yaw_delta_deg: float | None = None,
-                   target_heading_deg: float | None = None) -> ActionReceipt: ...
+    async def turn(self, *, action_id: str, yaw_delta_deg: float) -> ActionReceipt: ...
     async def move(self, *, action_id: str, front_m: float, right_m: float, up_m: float) -> ActionReceipt: ...
     async def stop(self) -> ActionReceipt: ...
     async def hold(self) -> BodyState: ...
@@ -98,18 +97,10 @@ TOOLS = (
 
 
 TOOL_NAMES = frozenset(t['function']['name'] for t in TOOLS)
-_ABSOLUTE_TURN = _tool('turn', '原地转向到 PX4 航向 target_heading_deg（0–360°，顺时针增加，0 与 360 相同）。'
-                       '走最短方向，每次最多 45°；超出时只走一步，回执区分本步目标和最终目标。',
-                       {'target_heading_deg': {'type': 'number', 'minimum': 0., 'maximum': 360.}},
-                       ('target_heading_deg',))
 
 
-def _definitions(absolute_turn):
-    return (_ABSOLUTE_TURN if absolute_turn and tool['function']['name'] == 'turn' else tool for tool in TOOLS)
-
-
-def schemas(allowed, *, frame_ids=None, absolute_turn=False):
-    output = deepcopy([t for t in _definitions(absolute_turn) if t['function']['name'] in allowed])
+def schemas(allowed, *, frame_ids=None):
+    output = deepcopy([t for t in TOOLS if t["function"]["name"] in allowed])
     for tool in output:
         function = tool['function']
         p = function['parameters']
@@ -162,12 +153,6 @@ def angle(deg):
     return (deg + 180.) % 360. - 180.
 
 
-def heading_step(current_deg, target_deg):
-    # At exactly 180° either way is equally short; angle() chooses left.
-    delta = angle(target_deg - current_deg)
-    return angle(current_deg + max(-TURN_LIMIT_DEG, min(TURN_LIMIT_DEG, delta)))
-
-
 def _validate(value, schema):
     kind = schema['type']
     if kind == 'string':
@@ -182,14 +167,13 @@ def _validate(value, schema):
     raise ValueError(f'unsupported schema: {kind}')
 
 
-def parse_call(call, allowed, *, absolute_turn=False):
+def parse_call(call, allowed):
     if not isinstance(call, dict) or set(call) != {'name', 'arguments'}:
         raise ValueError('expected one tool call')
     name, args = call['name'], call['arguments']
     if not isinstance(name, str) or name not in allowed:
         raise ValueError('tool not enabled')
-    schema = next((t['function']['parameters'] for t in _definitions(absolute_turn)
-                   if t['function']['name'] == name), None)
+    schema = next((t['function']['parameters'] for t in TOOLS if t['function']['name'] == name), None)
     if schema is None:
         raise ValueError('unknown tool')
     if not isinstance(args, dict) or not set(args) <= set(schema['properties']):
@@ -207,7 +191,7 @@ def parse_call(call, allowed, *, absolute_turn=False):
         raise ValueError('ROI must have positive width and height')
     if name == 'move' and not MOVE_MIN_M <= math.hypot(*(args[axis] for axis in MOVE_AXES)) <= MOVE_LIMIT_M:
         raise ValueError('move vector length must be between 0.02 and 0.50 meters')
-    if name == 'turn' and not absolute_turn and args['yaw_delta_deg'] == 0:
+    if name == 'turn' and args['yaw_delta_deg'] == 0:
         raise ValueError('yaw_delta_deg must be nonzero')
     return name, args
 
@@ -236,9 +220,8 @@ def confirmed_receipt(receipt, state, operation):
 
 
 class ToolExecutor:
-    def __init__(self, body: Body, *, absolute_turn=False):
+    def __init__(self, body: Body):
         self.body = body
-        self.absolute_turn = absolute_turn
 
     @staticmethod
     def state_dict(state):
@@ -280,7 +263,7 @@ class ToolExecutor:
 
     async def execute(self, task, call_id, name, args, *, run, emit, motion_allowed=False):
         try:
-            _, args = parse_call(dict(name=name, arguments=args), {name}, absolute_turn=self.absolute_turn)
+            _, args = parse_call(dict(name=name, arguments=args), {name})
         except ValueError as exc:
             raise Rejected(str(exc)) from None
         if name == 'read_status':
@@ -352,7 +335,6 @@ class ToolExecutor:
                                              and frame.stamp_ns <= state.stamp_ns))
                         for ref, frame in task.frames.items()]
         fields = ('frame_id', 'stamp_ns', 'pose_epoch', 'range_m', 'bearing_deg', 'ground_separation_m',
-                  'requested_heading_deg', 'requested_heading_reached', 'target_heading_deg',
                   'operation', 'status', 'finished_ns', 'heading_deg', 'position_m', 'actual_yaw_delta_deg',
                   'requested_body_displacement_m', 'actual_body_displacement_m', 'settled', 'metrics')
         evidence = []
@@ -434,17 +416,8 @@ class ToolExecutor:
                               and in_startup_box(receipt.position_m, s.startup_box_m)
                               and in_startup_box(receipt.target_position_m, s.startup_box_m))
         else:
-            if self.absolute_turn:
-                target = args['target_heading_deg']
-                expected_yaw = heading_step(s.heading_deg, target)
-                # Two samples around the antipode can legitimately choose opposite shortest turns.
-                opposite = 2. * s.heading_deg - expected_yaw
-                yaw_matches = (abs(angle(receipt.target_heading_deg - expected_yaw)) <= 5.
-                               or (abs(angle(target - s.heading_deg)) >= 175.
-                                   and abs(angle(receipt.target_heading_deg - opposite)) <= 5.))
-            else:
-                yaw_matches = abs(angle(receipt.target_heading_deg - s.heading_deg - args['yaw_delta_deg'])) <= 5.
-            target_matches = (yaw_matches
+            expected_yaw = s.heading_deg + args['yaw_delta_deg']
+            target_matches = (abs(angle(receipt.target_heading_deg - expected_yaw)) <= 5.
                               and math.dist(receipt.start_position_m, receipt.target_position_m) <= .25)
         if not target_matches:
             raise UnverifiedMotion(f'PX4 {name} receipt does not match the requested target')
@@ -456,13 +429,8 @@ class ToolExecutor:
                       target_position_m=receipt.target_position_m, position_m=receipt.position_m, settled=True,
                       metrics=deepcopy(receipt.metrics))
         if name == 'turn':
-            result['actual_yaw_delta_deg'] = angle(receipt.heading_deg - receipt.start_heading_deg)
-            if self.absolute_turn:
-                target = args['target_heading_deg'] % 360.
-                result.update(requested_heading_deg=target,
-                              requested_heading_reached=abs(angle(receipt.heading_deg - target)) <= 3.)
-            else:
-                result['requested_yaw_delta_deg'] = args['yaw_delta_deg']
+            result.update(requested_yaw_delta_deg=args['yaw_delta_deg'],
+                          actual_yaw_delta_deg=angle(receipt.heading_deg - receipt.start_heading_deg))
         else:
             result.update(requested_body_displacement_m=args.copy(), actual_body_displacement_m=body_displacement(
                 receipt.start_position_m, receipt.position_m, receipt.start_heading_deg))
