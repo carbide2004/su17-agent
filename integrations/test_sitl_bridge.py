@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import ExitStack
-from dataclasses import replace
 import dis
 import json
 import math
@@ -163,8 +162,6 @@ class BridgeTest(BridgeFixture, unittest.TestCase):
             self.assertFalse(self.bridge.wants_exposure(before))
             self.assertTrue(self.bridge.wants_exposure(self.stamp))
             exposure = self.stamp
-            # Distinguish the nearby PX4 sample from the later completion and exact Basalt pose.
-            self.bridge.feedback = replace(self.bridge.feedback, yaw_deg=171., attitude_stamp=exposure-20_000_000)
             body_from_camera = np.array([[0., 0., 1., .03], [1., 0., 0., .04],
                                          [0., 1., 0., -.19], [0., 0., 0., 1.]])
             self.bridge.expose(exposure, np.zeros((2, 3, 3), dtype=np.uint8),
@@ -182,18 +179,7 @@ class BridgeTest(BridgeFixture, unittest.TestCase):
             np.testing.assert_allclose(frame.camera_to_local, px4_body @ body_from_camera, atol=1e-12)
             self.assertEqual(frame.stamp_ns, exposure)
             self.assertEqual(frame.depth_m, (2.,)*6)
-            self.assertEqual(frame.px4_heading.heading_deg, 171.)
-            self.assertEqual(frame.px4_heading.attitude_received_ns, exposure-20_000_000)
-            self.assertEqual(frame.px4_heading.camera_yaw_offset_deg, 0.)
-            self.assertEqual(self.status()['yaw_deg'], 170.)
         asyncio.run(exercise())
-
-    def test_exposure_does_not_attach_stale_px4_heading(self):
-        self.bridge.feedback = replace(self.bridge.feedback, attitude_stamp=self.stamp-101_000_000)
-        body_from_camera = np.array([[0., 0., 1., 0.], [1., 0., 0., 0.],
-                                     [0., 1., 0., 0.], [0., 0., 0., 1.]])
-        self.bridge.expose(self.stamp, None, None, {}, body_from_camera)
-        self.assertNotIn('px4_heading', self.bridge.exposure[3])
 
     def test_yaw_setpoint_wire_layout(self):
         class Base:

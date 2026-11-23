@@ -12,8 +12,6 @@ _MAX_PIXELS = 1920 * 1080
 _MAX_JPEG_BYTES = 16 * 1024 * 1024
 _RIGID_TOL = 1e-6
 _MIN_DEPTH_SAMPLES = 4
-# SITL captures and mapped PX4 telemetry receipt times share the simulation clock.
-MAX_HEADING_AGE_NS = 100_000_000
 
 _Row = tuple[float, float, float, float]
 _Transform = tuple[_Row, _Row, _Row, _Row]
@@ -57,24 +55,6 @@ def _rigid_transform(matrix: _Transform) -> _Transform:
 
 
 @dataclass(frozen=True, slots=True)
-class FrameHeading:
-    """Measured PX4 yaw near exposure; the stamp is when telemetry arrived, not when it was sampled."""
-
-    heading_deg: float
-    attitude_received_ns: int
-    camera_yaw_offset_deg: float
-
-    def __post_init__(self) -> None:
-        if type(self.attitude_received_ns) is not int or self.attitude_received_ns < 0:
-            raise ValueError('invalid PX4 attitude receipt time')
-        for name in ('heading_deg', 'camera_yaw_offset_deg'):
-            value = _number(getattr(self, name), name)
-            if not -180. <= value <= 180.:
-                raise ValueError(f'invalid {name}')
-            object.__setattr__(self, name, value)
-
-
-@dataclass(frozen=True, slots=True)
 class Frame:
     """One capture with registered, row-major Z depth in meters (NaN for missing).
 
@@ -97,7 +77,6 @@ class Frame:
     cx: float
     cy: float
     camera_to_local: _Transform
-    px4_heading: FrameHeading | None = None
 
     def __post_init__(self) -> None:
         for name in ("id", "pose_epoch"):
@@ -130,21 +109,6 @@ class Frame:
             if not math.isfinite(max(center + 0.5, side - 0.5 - center) / focal):
                 raise ValueError("intrinsics must produce finite camera rays across the image")
         object.__setattr__(self, "camera_to_local", _rigid_transform(self.camera_to_local))
-        if self.px4_heading is not None and (
-            not isinstance(self.px4_heading, FrameHeading)
-            or not 0 <= self.stamp_ns - self.px4_heading.attitude_received_ns <= MAX_HEADING_AGE_NS
-        ):
-            raise ValueError('PX4 attitude receipt is not near and at or before the exposure')
-
-    def horizontal_fov_offsets_deg(self) -> tuple[float, float]:
-        """Angles from the optical axis to the left and right image edges."""
-        return (math.degrees(math.atan2(-0.5 - self.cx, self.fx)),
-                math.degrees(math.atan2(self.width - 0.5 - self.cx, self.fx)))
-
-    @property
-    def camera_hfov_deg(self) -> float:
-        left, right = self.horizontal_fov_offsets_deg()
-        return right - left
 
     def metadata(self) -> dict[str, object]:
         """Return JSON data sufficient to identify the capture and its geometry."""
@@ -159,11 +123,6 @@ class Frame:
             "camera_axes": ["right", "down", "forward"],
             "depth_convention": "camera_z_m",
             "local_horizontal_plane": "xy",
-            **({"px4_heading": {
-                "heading_deg": self.px4_heading.heading_deg,
-                "attitude_received_ns": self.px4_heading.attitude_received_ns,
-                "camera_yaw_offset_deg": self.px4_heading.camera_yaw_offset_deg,
-            }} if self.px4_heading is not None else {}),
         }
 
 

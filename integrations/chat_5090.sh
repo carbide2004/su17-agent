@@ -24,4 +24,4 @@ IFS= read -r SU17_QWEN_API_KEY < "$model/api-key"
 export SU17_QWEN_API_KEY
 # Reuse the installed model interpreter; -B prevents updates to bytecode caches.
 exec "$model/venv/bin/python" -B -m su17_agent "$@" --exchange "$run/mailbox" --audit "$run/$audit" \
-    --endpoint "http://127.0.0.1:$port/v1" --model su17-qwen --no-thinking --constrained-json
+    --endpoint "http://127.0.0.1:$port/v1" --model su17-qwen

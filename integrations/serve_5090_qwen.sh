@@ -77,7 +77,7 @@ exec "${affinity[@]}" timeout --signal=INT --kill-after=15s 2700s "$run/venv/bin
     --max-model-len "$context" --max-num-seqs 1 --kv-cache-dtype fp8 \
     --attention-backend TRITON_ATTN --mm-encoder-attn-backend TORCH_SDPA \
     --kernel-config '{"linear_backend_per_quant":{"nvfp4_w4a4":"cutlass"}}' \
-    --limit-mm-per-prompt '{"image":1,"video":0}' \
+    --limit-mm-per-prompt '{"image":6,"video":0}' \
     --chat-template "$model/chat_template.jinja" \
     --enable-auto-tool-choice --tool-call-parser qwen3_coder --reasoning-parser qwen3 \
     > "$cache_run/vllm-$port.log" 2>&1

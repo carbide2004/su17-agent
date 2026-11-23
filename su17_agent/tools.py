@@ -2,8 +2,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
-from dataclasses import dataclass, replace
-import hashlib
+from dataclasses import dataclass
 import math
 import re
 from typing import Protocol
@@ -77,43 +76,33 @@ def _tool(name, description, properties=None, required=()):
 
 
 TOOLS = (
-    _tool("look", "用空参数拍摄新的前视 RGB-D，不移动也不转向。程序检查拍摄晚于同一定位参考系中最近确认完成的动作。"),
-    _tool("zoom", "裁切并放大指定原图的一块区域，不移动、不重拍，也不增加细节。ROI 为原图左上原点归一化坐标 [x1,y1,x2,y2]。",
+    _tool("look", "拍一张当前朝向的新图。"),
+    _tool("zoom", "放大已有原图的一块区域，不重拍，也不增加细节。roi 为左上原点归一化 [x1,y1,x2,y2]；填 [0,0,1,1] 可重看整张旧图。",
           {"frame_id": ID, "roi": BOX}, ("frame_id", "roi")),
-    _tool("range", "在原始 RGB-D 帧中测可见表面斜距。ROI 为原图的归一化坐标；框住连续实心表面，避开边缘和背景。可用第二个框估计两处可见表面的水平间距。",
-          {"frame_id": ID, "roi": BOX, "reference_roi": BOX}, ("frame_id", "roi")),
-    _tool("review", "查看已保存的观测和证据；给 frame_id 可重新查看指定原图，不重拍。", {"frame_id": ID}),
-    _tool("read_status", "刷新当前仿真飞控状态，不移动。"),
-    _tool("turn", "原地转向，单位为度，右转为正。PX4 确认稳定后才算完成。",
+    _tool("range", "用深度测量 roi 内可见表面的斜距；框住连续实心表面，避开边缘和背景。",
+          {"frame_id": ID, "roi": BOX}, ("frame_id", "roi")),
+    _tool("turn", "原地转向，单位为度，右转为正。完成后自动拍新图。",
           {"yaw_delta_deg": {"type": "number", "minimum": -TURN_LIMIT_DEG, "maximum": TURN_LIMIT_DEG}},
           ("yaw_delta_deg",)),
-    _tool("forward", "沿当前航向水平前进，单位为米。前方深度不明或有障碍时会被拒绝。",
+    _tool("forward", "沿当前航向水平前进，单位为米。前方深度不明或有障碍时会被拒绝。完成后自动拍新图。",
           {"distance_m": {"type": "number", "minimum": MOVE_MIN_M, "maximum": MOVE_LIMIT_M}}, ("distance_m",)),
-    _tool("climb", "垂直升降，单位为米，上升为正、下降为负，幅度至少 0.02 米。",
+    _tool("climb", "垂直升降，单位为米，上升为正、下降为负，幅度至少 0.02 米。完成后自动拍新图。",
           {"up_m": {"type": "number", "minimum": -MOVE_LIMIT_M, "maximum": MOVE_LIMIT_M}}, ("up_m",)),
-    _tool("hover", "停止运动，等 PX4 确认在当前位置悬停；不降落。"),
+    _tool("hover", "停止运动，等飞控确认在当前位置悬停；不降落。"),
+    _tool("speak", "对用户说话并结束本轮。",
+          {"text": {"type": "string", "minLength": 1, "maxLength": 2000}}, ("text",)),
 )
-
-
 TRANSLATIONS = ('forward', 'climb')
 MOTIONS = ('turn', *TRANSLATIONS)
 TOOL_NAMES = frozenset(t['function']['name'] for t in TOOLS)
 
 
-def schemas(allowed, *, frame_ids=None):
+def schemas(allowed, *, frame_ids=()):
     output = deepcopy([t for t in TOOLS if t["function"]["name"] in allowed])
     for tool in output:
-        function = tool['function']
-        p = function['parameters']
-        props = p['properties']
-        if 'frame_id' in props and frame_ids is not None:
-            if frame_ids:
-                props['frame_id']['enum'] = list(frame_ids)
-            elif 'frame_id' not in p['required']:
-                del props['frame_id']
-        for name, spec in props.items():
-            if name not in p['required']:
-                props[name] = {'anyOf': [spec, {'type': 'null'}], 'default': None}
+        props = tool['function']['parameters']['properties']
+        if 'frame_id' in props and frame_ids:
+            props['frame_id']['enum'] = list(frame_ids)
     return output
 
 
@@ -156,37 +145,24 @@ def _validate(value, schema):
     kind = schema['type']
     if kind == 'string':
         return (isinstance(value, str) and bool(value.strip())
-                and schema.get('minLength', 0) <= len(value) <= schema.get('maxLength', 3000)
-                and ('enum' not in schema or value in schema['enum']))
+                and schema['minLength'] <= len(value) <= schema['maxLength'])
     if kind == 'number':
         return finite_number(value) and schema['minimum'] <= value <= schema['maximum']
-    if kind == 'array':
-        return (isinstance(value, list) and schema.get('minItems', 0) <= len(value) <= schema['maxItems']
-                and all(_validate(v, schema['items']) for v in value))
-    raise ValueError(f'unsupported schema: {kind}')
+    return (isinstance(value, list) and schema['minItems'] <= len(value) <= schema['maxItems']
+            and all(_validate(v, schema['items']) for v in value))
 
 
 def parse_call(call, allowed):
-    if not isinstance(call, dict) or set(call) != {'name', 'arguments'}:
-        raise ValueError('expected one tool call')
     name, args = call['name'], call['arguments']
     if not isinstance(name, str) or name not in allowed:
         raise ValueError('tool not enabled')
-    schema = next((t['function']['parameters'] for t in TOOLS if t['function']['name'] == name), None)
-    if schema is None:
-        raise ValueError('unknown tool')
-    if not isinstance(args, dict) or not set(args) <= set(schema['properties']):
-        raise ValueError('tool arguments contain unrecognized fields')
-    # Some tool decoders emit null for omitted optional arguments.
-    args = {k: v for k, v in args.items() if v is not None or k in schema['required']}
-    missing = set(schema['required']) - set(args)
-    if missing:
-        raise ValueError('missing argument: ' + ', '.join(sorted(missing)))
+    schema = next(t['function']['parameters'] for t in TOOLS if t['function']['name'] == name)
+    if not isinstance(args, dict) or set(args) != set(schema['required']):
+        raise ValueError(f'{name} takes exactly: ' + (', '.join(schema['required']) or 'no arguments'))
     for k, v in args.items():
         if not _validate(v, schema['properties'][k]):
             raise ValueError(f'invalid argument: {k}')
-    if any(k in args and not (args[k][0] < args[k][2] and args[k][1] < args[k][3])
-           for k in ('roi', 'reference_roi')):
+    if 'roi' in args and not (args['roi'][0] < args['roi'][2] and args['roi'][1] < args['roi'][3]):
         raise ValueError('ROI must have positive width and height')
     if name == 'climb' and abs(args['up_m']) < MOVE_MIN_M:
         raise ValueError('up_m must be at least 0.02 meters in magnitude')
@@ -219,6 +195,8 @@ def confirmed_receipt(receipt, state, operation):
 
 
 class ToolExecutor:
+    """Run one validated call. `session` holds frames, frame_number and last_action."""
+
     def __init__(self, body: Body):
         self.body = body
 
@@ -231,23 +209,33 @@ class ToolExecutor:
                     startup_box_m=deepcopy(state.startup_box_m), simulation=state.simulation)
 
     @staticmethod
-    def unavailable(task, state, *, motion_allowed=False, motion_unconfirmed=False):
+    def brief(result):
+        """The part of a result the model needs. The audit keeps all of it."""
+        keys = ('status', 'reason', 'hint', 'frame_id', 'photo', 'heading_deg', 'after_action_id', 'range_m',
+                'bearing_deg', 'actual_yaw_delta_deg', 'actual_body_displacement_m', 'position_m', 'roi')
+
+        def rounded(value):
+            if isinstance(value, float):
+                return round(value, 2)
+            if isinstance(value, dict):
+                return {k: rounded(v) for k, v in value.items()}
+            return [rounded(v) for v in value] if isinstance(value, (list, tuple)) else value
+        return {key: rounded(result[key]) for key in keys if key in result}
+
+    @staticmethod
+    def unavailable(frames, state, *, motion_allowed=False, motion_unconfirmed=False):
         reasons = {}
         if not state.simulation or not state.pose_valid:
             reason = '仅支持仿真。' if not state.simulation else '仿真定位无效。'
             reasons.update(look=reason, hover=reason)
         elif not state.action_authorized:
             reasons['hover'] = '飞控未授权动作。'
-        if not task.frames:
-            reasons.update(zoom='没有可用原图；先拍摄。', range='没有可用原图；先拍摄。')
+        if not frames:
+            reasons.update(zoom='还没有图。', range='还没有图。')
         if motion_unconfirmed:
             reasons.update(dict.fromkeys(MOTIONS, '上次停止未确认。'))
         elif not can_move_or_turn(state):
-            reason = reasons.get('hover')
-            if reason is None:
-                reason = ('尚未确认飞控定点保持。' if state.mode != 'airborne_hold'
-                          or not state.position_hold_confirmed else '位姿数据无效。')
-            reasons.update(dict.fromkeys(MOTIONS, reason))
+            reasons.update(dict.fromkeys(MOTIONS, reasons.get('hover', '尚未确认飞控定点保持。')))
         elif motion_allowed is not True:
             reasons.update(dict.fromkeys(TRANSLATIONS, '操作者未允许移动。'))
         elif not state.translation_authorized:
@@ -256,55 +244,33 @@ class ToolExecutor:
             reasons.update(dict.fromkeys(TRANSLATIONS, '当前位置不在有效活动盒内。'))
         return reasons
 
-    @staticmethod
-    def allowed(task, state, **permissions):
-        return TOOL_NAMES - ToolExecutor.unavailable(task, state, **permissions).keys()
-
-    async def execute(self, task, call_id, name, args, *, run, emit, motion_allowed=False):
-        try:
-            _, args = parse_call(dict(name=name, arguments=args), {name})
-        except ValueError as exc:
-            raise Rejected(str(exc)) from None
-        if name == 'read_status':
-            s = await run(self.body.state)
-            result = dict(status='succeeded', body=self.state_dict(s), evidence_id=call_id)
-        elif name == 'look':
-            return await self._look(task, call_id, run, emit)
-        elif name in ('zoom', 'range'):
-            ref = args['frame_id']
-            frame = task.frames[ref]
+    async def execute(self, session, call_id, name, args, *, run, emit, motion_allowed=False):
+        """Return the full result and an optional JPEG for the model to see."""
+        if name == 'look':
+            return await self._look(session, call_id, run, emit)
+        if name in ('zoom', 'range'):
+            frame = session.frames.get(args['frame_id'])
+            if frame is None:
+                raise Rejected('这张图已不在缓存里，请重新拍。')
             if name == 'zoom':
                 try:
                     image, geometry = crop_jpeg(frame, args['roi'])
                 except ValueError as exc:
                     raise Rejected(str(exc)) from None
-                task.image_frame, task.image_jpeg = ref, image
-                result = dict(status='succeeded', evidence_id=call_id, frame_id=ref,
-                              source_jpeg_sha256=task.facts[ref]['jpeg_sha256'],
-                              crop_jpeg_sha256=hashlib.sha256(image).hexdigest(), **geometry)
-            else:
-                try:
-                    measurement = measure(frame, args['roi'], args.get('reference_roi'))
-                except MeasurementError as exc:
-                    task.image_frame, task.image_jpeg = ref, None
-                    return dict(status='not_confirmed', reason=str(exc), roi=args['roi'], frame_id=ref,
-                                hint='缩小框，只保留物体上深度连续的一小块实心表面。不要重复同一框。')
-                measurement['frame_id'] = ref
-                result = dict(status='succeeded', evidence_id=call_id, **measurement)
-        elif name == 'review':
-            if 'frame_id' in args:
-                ref = args['frame_id']
-                if ref not in task.frames:
-                    raise Rejected('unknown frame_id')
-                task.image_frame, task.image_jpeg = ref, None
-                return dict(status='succeeded', evidence_id=ref, **task.facts[ref])
-            return await self._review(task, run)
-        elif name in MOTIONS:
-            return await self._motion(task, call_id, name, args, run, emit, motion_allowed)
-        elif name == 'hover':
-            s = await run(self.body.state)
-            if not s.simulation:
-                raise Rejected('hover requires simulation')
+                return dict(status='succeeded', frame_id=args['frame_id'], **geometry), image
+            try:
+                return dict(measure(frame, args['roi']), status='succeeded', frame_id=args['frame_id']), None
+            except MeasurementError as exc:
+                return dict(status='not_confirmed', reason=str(exc), frame_id=args['frame_id'],
+                            hint='缩小框，只保留一小块深度连续的实心表面。'), None
+        if name in MOTIONS:
+            result = await self._motion(session, call_id, name, args, run, emit, motion_allowed)
+            try:
+                photo, image = await self._look(session, call_id, run, emit)
+            except Rejected as exc:
+                return dict(result, photo=f'未拍到新图：{exc}'), None
+            return dict(result, frame_id=photo['frame_id'], frame=photo['frame']), image
+        if name == 'hover':
             try:
                 receipt = await run(self.body.stop)
                 current = await run(self.body.state)
@@ -312,93 +278,48 @@ class ToolExecutor:
                 raise UnverifiedMotion(str(exc)) from exc
             if not confirmed_receipt(receipt, current, 'stop'):
                 raise UnverifiedMotion('PX4 did not confirm actual stop and hold')
-            action = 'a' + call_id[1:]
-            task.last_action = action, receipt
-            result = dict(status='succeeded', evidence_id=call_id, action_id=action, operation='stop',
-                          body=self.state_dict(current), request_id=receipt.request_id,
-                          finished_ns=receipt.finished_ns, settled=True,
-                          position_m=receipt.position_m, heading_deg=receipt.heading_deg, pose_epoch=receipt.pose_epoch,
-                          metrics=deepcopy(receipt.metrics))
-        else:
-            raise AssertionError(name)
-        task.facts[call_id] = result
-        return result
+            session.last_action = 'a' + call_id[1:], receipt
+            return dict(status='succeeded', action_id=session.last_action[0], request_id=receipt.request_id,
+                        finished_ns=receipt.finished_ns, position_m=receipt.position_m,
+                        heading_deg=receipt.heading_deg, metrics=deepcopy(receipt.metrics)), None
+        raise AssertionError(name)
 
-    async def _review(self, task, run):
-        state = await run(self.body.state)
-        historical = task.historical_evidence
-        observations = [dict(frame_id=ref, stamp_ns=frame.stamp_ns, pose_epoch=frame.pose_epoch,
-                             heading_deg=frame.px4_heading.heading_deg if frame.px4_heading else None,
-                             camera_hfov_deg=round(frame.camera_hfov_deg, 2), historical=ref in historical,
-                             current_epoch=(state.simulation and state.pose_valid and frame.pose_epoch == state.pose_epoch
-                                             and frame.stamp_ns <= state.stamp_ns))
-                        for ref, frame in task.frames.items()]
-        fields = ('frame_id', 'stamp_ns', 'pose_epoch', 'range_m', 'bearing_deg', 'ground_separation_m',
-                  'operation', 'status', 'finished_ns', 'heading_deg', 'position_m', 'actual_yaw_delta_deg',
-                  'requested_body_displacement_m', 'actual_body_displacement_m', 'settled', 'metrics')
-        evidence = []
-        for evidence_id, fact in list(task.facts.items())[-12:]:
-            if evidence_id not in task.frames:
-                summary = {key: deepcopy(fact[key]) for key in fields if key in fact}
-                epoch = fact.get('pose_epoch')
-                summary.update(evidence_id=evidence_id, historical=evidence_id in historical,
-                               current_epoch=epoch == state.pose_epoch if epoch is not None else None)
-                evidence.append(summary)
-        return dict(status='succeeded', observations=observations, evidence=evidence)
-
-    async def _look(self, task, call_id, run, emit):
+    async def _look(self, session, call_id, run, emit):
         s = await run(self.body.state)
         if not s.simulation or not s.pose_valid:
             raise Rejected('position not valid in simulation')
         after, action_id = s.stamp_ns, None
-        if task.last_action is not None:
-            ident, receipt = task.last_action
-            if receipt.pose_epoch == s.pose_epoch:
-                after, action_id = max(after, receipt.finished_ns), ident
+        if session.last_action is not None and session.last_action[1].pose_epoch == s.pose_epoch:
+            action_id, receipt = session.last_action
+            after = max(after, receipt.finished_ns)
         frame = await run(lambda: self.body.observe(after_ns=after, pose_epoch=s.pose_epoch))
         verify = await run(self.body.state)
         if (not verify.simulation or not verify.pose_valid or verify.pose_epoch != s.pose_epoch
                 or frame.pose_epoch != s.pose_epoch or not after < frame.stamp_ns <= verify.stamp_ns
                 or not re.fullmatch(r'[A-Za-z0-9_-]{1,96}', frame.id)
-                or any(frame.id == previous.id for previous in task.frames.values())):
+                or any(frame.id == previous.id for previous in session.frames.values())):
             raise Rejected('observation is stale, duplicated, or from a different pose epoch')
-        if (action_id is not None and frame.px4_heading is not None
-                and frame.px4_heading.attitude_received_ns < receipt.finished_ns):
-            # The photo is new, but this attitude message predates the confirmed action.
-            frame = replace(frame, px4_heading=None)
-        task.frame_number += 1
-        ref = f'f{task.frame_number}'
-        emit('frame_saved', call_id=call_id, evidence_id=ref, frame_id=frame.id, stamp_ns=frame.stamp_ns,
+        session.frame_number += 1
+        ref = f'f{session.frame_number}'
+        emit('frame_saved', call_id=call_id, frame_ref=ref, frame_id=frame.id, stamp_ns=frame.stamp_ns,
              after_ns=after, after_action_id=action_id)
-        task.frames[ref] = frame
-        task.image_frame, task.image_jpeg = ref, None
-        evidence = dict(frame=dict(frame.metadata(), frame_id=ref),
-                        jpeg_sha256=hashlib.sha256(frame.image_jpeg).hexdigest())
-        if action_id is not None:
-            evidence['after_action_id'] = action_id
-        task.facts[ref] = evidence
-        return dict(status='succeeded', evidence_id=ref, **evidence)
+        session.frames[ref] = frame
+        return dict(status='succeeded', frame_id=ref, heading_deg=verify.heading_deg, position_m=verify.position_m,
+                    after_action_id=action_id, frame=frame.metadata()), frame.image_jpeg
 
-    async def _motion(self, task, call_id, name, args, run, emit, motion_allowed):
+    async def _motion(self, session, call_id, name, args, run, emit, motion_allowed):
         s = await run(self.body.state)
-        reason = self.unavailable(task, s, motion_allowed=motion_allowed).get(name)
+        reason = self.unavailable(session.frames, s, motion_allowed=motion_allowed).get(name)
         if reason is not None:
             raise Rejected(reason)
-        if task.pose_epoch is not None and s.pose_epoch != task.pose_epoch:
-            raise Rejected('position origin changed')
         move = name in TRANSLATIONS
         operation = 'move' if move else 'turn'
         displacement = dict(front_m=args.get('distance_m', 0.), up_m=args.get('up_m', 0.)) if move else {}
         if move and not in_startup_box(move_target(s.position_m, s.heading_deg, **displacement), s.startup_box_m):
             raise Rejected('move target is outside the startup box')
-        task.pose_epoch = s.pose_epoch
-        task.attempted_action = True
-        task.active_action = action = 'a' + call_id[1:]
+        action = 'a' + call_id[1:]
         emit('action_requested', call_id=call_id, action_id=action, operation=name)
-        try:
-            receipt = await run(lambda: getattr(self.body, operation)(action_id=action, **(displacement or args)))
-        finally:
-            task.active_action = None
+        receipt = await run(lambda: getattr(self.body, operation)(action_id=action, **(displacement or args)))
         current = await run(self.body.state)
         if (not confirmed_receipt(receipt, current, operation) or receipt.action_id != action
                 or receipt.pose_epoch != s.pose_epoch or receipt.finished_ns <= s.stamp_ns
@@ -417,23 +338,21 @@ class ToolExecutor:
                               and in_startup_box(receipt.position_m, s.startup_box_m)
                               and in_startup_box(receipt.target_position_m, s.startup_box_m))
         else:
-            expected_yaw = s.heading_deg + args['yaw_delta_deg']
-            target_matches = (abs(angle(receipt.target_heading_deg - expected_yaw)) <= 5.
+            target_matches = (abs(angle(receipt.target_heading_deg - s.heading_deg - args['yaw_delta_deg'])) <= 5.
                               and math.dist(receipt.start_position_m, receipt.target_position_m) <= .25)
         if not target_matches:
             raise UnverifiedMotion(f'PX4 {name} receipt does not match the requested target')
-        task.last_action = action, receipt
-        result = dict(status='succeeded', action_id=action, evidence_id=action, request_id=receipt.request_id,
+        session.last_action = action, receipt
+        result = dict(status='succeeded', action_id=action, request_id=receipt.request_id,
                       finished_ns=receipt.finished_ns, pose_epoch=receipt.pose_epoch, operation=name,
                       initial_heading_deg=receipt.start_heading_deg, heading_deg=receipt.heading_deg,
                       target_heading_deg=receipt.target_heading_deg, initial_position_m=receipt.start_position_m,
-                      target_position_m=receipt.target_position_m, position_m=receipt.position_m, settled=True,
+                      target_position_m=receipt.target_position_m, position_m=receipt.position_m,
                       metrics=deepcopy(receipt.metrics))
-        if name == 'turn':
-            result.update(requested_yaw_delta_deg=args['yaw_delta_deg'],
-                          actual_yaw_delta_deg=angle(receipt.heading_deg - receipt.start_heading_deg))
-        else:
+        if move:
             result.update(requested_body_displacement_m=displacement, actual_body_displacement_m=body_displacement(
                 receipt.start_position_m, receipt.position_m, receipt.start_heading_deg))
-        task.facts[action] = result
+        else:
+            result.update(requested_yaw_delta_deg=args['yaw_delta_deg'],
+                          actual_yaw_delta_deg=angle(receipt.heading_deg - receipt.start_heading_deg))
         return result

@@ -1,22 +1,9 @@
-from types import SimpleNamespace
 import unittest
 
 from su17_agent.tools import TOOL_NAMES, BodyState, ToolExecutor, body_displacement, move_target, parse_call, schemas
 
 
 class ToolSchemaTests(unittest.TestCase):
-    def test_first_observation_accepts_empty_arguments(self):
-        allowed = {'look'}
-        tool, = schemas(allowed)
-        self.assertEqual(tool['function']['parameters']['properties'], {})
-        call = {'name': 'look', 'arguments': {}}
-        self.assertEqual(parse_call(call, allowed), ('look', {}))
-
-    def test_observation_rejects_even_a_known_action_id_or_null(self):
-        for value in ('a2', None):
-            with self.subTest(value=value), self.assertRaisesRegex(ValueError, 'unrecognized fields'):
-                parse_call({'name': 'look', 'arguments': {'after_action_id': value}}, {'look'})
-
     def test_required_motion_argument_is_never_coerced(self):
         for value in ('20', None, True, 90, 0, float('nan')):
             with self.subTest(value=value), self.assertRaisesRegex(ValueError, 'yaw_delta_deg'):
@@ -40,15 +27,14 @@ class ToolSchemaTests(unittest.TestCase):
             self.assertAlmostEqual(actual, expected)
 
     def test_translation_needs_permission_from_both_operator_and_bridge(self):
-        task = SimpleNamespace(frames={})
         state = BodyState('airborne_hold', True, 'p1', 100, 0., (0., 0., -1.), True, True,
                           translation_authorized=True, startup_box_m={'min': [-1, -1, -2], 'max': [1, 1, 0]})
-        default = ToolExecutor.allowed(task, state)
+        default = (TOOL_NAMES - ToolExecutor.unavailable({}, state).keys())
         self.assertIn('turn', default)
         self.assertFalse({'forward', 'climb'} & default)
-        self.assertLessEqual({'forward', 'climb'}, ToolExecutor.allowed(task, state, motion_allowed=True))
+        self.assertLessEqual({'forward', 'climb'}, (TOOL_NAMES - ToolExecutor.unavailable({}, state, motion_allowed=True).keys()))
         denied = BodyState('airborne_hold', True, 'p1', 100, 0., (0., 0., -1.), True, True)
-        self.assertFalse({'forward', 'climb'} & ToolExecutor.allowed(task, denied, motion_allowed=True))
+        self.assertFalse({'forward', 'climb'} & (TOOL_NAMES - ToolExecutor.unavailable({}, denied, motion_allowed=True).keys()))
 
     def test_zoom_and_range_use_original_known_frames(self):
         for tool in schemas({'zoom', 'range'}, frame_ids=('f1', 'f2')):

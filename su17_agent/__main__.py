@@ -113,8 +113,6 @@ async def interact(runner, stream, output, *, input_source='operator', supersede
 async def run(args):
     body = SitlBody(args.exchange)
     model = QwenClient(args.endpoint, args.model, api_key=os.environ.get('SU17_QWEN_API_KEY'),
-                       enable_thinking=False if args.no_thinking or args.action_reasoning else None,
-                       action_reasoning=args.action_reasoning, image_notes=args.image_notes,
                        context_tokens=args.context_tokens)
     limits = Limits(task_seconds=args.task_timeout, model_seconds=args.model_timeout,
                     body_seconds=args.body_timeout, action_seconds=args.action_timeout,
@@ -137,25 +135,21 @@ async def run(args):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
+    defaults = Limits()
     p.add_argument('--exchange', type=Path, required=True)
     p.add_argument('--audit', type=Path, required=True, help='Write and flush events to a new JSONL file')
     p.add_argument('--endpoint', default='http://127.0.0.1:8000/v1')
     p.add_argument('--model', default='su17-qwen')
-    p.add_argument('--no-thinking', action='store_true', help='Use the Qwen chat template without thinking')
-    p.add_argument('--action-reasoning', action='store_true', help='Request a private note before each constrained action')
-    p.add_argument('--image-notes', action='store_true', help='Carry brief model observations of attached images within a turn')
-    p.add_argument('--context-tokens', type=int, choices=(8192, 12288, 16384), default=8192,
+    p.add_argument('--context-tokens', type=int, default=16384,
                    help='Match the context length configured on the model server')
-    p.add_argument('--constrained-json', action='store_true', help='Use vLLM JSON Schema (already enabled)')
     p.add_argument('--task', help='Send one message instead of reading lines from stdin')
     p.add_argument('--input-source', choices=('operator', 'proxy'), default='operator',
                    help='Use proxy to mark input entered on the operator’s behalf in the audit')
     p.add_argument('--allow-motion', action='store_true', help='Enable the move tool when the simulator also authorizes it')
-    defaults = Limits()
     p.add_argument('--task-timeout', type=float, default=defaults.task_seconds, help='Total wall-clock seconds per turn')
-    p.add_argument('--model-timeout', type=float, default=60.)
-    p.add_argument('--body-timeout', type=float, default=20.)
-    p.add_argument('--action-timeout', type=float, default=45.)
+    p.add_argument('--model-timeout', type=float, default=defaults.model_seconds)
+    p.add_argument('--body-timeout', type=float, default=defaults.body_seconds)
+    p.add_argument('--action-timeout', type=float, default=defaults.action_seconds)
     p.add_argument('--model-calls', type=int, default=defaults.model_calls, help='Total model requests per turn')
     p.add_argument('--wait-ready', type=float, default=0., metavar='SECONDS',
                    help='Wait for SITL to confirm it is ready before sending the first message')
