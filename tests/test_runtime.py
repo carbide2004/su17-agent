@@ -42,6 +42,8 @@ class FakeBody:
         self.old_frame = False
         self.include_frame_heading = True
         self.heading_receipt_offset_ns = 0
+        self.frame_cx = 7.5
+        self.camera_yaw_offset_deg = 0.
         self.on_turn = None
         self.on_stop = None
 
@@ -56,10 +58,10 @@ class FakeBody:
                            (0., -1., 0., 1.), (0., 0., 0., 1.))
         stamp = after_ns+1 if not self.old_frame else after_ns
         yaw = (self.current.heading_deg + 180.) % 360. - 180.
-        heading = (FrameHeading(yaw, stamp + self.heading_receipt_offset_ns, 0.)
+        heading = (FrameHeading(yaw, stamp + self.heading_receipt_offset_ns, self.camera_yaw_offset_deg)
                    if self.include_frame_heading else None)
         return Frame(f'{self.frames:032x}', stamp, pose_epoch,
-                     16, 16, b'\xff\xd8\xff\xd9', (2.,)*256, 16., 16., 7.5, 7.5, camera_to_local,
+                     16, 16, b'\xff\xd8\xff\xd9', (2.,)*256, 16., 16., self.frame_cx, 7.5, camera_to_local,
                      px4_heading=heading)
 
     async def turn(self, *, action_id, yaw_delta_deg):
@@ -158,6 +160,18 @@ class TestAgent(unittest.IsolatedAsyncioTestCase):
         observations = m.requests[3][0]['memory']['observations']
         self.assertEqual([f['heading_deg'] for f in observations], [10., 40.])
         self.assertEqual(observations[0]['camera_hfov_deg'], 53.13)
+
+    async def test_heading_coverage_uses_both_image_edges_and_camera_mount_yaw(self):
+        body = FakeBody()
+        body.current = replace(body.current, heading_deg=75.)
+        body.frame_cx = 3.5
+        body.camera_yaw_offset_deg = 15.
+        m = ScriptedModel(call('look'), speech('已拍。', 'f1'))
+        result = await Agent(m, body).run('拍一张')
+        self.assertEqual(result['evidence_ids'], ['f1'])
+        coverage = m.requests[-1][0]['heading_coverage']['current_turn']
+        self.assertEqual(coverage['observed_deg'], [[75.96, 126.87]])
+        self.assertEqual(coverage['unobserved_deg'], [[0., 75.96], [126.87, 360.]])
 
     async def test_heading_coverage_keeps_history_separate_and_requires_a_current_epoch(self):
         body = FakeBody()
