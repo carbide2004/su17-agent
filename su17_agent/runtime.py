@@ -15,7 +15,7 @@ from uuid import uuid4
 from .observation import Frame
 from .qwen import QwenError, parse_speech
 from .tools import (TOOL_NAMES, ActionReceipt, Body, BodyState, Rejected, ToolExecutor,
-                    UnverifiedMotion, confirmed_receipt, parse_call, schemas)
+                    TURN_LIMIT_DEG, UnverifiedMotion, confirmed_receipt, parse_call, schemas)
 
 
 class Model(Protocol):
@@ -53,6 +53,7 @@ class _Turn:
     frame_number: int = 0
     facts: dict[str, dict] = field(default_factory=dict)
     last_action: tuple[str, ActionReceipt] | None = None
+    last_move_finished_ns: int | None = None
     model_calls: int = 0
     stop_call_id: str | None = None
     steps: deque = field(default_factory=lambda: deque(maxlen=16))
@@ -86,6 +87,12 @@ def _consume(future):
         future.exception()
 
 
+def _view_intervals(heading, left, right):
+    start = (heading + left) % 360.
+    end = start + right - left
+    return [(start, min(end, 360.))] + ([(0., end - 360.)] if end > 360. else [])
+
+
 def _heading_intervals(frames):
     intervals, without_heading = [], 0
     for frame in frames:
@@ -95,12 +102,7 @@ def _heading_intervals(frames):
             continue
         left, right = frame.horizontal_fov_offsets_deg()
         center = (heading.heading_deg + heading.camera_yaw_offset_deg) % 360.
-        start = (center + left) % 360.
-        stop = start + (right - left)
-        if stop > 360.:
-            intervals.extend(((start, 360.), (0., stop - 360.)))
-        else:
-            intervals.append((start, stop))
+        intervals.extend(_view_intervals(center, left, right))
 
     observed = []
     for start, stop in sorted(intervals):
@@ -119,6 +121,13 @@ def _heading_intervals(frames):
     if end < 360.:
         unobserved.append([end, 360.])
     return dict(observed_deg=observed, unobserved_deg=unobserved, frames_without_heading=without_heading)
+
+
+def _new_view_degrees(frame, heading, gaps):
+    left, right = frame.horizontal_fov_offsets_deg()
+    center = heading + frame.px4_heading.camera_yaw_offset_deg
+    return round(sum(max(0., min(end, hi) - max(start, lo))
+                     for start, end in _view_intervals(center, left, right) for lo, hi in gaps), 1)
 
 
 class Agent:
@@ -319,6 +328,21 @@ class Agent:
                               '仅记录角度，拍摄位置可能不同；未覆盖指所列照片未确认覆盖该角度。',
                         current_turn=_heading_intervals(current_frames) if valid_pose else None,
                         historical_cached=_heading_intervals(historical_frames) if valid_pose else None)
+        view_progress = None
+        if valid_pose:
+            # Do not let photos before a translation stand in for the current viewpoint.
+            nearby_views = [frame for frame in current_frames if turn.last_move_finished_ns is None
+                            or frame.stamp_ns > turn.last_move_finished_ns]
+            gaps = _heading_intervals(nearby_views)['unobserved_deg']
+            view_progress = dict(unphotographed_deg=gaps)
+            calibrated = next((frame for frame in reversed(historical_frames + current_frames)
+                               if frame.px4_heading is not None), None)
+            if calibrated is not None and state.heading_deg is not None:
+                view_progress['look_adds_deg'] = _new_view_degrees(calibrated, state.heading_deg, gaps)
+                if 'turn' not in unavailable:
+                    view_progress['after_turn_look_adds_deg'] = [
+                        dict(yaw_delta_deg=delta, adds_deg=_new_view_degrees(calibrated, state.heading_deg + delta, gaps))
+                        for delta in (-TURN_LIMIT_DEG, TURN_LIMIT_DEG)]
         calls_left = turn.limits.model_calls - turn.model_calls
         seconds_left = max(0., turn.deadline - asyncio.get_running_loop().time())
         final_call = calls_left == 1
@@ -336,7 +360,8 @@ class Agent:
         return dict(session_id=self.session_id, task_id=turn.id, user_instruction=turn.instruction,
                     state=self.executor.state_dict(state), active_action=turn.active_action,
                     latest_confirmed_action=latest, unavailable_tools=unavailable,
-                    heading_coverage=coverage, memory=dict(observations=observations, evidence=list(turn.facts)),
+                    heading_coverage=coverage, current_viewpoint=view_progress,
+                    memory=dict(observations=observations, evidence=list(turn.facts)),
                     attachment_frame_id=turn.image_frame,
                     attachment_historical=turn.image_frame in turn.historical_evidence,
                     conversation=deepcopy(list(self._dialogue)),
@@ -487,8 +512,11 @@ class Agent:
                 except (Rejected, KeyError) as exc:
                     tool_result = dict(status='rejected', reason=str(exc))
                 self._check_live(turn)
-                if model_stop_pending and tool_result.get('status') == 'succeeded':
-                    self._motion_unconfirmed = False
+                if tool_result.get('status') == 'succeeded':
+                    if name == 'move':
+                        turn.last_move_finished_ns = tool_result['finished_ns']
+                    elif model_stop_pending:
+                        self._motion_unconfirmed = False
                 model_stop_pending = False
                 self._tool_result(turn, call_id, name, args, tool_result)
             return self._done(turn, 'not_confirmed', '本轮操作次数已用完。', reason='budget')

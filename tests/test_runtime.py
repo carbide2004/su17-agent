@@ -9,6 +9,7 @@ from su17_agent.__main__ import interact
 from su17_agent.observation import Frame, FrameHeading
 from su17_agent.qwen import QwenError
 from su17_agent.runtime import ActionReceipt, Agent, BodyState, Limits
+from su17_agent.tools import move_target
 
 
 def call(name, **arguments):
@@ -74,6 +75,13 @@ class FakeBody:
         return ActionReceipt(action_id, s.stamp_ns, s.heading_deg, not self.force_bad_receipt,
                              s.position_m, s.pose_epoch, 'turn-request', 'turn', old.position_m,
                              s.position_m, old.heading_deg, s.heading_deg)
+
+    async def move(self, *, action_id, front_m, right_m, up_m):
+        old = self.current
+        target = move_target(old.position_m, old.heading_deg, front_m, right_m, up_m)
+        self.current = replace(old, position_m=target, stamp_ns=old.stamp_ns+10)
+        return ActionReceipt(action_id, self.current.stamp_ns, old.heading_deg, True, target, old.pose_epoch,
+                             'move-request', 'move', old.position_m, target, old.heading_deg, old.heading_deg)
 
     async def stop(self):
         self.stops += 1
@@ -160,6 +168,23 @@ class TestAgent(unittest.IsolatedAsyncioTestCase):
         observations = m.requests[3][0]['memory']['observations']
         self.assertEqual([f['heading_deg'] for f in observations], [10., 40.])
         self.assertEqual(observations[0]['camera_hfov_deg'], 53.13)
+
+    async def test_new_view_estimate_counts_photos_since_last_confirmed_move(self):
+        body = FakeBody()
+        body.current = replace(body.current, translation_authorized=True,
+                               startup_box_m={'min': (-1., -1., 0.), 'max': (1., 1., 2.)})
+        m = ScriptedModel(call('look'), call('turn', yaw_delta_deg=45), call('look'),
+                          call('move', front_m=0, right_m=.25, up_m=0), speech('未检查新位置。'))
+        result = await Agent(m, body, motion_allowed=True).run('换几个视角看看')
+        self.assertEqual(result['status'], 'spoken')
+        first, turned, photographed, moved = [c['current_viewpoint'] for c, _, _ in m.requests[1:]]
+        self.assertEqual(first['look_adds_deg'], 0.)
+        self.assertEqual(turned['unphotographed_deg'], first['unphotographed_deg'])
+        self.assertEqual(turned['look_adds_deg'], 45.)
+        self.assertEqual(photographed['after_turn_look_adds_deg'], [
+            {'yaw_delta_deg': -45., 'adds_deg': 0.}, {'yaw_delta_deg': 45., 'adds_deg': 45.}])
+        self.assertEqual(moved['unphotographed_deg'], [[0., 360.]])
+        self.assertEqual(moved['look_adds_deg'], 53.1)
 
     async def test_heading_coverage_uses_both_image_edges_and_camera_mount_yaw(self):
         body = FakeBody()
