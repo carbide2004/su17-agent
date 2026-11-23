@@ -520,17 +520,17 @@ class Agent:
                 phase = 'body'
                 self._check_live(turn)
                 self._log(turn, 'tool_requested', tool=name, call_id=call_id, arguments=args)
-                model_stop_pending = name == 'stop'
+                model_stop_pending = name == 'hover'
                 try:
                     tool_result = await self.executor.execute(
                         turn, call_id, name, args,
-                        run=lambda operation: self._body(turn, operation, action=name in ('turn', 'move', 'stop')),
+                        run=lambda operation: self._body(turn, operation, action=name in ('turn', 'forward', 'climb', 'hover')),
                         emit=lambda event, **data: self._log(turn, event, **data), motion_allowed=self.motion_allowed)
                 except (Rejected, KeyError) as exc:
                     tool_result = dict(status='rejected', reason=str(exc))
                 self._check_live(turn)
                 if tool_result.get('status') == 'succeeded':
-                    if name == 'move':
+                    if name in ('forward', 'climb'):
                         turn.last_move_finished_ns = tool_result['finished_ns']
                     elif model_stop_pending:
                         self._motion_unconfirmed = False

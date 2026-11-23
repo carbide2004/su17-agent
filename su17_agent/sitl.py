@@ -15,7 +15,7 @@ from uuid import uuid4
 from .observation import Frame, FrameHeading, MAX_HEADING_AGE_NS
 from .tools import (MOTION_METRICS, ActionReceipt, BodyState, Rejected, UnverifiedMotion, angle,
                     can_move_or_turn, confirmed_receipt, endpoint_tolerance, finite_number, in_startup_box,
-                    move_target, parse_call, valid_position)
+                    move_target, valid_position)
 
 _SECOND = 1_000_000_000
 # Leave time for the bridge's motion deadline followed by measured braking/hold.
@@ -236,10 +236,6 @@ class SitlBody:
             raise Rejected(f'PX4 has not confirmed actual {operation} and hold') from None
 
     async def _motion(self, operation, action_id, **args):
-        try:
-            parse_call(dict(name=operation, arguments=args), {operation})
-        except ValueError as exc:
-            raise Rejected(str(exc)) from None
         generation = self._stop_generation
         async with self._serial:
             self._require_no_stop()
@@ -255,7 +251,7 @@ class SitlBody:
                 op = 'move_body'
                 if not current.translation_authorized:
                     raise Rejected('SITL translation is disabled')
-                target = move_target(current.position_m, current.heading_deg, args['front_m'], args['right_m'], args['up_m'])
+                target = move_target(current.position_m, current.heading_deg, **args)
                 if not all(in_startup_box(pos, current.startup_box_m) for pos in (current.position_m, target)):
                     raise Rejected('SITL move target is outside the startup box')
                 payload = args
@@ -267,8 +263,7 @@ class SitlBody:
                     matches = (abs(angle(receipt.target_heading_deg - payload['yaw_deg'])) <= .001
                                and math.dist(receipt.start_position_m, receipt.target_position_m) <= .25)
                 else:
-                    expected = move_target(receipt.start_position_m, receipt.start_heading_deg,
-                                           args['front_m'], args['right_m'], args['up_m'])
+                    expected = move_target(receipt.start_position_m, receipt.start_heading_deg, **args)
                     matches = (math.dist(expected, receipt.target_position_m) <= .001
                                and abs(angle(receipt.target_heading_deg - receipt.start_heading_deg)) <= .001
                                and in_startup_box(receipt.target_position_m, current.startup_box_m)
@@ -294,8 +289,8 @@ class SitlBody:
     async def turn(self, *, action_id, yaw_delta_deg):
         return await self._motion('turn', action_id, yaw_delta_deg=yaw_delta_deg)
 
-    async def move(self, *, action_id, front_m, right_m, up_m):
-        return await self._motion('move', action_id, front_m=front_m, right_m=right_m, up_m=up_m)
+    async def move(self, *, action_id, front_m, up_m):
+        return await self._motion('move', action_id, front_m=front_m, up_m=up_m)
 
     def _begin_stop(self):
         if self._pending_stop is None:
@@ -326,10 +321,3 @@ class SitlBody:
         if self._pending_stop is pending:
             self._pending_stop = None
         return receipt
-
-    async def hold(self):
-        receipt = await self.stop()
-        state = await self.state()
-        if not confirmed_receipt(receipt, state, 'stop'):
-            raise Rejected('PX4 position hold no longer confirmed')
-        return state

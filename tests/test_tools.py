@@ -1,7 +1,7 @@
 from types import SimpleNamespace
 import unittest
 
-from su17_agent.tools import BodyState, ToolExecutor, body_displacement, move_target, parse_call, schemas
+from su17_agent.tools import TOOL_NAMES, BodyState, ToolExecutor, body_displacement, move_target, parse_call, schemas
 
 
 class ToolSchemaTests(unittest.TestCase):
@@ -24,16 +24,19 @@ class ToolSchemaTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             parse_call({'name': 'look', 'arguments': {'yaw_delta_deg': 20}}, {'look'})
 
-    def test_move_limits_vector_and_uses_body_axes(self):
-        call = {'name': 'move', 'arguments': {'front_m': .3, 'right_m': .4, 'up_m': 0}}
-        self.assertEqual(parse_call(call, {'move'}), ('move', call['arguments']))
-        for bad in ({'front_m': .5}, {'front_m': 0, 'right_m': 0}, {'front_m': True}):
-            with self.subTest(bad=bad), self.assertRaises(ValueError):
-                parse_call({**call, 'arguments': call['arguments'] | bad}, {'move'})
-        target = move_target((1, 2, -1), 90, .1, .2, .3)
-        for actual, expected in zip(target, (.8, 2.1, -1.3)):
+    def test_only_forward_and_vertical_translation_exist(self):
+        self.assertEqual({'forward', 'climb', 'turn', 'hover'} - TOOL_NAMES, set())
+        self.assertFalse({'move', 'left', 'right', 'back'} & TOOL_NAMES)
+        for name, key, good, bad in (('forward', 'distance_m', .3, (-.1, 0, .6, True)),
+                                     ('climb', 'up_m', -.3, (0, .01, -.6, True))):
+            self.assertEqual(parse_call({'name': name, 'arguments': {key: good}}, {name}), (name, {key: good}))
+            for value in bad:
+                with self.subTest(name=name, value=value), self.assertRaises(ValueError):
+                    parse_call({'name': name, 'arguments': {key: value}}, {name})
+        target = move_target((1, 2, -1), 90, .1, .3)
+        for actual, expected in zip(target, (1., 2.1, -1.3)):
             self.assertAlmostEqual(actual, expected)
-        for actual, expected in zip(body_displacement((1, 2, -1), target, 90).values(), (.1, .2, .3)):
+        for actual, expected in zip(body_displacement((1, 2, -1), target, 90).values(), (.1, .3)):
             self.assertAlmostEqual(actual, expected)
 
     def test_translation_needs_permission_from_both_operator_and_bridge(self):
@@ -42,10 +45,10 @@ class ToolSchemaTests(unittest.TestCase):
                           translation_authorized=True, startup_box_m={'min': [-1, -1, -2], 'max': [1, 1, 0]})
         default = ToolExecutor.allowed(task, state)
         self.assertIn('turn', default)
-        self.assertNotIn('move', default)
-        self.assertIn('move', ToolExecutor.allowed(task, state, motion_allowed=True))
+        self.assertFalse({'forward', 'climb'} & default)
+        self.assertLessEqual({'forward', 'climb'}, ToolExecutor.allowed(task, state, motion_allowed=True))
         denied = BodyState('airborne_hold', True, 'p1', 100, 0., (0., 0., -1.), True, True)
-        self.assertNotIn('move', ToolExecutor.allowed(task, denied, motion_allowed=True))
+        self.assertFalse({'forward', 'climb'} & ToolExecutor.allowed(task, denied, motion_allowed=True))
 
     def test_zoom_and_range_use_original_known_frames(self):
         for tool in schemas({'zoom', 'range'}, frame_ids=('f1', 'f2')):

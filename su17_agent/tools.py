@@ -16,7 +16,6 @@ BOX = {"type": "array", "minItems": 4, "maxItems": 4,
 MOVE_LIMIT_M = .50
 MOVE_MIN_M = .02
 TURN_LIMIT_DEG = 45.
-MOVE_AXES = ("front_m", "right_m", "up_m")
 MOTION_METRICS = ('peak_overshoot_m', 'peak_speed_mps', 'peak_cross_track_m', 'peak_yaw_overshoot_deg')
 
 
@@ -66,9 +65,8 @@ class Body(Protocol):
     async def state(self) -> BodyState: ...
     async def observe(self, *, after_ns: int, pose_epoch: str) -> Frame: ...
     async def turn(self, *, action_id: str, yaw_delta_deg: float) -> ActionReceipt: ...
-    async def move(self, *, action_id: str, front_m: float, right_m: float, up_m: float) -> ActionReceipt: ...
+    async def move(self, *, action_id: str, front_m: float, up_m: float) -> ActionReceipt: ...
     async def stop(self) -> ActionReceipt: ...
-    async def hold(self) -> BodyState: ...
 
 
 def _tool(name, description, properties=None, required=()):
@@ -89,13 +87,16 @@ TOOLS = (
     _tool("turn", "原地转向，单位为度，右转为正。PX4 确认稳定后才算完成。",
           {"yaw_delta_deg": {"type": "number", "minimum": -TURN_LIMIT_DEG, "maximum": TURN_LIMIT_DEG}},
           ("yaw_delta_deg",)),
-    _tool("move", "按当前航向相对移动：水平向前、水平向右、垂直向上，单位为米，反方向为负，未使用的方向填 0。单次位移长度为 0.02–0.50 米。仅在操作者允许且目标位于仿真限制范围内时执行。",
-          {axis: {"type": "number", "minimum": -MOVE_LIMIT_M, "maximum": MOVE_LIMIT_M} for axis in MOVE_AXES},
-          MOVE_AXES),
-    _tool("stop", "停止任务运动，并等 PX4 确认已在当前位置保持；不降落。"),
+    _tool("forward", "沿当前航向水平前进，单位为米。前方深度不明或有障碍时会被拒绝。",
+          {"distance_m": {"type": "number", "minimum": MOVE_MIN_M, "maximum": MOVE_LIMIT_M}}, ("distance_m",)),
+    _tool("climb", "垂直升降，单位为米，上升为正、下降为负，幅度至少 0.02 米。",
+          {"up_m": {"type": "number", "minimum": -MOVE_LIMIT_M, "maximum": MOVE_LIMIT_M}}, ("up_m",)),
+    _tool("hover", "停止运动，等 PX4 确认在当前位置悬停；不降落。"),
 )
 
 
+TRANSLATIONS = ('forward', 'climb')
+MOTIONS = ('turn', *TRANSLATIONS)
 TOOL_NAMES = frozenset(t['function']['name'] for t in TOOLS)
 
 
@@ -134,19 +135,17 @@ def in_startup_box(position, box):
             and all(lo <= axis <= hi and lo < hi for lo, axis, hi in zip(box['min'], position, box['max'])))
 
 
-def move_target(position, heading_deg, front_m, right_m, up_m):
-    """Resolve heading-relative front/right/up to PX4 north/east/down meters."""
+def move_target(position, heading_deg, front_m, up_m):
+    """Resolve heading-relative forward and up to PX4 north/east/down meters."""
     n, e, d = position
     yaw = math.radians(heading_deg)
-    c, s = math.cos(yaw), math.sin(yaw)
-    return n + c * front_m - s * right_m, e + s * front_m + c * right_m, d - up_m
+    return n + math.cos(yaw) * front_m, e + math.sin(yaw) * front_m, d - up_m
 
 
 def body_displacement(start, end, heading_deg):
     n, e, d = (b - a for a, b in zip(start, end))
     yaw = math.radians(heading_deg)
-    c, s = math.cos(yaw), math.sin(yaw)
-    return dict(zip(MOVE_AXES, (c * n + s * e, -s * n + c * e, -d)))
+    return dict(front_m=math.cos(yaw) * n + math.sin(yaw) * e, up_m=-d)
 
 
 def angle(deg):
@@ -189,8 +188,8 @@ def parse_call(call, allowed):
     if any(k in args and not (args[k][0] < args[k][2] and args[k][1] < args[k][3])
            for k in ('roi', 'reference_roi')):
         raise ValueError('ROI must have positive width and height')
-    if name == 'move' and not MOVE_MIN_M <= math.hypot(*(args[axis] for axis in MOVE_AXES)) <= MOVE_LIMIT_M:
-        raise ValueError('move vector length must be between 0.02 and 0.50 meters')
+    if name == 'climb' and abs(args['up_m']) < MOVE_MIN_M:
+        raise ValueError('up_m must be at least 0.02 meters in magnitude')
     if name == 'turn' and args['yaw_delta_deg'] == 0:
         raise ValueError('yaw_delta_deg must be nonzero')
     return name, args
@@ -236,25 +235,25 @@ class ToolExecutor:
         reasons = {}
         if not state.simulation or not state.pose_valid:
             reason = '仅支持仿真。' if not state.simulation else '仿真定位无效。'
-            reasons.update(look=reason, stop=reason)
+            reasons.update(look=reason, hover=reason)
         elif not state.action_authorized:
-            reasons['stop'] = '飞控未授权动作。'
+            reasons['hover'] = '飞控未授权动作。'
         if not task.frames:
             reasons.update(zoom='没有可用原图；先拍摄。', range='没有可用原图；先拍摄。')
         if motion_unconfirmed:
-            reasons.update(turn='上次停止未确认。', move='上次停止未确认。')
+            reasons.update(dict.fromkeys(MOTIONS, '上次停止未确认。'))
         elif not can_move_or_turn(state):
-            reason = reasons.get('stop')
+            reason = reasons.get('hover')
             if reason is None:
                 reason = ('尚未确认飞控定点保持。' if state.mode != 'airborne_hold'
                           or not state.position_hold_confirmed else '位姿数据无效。')
-            reasons.update(turn=reason, move=reason)
+            reasons.update(dict.fromkeys(MOTIONS, reason))
         elif motion_allowed is not True:
-            reasons['move'] = '操作者未允许平移。'
+            reasons.update(dict.fromkeys(TRANSLATIONS, '操作者未允许移动。'))
         elif not state.translation_authorized:
-            reasons['move'] = '仿真机体未授权平移。'
+            reasons.update(dict.fromkeys(TRANSLATIONS, '仿真机体未授权移动。'))
         elif not in_startup_box(state.position_m, state.startup_box_m):
-            reasons['move'] = '当前位置不在有效活动盒内。'
+            reasons.update(dict.fromkeys(TRANSLATIONS, '当前位置不在有效活动盒内。'))
         return reasons
 
     @staticmethod
@@ -300,12 +299,12 @@ class ToolExecutor:
                 task.image_frame, task.image_jpeg = ref, None
                 return dict(status='succeeded', evidence_id=ref, **task.facts[ref])
             return await self._review(task, run)
-        elif name in ('turn', 'move'):
+        elif name in MOTIONS:
             return await self._motion(task, call_id, name, args, run, emit, motion_allowed)
-        elif name == 'stop':
+        elif name == 'hover':
             s = await run(self.body.state)
             if not s.simulation:
-                raise Rejected('stop requires simulation')
+                raise Rejected('hover requires simulation')
             try:
                 receipt = await run(self.body.stop)
                 current = await run(self.body.state)
@@ -387,30 +386,32 @@ class ToolExecutor:
             raise Rejected(reason)
         if task.pose_epoch is not None and s.pose_epoch != task.pose_epoch:
             raise Rejected('position origin changed')
-        displacement = tuple(args[axis] for axis in MOVE_AXES) if name == 'move' else None
-        if name == 'move' and not in_startup_box(move_target(s.position_m, s.heading_deg, *displacement), s.startup_box_m):
+        move = name in TRANSLATIONS
+        operation = 'move' if move else 'turn'
+        displacement = dict(front_m=args.get('distance_m', 0.), up_m=args.get('up_m', 0.)) if move else {}
+        if move and not in_startup_box(move_target(s.position_m, s.heading_deg, **displacement), s.startup_box_m):
             raise Rejected('move target is outside the startup box')
         task.pose_epoch = s.pose_epoch
         task.attempted_action = True
         task.active_action = action = 'a' + call_id[1:]
         emit('action_requested', call_id=call_id, action_id=action, operation=name)
         try:
-            receipt = await run(lambda: getattr(self.body, name)(action_id=action, **args))
+            receipt = await run(lambda: getattr(self.body, operation)(action_id=action, **(displacement or args)))
         finally:
             task.active_action = None
         current = await run(self.body.state)
-        if (not confirmed_receipt(receipt, current, name) or receipt.action_id != action
+        if (not confirmed_receipt(receipt, current, operation) or receipt.action_id != action
                 or receipt.pose_epoch != s.pose_epoch or receipt.finished_ns <= s.stamp_ns
                 or not valid_position(receipt.start_position_m) or not valid_position(receipt.target_position_m)
                 or not finite_number(receipt.start_heading_deg) or not finite_number(receipt.target_heading_deg)
                 or math.dist(s.position_m, receipt.start_position_m) > .25
                 or abs(angle(s.heading_deg - receipt.start_heading_deg)) > 5.
                 or math.dist(receipt.position_m, receipt.target_position_m) > endpoint_tolerance(
-                    name, receipt.start_position_m, receipt.target_position_m)
+                    operation, receipt.start_position_m, receipt.target_position_m)
                 or abs(angle(receipt.heading_deg - receipt.target_heading_deg)) > 5.):
             raise UnverifiedMotion(f'PX4 did not confirm actual {name} completion')
-        if name == 'move':
-            expected = move_target(receipt.start_position_m, receipt.start_heading_deg, *displacement)
+        if move:
+            expected = move_target(receipt.start_position_m, receipt.start_heading_deg, **displacement)
             target_matches = (math.dist(expected, receipt.target_position_m) <= .001
                               and abs(angle(receipt.target_heading_deg - receipt.start_heading_deg)) <= .001
                               and in_startup_box(receipt.position_m, s.startup_box_m)
@@ -432,7 +433,7 @@ class ToolExecutor:
             result.update(requested_yaw_delta_deg=args['yaw_delta_deg'],
                           actual_yaw_delta_deg=angle(receipt.heading_deg - receipt.start_heading_deg))
         else:
-            result.update(requested_body_displacement_m=args.copy(), actual_body_displacement_m=body_displacement(
+            result.update(requested_body_displacement_m=displacement, actual_body_displacement_m=body_displacement(
                 receipt.start_position_m, receipt.position_m, receipt.start_heading_deg))
         task.facts[action] = result
         return result

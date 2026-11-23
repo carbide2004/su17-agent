@@ -271,7 +271,7 @@ class SitlMailbox:
             return
         self.seen_ids.add(req['id'])
         fields = {'capture': {'after_ns', 'pose_epoch'}, 'yaw': {'yaw_deg'}, 'hold': set(), 'stop': set(),
-                  'move_body': {'front_m', 'right_m', 'up_m', 'pose_epoch'}}
+                  'move_body': {'front_m', 'up_m', 'pose_epoch'}}
         actual_fields = set(req) - {'id', 'op'}
         if operation == 'yaw':
             actual_fields.discard('pose_epoch')  # Existing yaw clients may omit the epoch.
@@ -324,21 +324,22 @@ class SitlMailbox:
         if self.box is None:
             self.complete(error='relative movement is disabled; operator startup box is required')
             return
-        values = tuple(req[key] for key in ('front_m', 'right_m', 'up_m'))
-        if (not all(type(m) in (int, float) and -MOVE_LIMIT_M <= m <= MOVE_LIMIT_M for m in values)
-                or not .02 <= math.hypot(*values) <= MOVE_LIMIT_M):
-            self.complete(error='relative movement must be between 0.02 and 0.50 m')
+        front, up = req['front_m'], req['up_m']
+        # Straight ahead, or straight up or down. Never sideways, backward or diagonal.
+        if (not all(type(m) in (int, float) and -MOVE_LIMIT_M <= m <= MOVE_LIMIT_M for m in (front, up))
+                or front < 0. or (front and up) or max(front, abs(up)) < .02):
+            self.complete(error='movement must be forward, or up or down, by 0.02 to 0.50 m')
             return
         if (math.hypot(*feedback.velocity) > MOTION_SPEED_TOL_MPS
                 or math.dist(feedback.position, self.position_setpoint) > STOP_POSITION_TOL_M):
             self.complete(error='PX4 is not close enough to stationary position hold to begin movement')
             return
-        offset = body_offset(feedback.yaw_deg, *values)
+        offset = body_offset(feedback.yaw_deg, front, up)
         target = tuple(p + q for p, q in zip(feedback.position, offset))
         if not (inside_box(feedback.position, self.box) and inside_box(target, self.box, BOX_MARGIN_M)):
             self.complete(error='relative movement leaves the operator startup box or its margin')
             return
-        self.motion = Motion(self.stamp, feedback, target, feedback.yaw_deg, values[0] > 0.)
+        self.motion = Motion(self.stamp, feedback, target, feedback.yaw_deg, front > 0.)
         self.motion.sample(feedback)
         self.reset_settle()
         self.depth_stamp = self.depth_check = None

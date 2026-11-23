@@ -194,7 +194,7 @@ class QwenClientTests(unittest.TestCase):
         self.assertGreater(lengths[1], lengths[0])
 
     def test_all_tools_fit_visual_followup_with_coverage_and_action_receipts(self):
-        tool_names = {'look', 'turn', 'zoom', 'range', 'review', 'read_status', 'move', 'stop'}
+        tool_names = {'look', 'turn', 'zoom', 'range', 'review', 'read_status', 'forward', 'climb', 'hover'}
         epoch = 'epoch-' + '0' * 32
         context = dict(user_instruction='请找一下周围有没有一块带文字的牌子。',
                        session_id='session-' + '1' * 32, task_id='task-' + '2' * 32,

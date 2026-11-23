@@ -26,9 +26,8 @@ def angle(degrees):
     return (degrees + 180.) % 360. - 180.
 
 
-def body_offset(yaw, front, right, up):
-    sin, cos = math.sin(math.radians(yaw)), math.cos(math.radians(yaw))
-    return front * cos - right * sin, front * sin + right * cos, -up
+def body_offset(yaw, front, up):
+    return front * math.cos(math.radians(yaw)), front * math.sin(math.radians(yaw)), -up
 
 
 def startup_box(origin, extents):

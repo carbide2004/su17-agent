@@ -76,9 +76,9 @@ class FakeBody:
                              s.position_m, s.pose_epoch, 'turn-request', 'turn', old.position_m,
                              s.position_m, old.heading_deg, s.heading_deg)
 
-    async def move(self, *, action_id, front_m, right_m, up_m):
+    async def move(self, *, action_id, front_m, up_m):
         old = self.current
-        target = move_target(old.position_m, old.heading_deg, front_m, right_m, up_m)
+        target = move_target(old.position_m, old.heading_deg, front_m, up_m)
         self.current = replace(old, position_m=target, stamp_ns=old.stamp_ns+10)
         return ActionReceipt(action_id, self.current.stamp_ns, old.heading_deg, True, target, old.pose_epoch,
                              'move-request', 'move', old.position_m, target, old.heading_deg, old.heading_deg)
@@ -110,7 +110,7 @@ class TestAgent(unittest.IsolatedAsyncioTestCase):
         pair = m.requests[2][0]['tool_steps'][-1]
         self.assertIn('range_m', pair['tool_result'])
         self.assertEqual(pair['tool_call']['call_id'], pair['tool_result']['call_id'])
-        self.assertNotIn('move', m.requests[0][1])
+        self.assertNotIn('forward', m.requests[0][1])
         first_events = [json.loads(line) for line in report.getvalue().splitlines()]
         self.assertEqual(first_events[0]['input_source'], 'proxy')
         self.assertEqual(first_events[-1]['result'], json.loads(json.dumps(r)))
@@ -188,7 +188,7 @@ class TestAgent(unittest.IsolatedAsyncioTestCase):
         body.current = replace(body.current, translation_authorized=True,
                                startup_box_m={'min': (-1., -1., 0.), 'max': (1., 1., 2.)})
         m = ScriptedModel(call('look'), call('turn', yaw_delta_deg=45), call('look'),
-                          call('move', front_m=0, right_m=.25, up_m=0), speech('未检查新位置。'))
+                          call('forward', distance_m=.25), speech('未检查新位置。'))
         result = await Agent(m, body, motion_allowed=True).run('换几个视角看看')
         self.assertEqual(result['status'], 'spoken')
         first, turned, photographed, moved = [c['current_viewpoint'] for c, _, _ in m.requests[1:]]
@@ -424,7 +424,7 @@ class TestAgent(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(body.turns, [])
         self.assertNotIn('turn', m.requests[1][1])
         self.assertEqual(m.requests[1][0]['unavailable_tools']['turn'], '上次停止未确认。')
-        self.assertIn('stop', m.requests[1][1])
+        self.assertIn('hover', m.requests[1][1])
 
     async def test_timeout_and_unverified_motion_are_not_success(self):
         def delayed(_):

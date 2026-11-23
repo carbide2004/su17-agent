@@ -170,7 +170,7 @@ def _bounded_content(context: dict, tools: list[dict], *, image: bool,
     for step in context.get('tool_steps', []):
         result = step.get('tool_result', {})
         if (not step.get('historical') and result.get('status') == 'succeeded'
-                and result.get('tool') in ('turn', 'move') and result.get('action_id')):
+                and result.get('tool') in ('turn', 'forward', 'climb') and result.get('action_id')):
             keys = ('tool', 'action_id', 'finished_ns', 'actual_yaw_delta_deg', 'actual_body_displacement_m')
             settled.append({key: result[key] for key in keys if key in result})
     if settled:
@@ -179,8 +179,8 @@ def _bounded_content(context: dict, tools: list[dict], *, image: bool,
     descriptions = dict(look='拍新前视 RGB-D', zoom='裁剪原图，不增加细节', range='对原图实心表面测距，可给第二框测水平间距',
                         review='回看原图或已存证据，不重拍', read_status='刷新飞控状态',
                         turn='原地按度转向，右转为正，单次最多 45 度',
-                        move='前/右/上相对米数，反向为负，未使用轴填 0，位移 0.02–0.50 米',
-                        stop='停止并确认保持，不降落', speak='汇报并结束本轮')
+                        forward='沿航向前进 0.02–0.50 米', climb='升降，上为正，0.02–0.50 米',
+                        hover='停止并确认悬停，不降落', speak='汇报并结束本轮')
     visible = []
     for tool in tools:
         function = tool['function']

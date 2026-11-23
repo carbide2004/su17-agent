@@ -83,7 +83,7 @@ class TestSitlBody(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(receipt.metrics, dict.fromkeys(MOTION_METRICS, 0.))
 
     async def test_move_disabled_by_default_and_checks_box_before_sending(self):
-        displacement = dict(action_id='a2', front_m=.3, right_m=0., up_m=0.)
+        displacement = dict(action_id='a2', front_m=.3, up_m=0.)
         self.assertFalse((await self.client.state()).translation_authorized)
         with self.assertRaisesRegex(Rejected, 'disabled'):
             await self.client.move(**displacement)
@@ -95,7 +95,7 @@ class TestSitlBody(unittest.IsolatedAsyncioTestCase):
         task = asyncio.create_task(self.client.move(**(displacement | {'front_m': .15})))
         req = await self.request()
         self.assertEqual(req, dict(id=req['id'], op='move_body', pose_epoch='test-origin',
-                                   front_m=.15, right_m=0., up_m=0.))
+                                   front_m=.15, up_m=0.))
         self.finish(req, yaw=0., position=[.25, .2, -.9])
         receipt = await task
         self.assertEqual((receipt.operation, receipt.position_m), ('move', (.25, .2, -.9)))
