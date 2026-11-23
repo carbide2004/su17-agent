@@ -349,11 +349,57 @@ class MotionTest(BridgeFixture, unittest.TestCase):
         self.assertTrue(fit['first_unknown_on_band_edge'])
 
         depth.fill(4.)
-        # A near return outside both bands still projects into the physical envelope.
+        depth[719, x0 - 10] = 1.
+        clear, details = check()
+        self.assertFalse(clear)
+        self.assertEqual(details['band'], 'original_visible')
+        self.assertEqual(details['reason'], 'near return in forward band')
+
+    def test_forward_rejects_unknown_pixel_outside_both_bands_that_can_hide_near_return(self):
+        depth = np.full((720, 1280), 4., dtype='<f4')
+        intrinsics = dict(fx=931., fy=931., cx=639.5, cy=359.5)
+        position, target = (0., .32, -.03), (0., .32, .3)
+        transform = np.eye(4)
+
+        def check():
+            return forward_clear(depth, intrinsics, transform, position, target,
+                                 exposure_position=(0., .20, -.03))
+
+        # This near return lies outside both bands but inside the physical path.
         depth[719, 250] = .55
         clear, details = check()
         self.assertFalse(clear)
         self.assertEqual(details['reason'], 'near return intersects forward path')
+
+        # A missing value must not be treated as clearance at the same pixel.
+        for value in (np.nan, 0., np.inf):
+            with self.subTest(value=value):
+                depth[719, 250] = value
+                clear, details = check()
+                self.assertFalse(clear)
+                self.assertEqual(details['reason'], 'unknown pixels intersect forward path')
+                self.assertEqual(details['first_unknown_px'], [250, 719])
+                self.assertEqual(details['image_unknown_pixels'], 1)
+                self.assertTrue(all(band['unknown_pixels'] == 0 for band in details['bands'].values()))
+
+    def test_forward_only_rejects_outside_unknown_pixels_that_can_reach_path(self):
+        depth = np.full((720, 1280), 4., dtype='<f4')
+        intrinsics = dict(fx=931., fy=931., cx=639.5, cy=359.5)
+        # Camera faces east and sits above and left of the body path.
+        transform = np.array([[-1., 0., 0., .10], [0., 0., 1., .20],
+                              [0., 1., 0., -.19], [0., 0., 0., 1.]])
+        position, target = (-.25, .17, .08), (-.25, .50, .08)
+        depth[390, 1279] = np.nan  # X and Y fit separately, but their Z intervals do not overlap.
+        depth[380, 670] = np.nan   # The ray reaches the path only past the scan distance.
+        depth[359, 1279] = np.nan  # The pixel footprint never reaches positive optical Y.
+        clear, details = forward_clear(depth, intrinsics, transform, position, target, exposure_position=position)
+        self.assertTrue(clear)
+        self.assertEqual(details['image_unknown_pixels'], 3)
+        depth[420, 1279] = np.nan
+        clear, details = forward_clear(depth, intrinsics, transform, position, target, exposure_position=position)
+        self.assertFalse(clear)
+        self.assertEqual(details['first_unknown_px'], [1279, 420])
+        self.assertEqual(details['unknown_pixels'], 1)
 
     def test_forward_requires_exact_timely_depth_and_brakes_when_stale(self):
         ident = self.move(front=.3)

@@ -56,6 +56,25 @@ def advance_move_setpoint(setpoint, target, measured, elapsed):
     return tuple(p + d * (step / remaining) for p, d in zip(setpoint, delta))
 
 
+def _unknown_rays_in_path(unknown_mask, focal, center, low, high, scan_z):
+    rows, cols = np.nonzero(unknown_mask)
+    near_z = np.zeros(cols.size)
+    far_z = np.full(cols.size, scan_z)
+    # With no measured Z, a pixel can hide a surface at any positive axial
+    # distance. Its half-pixel bounds and the path must overlap on both axes
+    # at the same Z, not just at the two band depths.
+    for pixels, f, c, lo, hi in zip((cols, rows), focal, center, low, high):
+        # A pixel edge yields slope * Z <= limit for each side of the path.
+        for slope, limit in ((pixels - c - .5, f * hi), (c - pixels - .5, -f * lo)):
+            positive, negative = slope > 0., slope < 0.
+            far_z[positive] = np.minimum(far_z[positive], limit / slope[positive])
+            near_z[negative] = np.maximum(near_z[negative], limit / slope[negative])
+            if limit < 0.:
+                far_z[slope == 0.] = 0.
+    intersects = (far_z > 0.) & (near_z <= far_z)
+    return rows[intersects], cols[intersects]
+
+
 def forward_clear(depth, intrinsics, local_from_camera, position, target, *, exposure_position):
     # Cover the exposure-time body center and PX4's current estimate. The
     # operator must still clear the near blind field in the startup box.
@@ -96,7 +115,7 @@ def forward_clear(depth, intrinsics, local_from_camera, position, target, *, exp
         visible = (max(0, old_x0), max(0, old_y0), min(width - 1, old_x1), min(height - 1, old_y1))
         bands.append(('original_visible', visible, min_scan_z))
 
-    # Count the whole image for diagnostics only; the two bands can overlap.
+    # Keep the whole-image count separate; the checked regions can overlap.
     unknown_mask = ~np.isfinite(depth) | (depth <= 0.)
     check.update(image_unknown_pixels=int(np.count_nonzero(unknown_mask)), image_total_pixels=int(depth.size), bands={})
     failure = None
@@ -127,6 +146,11 @@ def forward_clear(depth, intrinsics, local_from_camera, position, target, *, exp
     near_x, near_y = (nearby_x - cx) / fx * near_z, (nearby_y - cy) / fy * near_z
     if np.any((low[0] <= near_x) & (near_x <= high[0]) & (low[1] <= near_y) & (near_y <= high[1])):
         return False, dict(check, reason='near return intersects forward path')
+    if check['image_unknown_pixels']:
+        rows, cols = _unknown_rays_in_path(unknown_mask, (fx, fy), (cx, cy), low, high, scan_z)
+        if rows.size:
+            return False, dict(check, reason='unknown pixels intersect forward path', unknown_pixels=int(rows.size),
+                               first_unknown_px=[int(cols[0]), int(rows[0])])
     return True, dict(check, reason='clear')
 
 
