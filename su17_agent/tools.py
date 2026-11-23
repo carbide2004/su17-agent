@@ -89,7 +89,7 @@ TOOLS = (
     _tool("climb", "垂直升降，单位为米，上升为正、下降为负，单次幅度 0.02–0.50。完成后自动拍新图。",
           {"up_m": {"type": "number", "minimum": -MOVE_LIMIT_M, "maximum": MOVE_LIMIT_M}}, ("up_m",)),
     _tool("hover", "停止运动，等飞控确认在当前位置悬停；不降落。"),
-    _tool("speak", "对用户说话并结束本轮。",
+    _tool("speak", "对用户说话并结束本轮。汇报时说清：依据哪些图，哪里没看到、被挡住或看不准，以及你自己做了什么假设。",
           {"text": {"type": "string", "minLength": 1, "maxLength": 2000}}, ("text",)),
 )
 TRANSLATIONS = ('forward', 'climb')
