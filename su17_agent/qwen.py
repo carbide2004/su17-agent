@@ -140,9 +140,10 @@ def _short_step(step):
     return dict(_fields(step, ('historical',)), tool_call=step['tool_call'], tool_result=short)
 
 
-def _bounded_content(context: dict, tools: list[dict], *, image: bool, system_prompt: str) -> str:
+def _bounded_content(context: dict, tools: list[dict], *, image: bool,
+                     context_tokens: int, system_prompt: str) -> str:
     # Byte count is a conservative text allowance without loading the model tokenizer.
-    allowance = _CONTEXT_TOKENS - _OUTPUT_TOKENS - _TEMPLATE_RESERVE - (_IMAGE_RESERVE if image else 0)
+    allowance = context_tokens - _OUTPUT_TOKENS - _TEMPLATE_RESERVE - (_IMAGE_RESERVE if image else 0)
     allowance -= len(system_prompt.encode('utf-8'))
     context = {key: value for key, value in context.items()
                if key not in ('session_id', 'task_id', 'active_action')}
@@ -297,7 +298,7 @@ class QwenClient:
     def __init__(self, endpoint: str, model: str, *, api_key: str | None = None,
                  max_response_bytes: int = _DEFAULT_MAX_RESPONSE_BYTES,
                  enable_thinking: bool | None = None, constrained_json: bool = True,
-                 action_reasoning: bool = False):
+                 action_reasoning: bool = False, context_tokens: int = _CONTEXT_TOKENS):
         self._host, self._port = _endpoint_address(endpoint)
         if not isinstance(model, str) or not model.strip():
             raise QwenError("Qwen model must be a non-empty string")
@@ -310,7 +311,10 @@ class QwenClient:
             raise QwenError("Qwen enable_thinking must be a boolean or None")
         if type(action_reasoning) is not bool or (action_reasoning and not constrained_json):
             raise QwenError('Qwen action reasoning requires constrained JSON')
+        if type(context_tokens) is not int or context_tokens not in (8192, 12288, 16384):
+            raise QwenError('Qwen context tokens must match 8192, 12288 or 16384 on the server')
         self._action_reasoning = action_reasoning
+        self._context_tokens = context_tokens
         self._model = model
         self._api_key = api_key
         self._max_response_bytes = max_response_bytes
@@ -336,6 +340,7 @@ class QwenClient:
             system_prompt = _SYSTEM_PROMPT + ('\n' + _REASONING_PROMPT if self._action_reasoning else '')
             if self._constrained_json:
                 content: str | list[dict] = _bounded_content(context, tools, image=image is not None,
+                                                            context_tokens=self._context_tokens,
                                                             system_prompt=system_prompt)
             else:
                 content = _encode(context)

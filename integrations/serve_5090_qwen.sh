@@ -1,13 +1,21 @@
 #!/usr/bin/env bash
 # Start the verified ModelScope checkpoint on one explicitly selected idle card.
 set -e -o pipefail
-[[ $# == 3 && $(hostname) == ubuntu-SYS-522GA-NRT && $(id -un) == haowen ]]
+if [[ $# != 5 ]]; then
+    printf 'Usage: %s MODEL_RUN GPU PORT CONTEXT_TOKENS PRIVATE_AGENT_RUN\n' "$0" >&2
+    exit 2
+fi
+[[ $(hostname) == ubuntu-SYS-522GA-NRT && $(id -un) == haowen ]]
 root=/data3/haowen/px4-pegasus
 cd -- "$1"
 run=$(pwd -P)
 [[ $run == "$1" && ( $run == "$root"/runs/su17-model-* || $run == "$root"/runs/iris-model-* ) && -O . && $(stat -c '%a' .) == 700 ]]
 gpu=$2
 port=$3
+context=$4
+[[ $context == 8192 || $context == 12288 || $context == 16384 ]]
+cache_run=$5
+[[ $cache_run == "$root"/runs/su17-agent-* && $(realpath -e "$cache_run") == "$cache_run" && -O $cache_run && $(stat -c '%a' "$cache_run") == 700 ]]
 [[ $gpu =~ ^[0-7]$ && $port =~ ^[0-9]{4,5}$ && $port -ge 1024 && $port -le 65535 ]]
 [[ -z $(ss -H -ltn "sport = :$port") && -x venv/bin/vllm && -O venv/bin/vllm ]]
 model="$root/models/qwen38-27b-nvfp4-HXIaGG/model"
@@ -26,14 +34,17 @@ IFS= read -r VLLM_API_KEY < "$key"
 [[ $VLLM_API_KEY =~ ^[a-zA-Z0-9_-]{43}$ ]]
 export VLLM_API_KEY
 export CUDA_VISIBLE_DEVICES="$uuid" HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 PYTHONNOUSERSITE=1
-export XDG_CACHE_HOME="$run/cache" HF_HOME="$run/cache/hf" VLLM_CACHE_ROOT="$run/cache/vllm"
-export TRITON_CACHE_DIR="$run/cache/triton" VLLM_NO_USAGE_STATS=1
+export XDG_CACHE_HOME="$cache_run/cache" HF_HOME="$cache_run/cache/hf" VLLM_CACHE_ROOT="$cache_run/cache/vllm"
+export VLLM_NO_USAGE_STATS=1
+mkdir "$cache_run/model-$port-home"
+# vLLM includes a UUID in Unix socket paths, which must fit in 107 bytes.
+export HOME="$cache_run/model-$port-home" TMPDIR="$cache_run"
 export PATH="$run/venv/bin:$PATH"
 # Triton 3.7 bundles a CUDA 13.1 Blackwell assembler; R570 cannot load its cubins.
 ptxas="$run/venv/lib/python3.12/site-packages/nvidia/cuda_nvcc/bin/ptxas"
 [[ -x $ptxas && -O $ptxas ]]
 export TRITON_PTXAS_BLACKWELL_PATH="$ptxas" VLLM_USE_DEEP_GEMM=0 VLLM_USE_FLASHINFER_SAMPLER=0
-export TRITON_CACHE_DIR="$run/cache/triton-cu129"
+export TRITON_CACHE_DIR="$cache_run/cache/triton-cu129"
 headers="$run/python-headers/Python-3.12.15"
 if [[ -f $headers/Include/Python.h && -f $headers/pyconfig.h ]]; then
     export CPATH="$headers/Include:$headers${CPATH:+:$CPATH}"
@@ -49,10 +60,10 @@ assert float(a.sum().item()) == 496.0
 print('torch', torch.__version__, 'runtime CUDA', torch.version.cuda, 'basic CUDA operation passed', flush=True)
 PY
 set -o noclobber
-exec timeout --signal=INT --kill-after=15s 1500s "$run/venv/bin/vllm" serve "$model" \
+exec timeout --signal=INT --kill-after=15s 2700s "$run/venv/bin/vllm" serve "$model" \
     --served-model-name su17-qwen --host 127.0.0.1 --port "$port" \
     --tensor-parallel-size 1 --enforce-eager --gpu-memory-utilization 0.92 \
-    --max-model-len 8192 --max-num-seqs 1 --kv-cache-dtype fp8 \
+    --max-model-len "$context" --max-num-seqs 1 --kv-cache-dtype fp8 \
     --attention-backend TRITON_ATTN --mm-encoder-attn-backend TORCH_SDPA \
     --kernel-config '{"linear_backend_per_quant":{"nvfp4_w4a4":"cutlass"}}' \
     --limit-mm-per-prompt '{"image":1,"video":0}' \

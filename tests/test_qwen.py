@@ -156,6 +156,20 @@ class QwenClientTests(unittest.TestCase):
                 self.assertEqual(len(context[key]), 8)
         self.assertTrue(trimmed['tool_steps'])
 
+    def test_larger_context_retains_more_dialogue_with_the_same_image(self):
+        context = {**CONTEXT, 'conversation': [
+            {'user': str(i) + '这是一段已记录的历史。' * 55, 'assistant': {'text': '保留可用证据。'}}
+            for i in range(12)]}
+        lengths = []
+        for context_tokens in (8192, 16384):
+            client = QwenClient('http://localhost:8000', 'local-qwen', context_tokens=context_tokens)
+            sock = self.wire(http_response(completion(LOOK)))
+            self.decide(client=client, context=context, image=b'\xff\xd8\xff\xd9')
+            content = sock.request()[2]['messages'][-1]['content']
+            self.assertEqual([item['type'] for item in content], ['text', 'image_url'])
+            lengths.append(len(json.loads(content[0]['text'])['context']['conversation']))
+        self.assertGreater(lengths[1], lengths[0])
+
     def test_all_tools_fit_visual_followup_with_coverage_and_action_receipts(self):
         tool_names = {'look', 'turn', 'zoom', 'range', 'review', 'read_status', 'move', 'stop'}
         epoch = 'epoch-' + '0' * 32
