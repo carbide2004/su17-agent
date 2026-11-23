@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
 # Start the verified ModelScope checkpoint on one explicitly selected idle card.
 set -e -o pipefail
+execution=(--enforce-eager)
+if [[ ${1:-} == --cuda-graphs ]]; then
+    execution=()
+    shift
+fi
 if [[ $# != 5 ]]; then
-    printf 'Usage: %s MODEL_RUN GPU PORT CONTEXT_TOKENS PRIVATE_AGENT_RUN\n' "$0" >&2
+    printf 'Usage: %s [--cuda-graphs] MODEL_RUN GPU PORT CONTEXT_TOKENS PRIVATE_AGENT_RUN\n' "$0" >&2
     exit 2
 fi
 [[ $(hostname) == ubuntu-SYS-522GA-NRT && $(id -un) == haowen ]]
@@ -62,7 +67,7 @@ PY
 set -o noclobber
 exec timeout --signal=INT --kill-after=15s 2700s "$run/venv/bin/vllm" serve "$model" \
     --served-model-name su17-qwen --host 127.0.0.1 --port "$port" \
-    --tensor-parallel-size 1 --enforce-eager --gpu-memory-utilization 0.92 \
+    --tensor-parallel-size 1 "${execution[@]}" --gpu-memory-utilization 0.92 \
     --max-model-len "$context" --max-num-seqs 1 --kv-cache-dtype fp8 \
     --attention-backend TRITON_ATTN --mm-encoder-attn-backend TORCH_SDPA \
     --kernel-config '{"linear_backend_per_quant":{"nvfp4_w4a4":"cutlass"}}' \
