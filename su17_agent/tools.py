@@ -81,12 +81,12 @@ TOOLS = (
           {"frame_id": ID, "roi": BOX}, ("frame_id", "roi")),
     _tool("range", "用深度测量 roi 内可见表面的斜距；框住连续实心表面，避开边缘和背景。",
           {"frame_id": ID, "roi": BOX}, ("frame_id", "roi")),
-    _tool("turn", "原地转向，单位为度，右转为正。完成后自动拍新图。",
+    _tool("turn", "原地转向，单位为度，右转为正，单次 ±45 以内。完成后自动拍新图。",
           {"yaw_delta_deg": {"type": "number", "minimum": -TURN_LIMIT_DEG, "maximum": TURN_LIMIT_DEG}},
           ("yaw_delta_deg",)),
-    _tool("forward", "沿当前航向水平前进，单位为米。前方深度不明或有障碍时会被拒绝。完成后自动拍新图。",
+    _tool("forward", "沿当前航向水平前进，单位为米，单次 0.02–0.50。前方深度不明或有障碍时会被拒绝。完成后自动拍新图。",
           {"distance_m": {"type": "number", "minimum": MOVE_MIN_M, "maximum": MOVE_LIMIT_M}}, ("distance_m",)),
-    _tool("climb", "垂直升降，单位为米，上升为正、下降为负，幅度至少 0.02 米。完成后自动拍新图。",
+    _tool("climb", "垂直升降，单位为米，上升为正、下降为负，单次幅度 0.02–0.50。完成后自动拍新图。",
           {"up_m": {"type": "number", "minimum": -MOVE_LIMIT_M, "maximum": MOVE_LIMIT_M}}, ("up_m",)),
     _tool("hover", "停止运动，等飞控确认在当前位置悬停；不降落。"),
     _tool("speak", "对用户说话并结束本轮。",
@@ -103,6 +103,11 @@ def schemas(allowed, *, frame_ids=()):
         props = tool['function']['parameters']['properties']
         if 'frame_id' in props and frame_ids:
             props['frame_id']['enum'] = list(frame_ids)
+        for spec in props.values():
+            # A range in the decoding grammar silently turns an intended 90 into 9.
+            # Let parse_call reject it, so the model is told.
+            if spec['type'] == 'number':
+                del spec['minimum'], spec['maximum']
     return output
 
 
@@ -161,7 +166,7 @@ def parse_call(call, allowed):
         raise ValueError(f'{name} takes exactly: ' + (', '.join(schema['required']) or 'no arguments'))
     for k, v in args.items():
         if not _validate(v, schema['properties'][k]):
-            raise ValueError(f'invalid argument: {k}')
+            raise ValueError(f'invalid argument: {k}={v!r}, expected {schema["properties"][k]}')
     if 'roi' in args and not (args['roi'][0] < args['roi'][2] and args['roi'][1] < args['roi'][3]):
         raise ValueError('ROI must have positive width and height')
     if name == 'climb' and abs(args['up_m']) < MOVE_MIN_M:

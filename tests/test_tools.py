@@ -36,6 +36,12 @@ class ToolSchemaTests(unittest.TestCase):
         denied = BodyState('airborne_hold', True, 'p1', 100, 0., (0., 0., -1.), True, True)
         self.assertFalse({'forward', 'climb'} & (TOOL_NAMES - ToolExecutor.unavailable({}, denied, motion_allowed=True).keys()))
 
+    def test_decoding_grammar_does_not_bound_numbers(self):
+        turn, = schemas({'turn'})
+        self.assertEqual(turn['function']['parameters']['properties']['yaw_delta_deg'], {'type': 'number'})
+        with self.assertRaisesRegex(ValueError, '45'):
+            parse_call({'name': 'turn', 'arguments': {'yaw_delta_deg': 90}}, {'turn'})
+
     def test_zoom_and_range_use_original_known_frames(self):
         for tool in schemas({'zoom', 'range'}, frame_ids=('f1', 'f2')):
             props = tool['function']['parameters']['properties']
