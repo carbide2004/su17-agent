@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "su17-embodied-agent"
 version = "0.1.0"
-description = "Evidence-driven task runner for SU17 Agent in simulation"
+description = "Conversational SU17 Agent with RGB-D tools and PX4 SITL"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = []

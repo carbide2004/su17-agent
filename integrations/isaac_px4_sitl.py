@@ -1,14 +1,31 @@
-"""Run the existing warehouse VIO SITL with a private RGB-D and yaw/hold mailbox."""
+"""Run the existing warehouse VIO SITL with a private RGB-D and PX4 motion mailbox."""
 from __future__ import annotations
 
 import argparse
 import inspect
+import math
 import os
 from pathlib import Path
 import sys
+from time import monotonic_ns
 
 from sitl_color import ColorCamera
 from sitl_mailbox import SitlMailbox
+from sitl_motion import BOX_MARGIN_M
+
+
+LANDING_RESERVE_S = 8
+LANDING_GRACE_S = 30
+
+
+def landing_trigger(step, hz, limit, wall_deadline, requested):
+    if requested:
+        return 'operator request'
+    if wall_deadline is not None and monotonic_ns() >= wall_deadline:
+        return 'wall clock limit'
+    if step >= limit - LANDING_RESERVE_S * hz:
+        return 'simulation time limit'
+    return None
 
 
 def add_hooks(legacy, bridge, motion_class):
@@ -41,7 +58,14 @@ def add_hooks(legacy, bridge, motion_class):
          '        setpoints.writerow(["sim_link_us", "x_n_m", "y_e_m", "z_d_m", "phase"])\n',
          '    setpoints = csv.writer(cleanup.enter_context((root / "hold-setpoints.csv").open("x", newline="", encoding="utf-8")))\n'
          '    setpoints.writerow(["stamp_ns", "x_n_m", "y_e_m", "z_d_m", "yaw_deg", "phase"])\n'
-         '    ready_seen = False\n')
+         '    measured = csv.writer(cleanup.enter_context((root / "px4-motion.csv").open("x", newline="", encoding="utf-8")))\n'
+         '    measured.writerow(["stamp_ns", "position_stamp_ns", "attitude_stamp_ns", "x_n_m", "y_e_m", "z_d_m",\n'
+         '                       "v_n_mps", "v_e_mps", "v_d_mps", "yaw_deg", "yaw_rate_deg_s", "mode", "request_id"])\n'
+         '    last_feedback_sample = None\n'
+         '    ready_seen = False\n'
+         '    landing_reason = landing_step = None\n')
+    hook('    for i in range(limit+2):\n',
+         '    for i in range(limit + LANDING_GRACE_S*HZ + 2):\n')
     hook('        imu_sample = latest()\n',
          '        imu_sample = latest()\n'
          '        motion_test.drain(link._current_utime)\n')
@@ -50,33 +74,66 @@ def add_hooks(legacy, bridge, motion_class):
          '            # Reuse the adapter conversion with the exact pose transmitted to PX4.\n'
          '            bridge.observe_estimate(ts, *adapter.agent_pose)\n')
     hook('            images = capture(products)\n',
-         '            need_color = bridge.wants_exposure(t)\n'
-         '            if need_color:\n'
+         '            need_capture = bridge.wants_exposure(t)\n'
+         '            need_depth = bridge.wants_depth(t)\n'
+         '            if need_capture or need_depth:\n'
          '                color.enable(True)\n'
          '            try:\n'
          '                images = capture(products)\n'
-         '                if need_color:\n'
+         '                if need_capture or need_depth:\n'
          '                    try:\n'
          '                        rgb, depth = color.buffers()\n'
          '                    except RuntimeError as exc:\n'
-         '                        bridge.complete(error=str(exc))\n'
+         '                        if need_depth:\n'
+         '                            bridge.depth_unavailable(t)\n'
+         '                        if need_capture:\n'
+         '                            bridge.complete(error=str(exc))\n'
          '                    else:\n'
-         '                        bridge.expose(t, rgb, depth, color.intrinsics, color.body_frd_from_optical)\n'
+         '                        if need_depth:\n'
+         '                            bridge.observe_depth(t, depth, color.intrinsics, color.body_frd_from_optical)\n'
+         '                        if need_capture:\n'
+         '                            bridge.expose(t, rgb, depth, color.intrinsics, color.body_frd_from_optical)\n'
          '            finally:\n'
-         '                if need_color:\n'
+         '                if need_capture or need_depth:\n'
          '                    color.enable(False)\n')
     hook('        if i % 5 == 0:\n            truth.writerow([link._current_utime, *xyz, int(link.armed)])\n'
          '        # Test truth is only logged and used to end the test if it leaves the\n'
          '        # test volume. It does not set the flight target or feed either estimator.\n',
          '        # Internal simulation guard only: never send truth to the mailbox or estimator.\n')
+    hook('            if takeoff is None and i >= 6*HZ',
+         '            if landing_reason is None:\n'
+         '                landing_reason = landing_trigger(i, HZ, limit, args.wall_deadline_ns,\n'
+         '                                                 i % (HZ//OFFBOARD_HZ) == 0 and\n'
+         '                                                 (bridge.root.parent / "land.request").is_file())\n'
+         '            if landing_reason is None and takeoff is None and i >= 6*HZ')
     start = source.index('            if motion_test:\n                motion_test.drain')
     end = source.index('        if i % HZ == 0:', start)
-    hook(source[start:end], '''            if abort_reason or i >= limit - 8*HZ:
+    hook(source[start:end], '''            if abort_reason or landing_reason:
+                if landing_step is None:
+                    landing_step = i
+                    landing_reason = abort_reason or landing_reason
+                    print(f"SITL_LANDING reason={landing_reason} sim_s={i/HZ:.3f} armed={link.armed}", flush=True)
                 bridge.stop(abort_reason)
                 if land is None and link.armed:
                     land = executor.submit(commander, "land")
+                if not link.armed:
+                    if land is not None and land.done() and land.result() == 0:
+                        print(f"SITL_DISARMED sim_s={i/HZ:.3f}", flush=True)
+                        break
+                    if takeoff is None:
+                        break
+                if i - landing_step >= LANDING_GRACE_S*HZ:
+                    abort_reason = abort_reason or "PX4 did not confirm landing and disarm"
+                    break
             elif link.armed and i >= 17*HZ:
                 motion_test.update(t, link._current_utime)
+                feedback = bridge.feedback
+                if feedback is not None:
+                    sample = feedback.position_stamp, feedback.attitude_stamp
+                    if sample != last_feedback_sample:
+                        last_feedback_sample = sample
+                        measured.writerow([t, *sample, *feedback.position, *feedback.velocity, feedback.yaw_deg,
+                                           feedback.yaw_rate_deg_s, bridge.mode, bridge.result['request_id']])
                 if motion_test.prestream_ns is not None and t-motion_test.prestream_ns >= 1_500_000_000:
                     if offboard_request is None:
                         offboard_request = executor.submit(commander, "mode", "offboard")
@@ -89,9 +146,9 @@ def add_hooks(legacy, bridge, motion_class):
                     if land is None and link.armed:
                         land = executor.submit(commander, "land")
                 elif motion_test.origin is not None and i % (HZ//OFFBOARD_HZ) == 0:
-                    yaw = bridge.setpoint()
-                    motion_test.send_hold(link._current_utime, yaw)
-                    setpoints.writerow([t, *motion_test.origin, yaw, bridge.mode])
+                    position, yaw = bridge.setpoint()
+                    motion_test.send_setpoint(link._current_utime, position, yaw)
+                    setpoints.writerow([t, *(position if position is not None else ('', '', '')), yaw, bridge.mode])
                 ready_seen |= bridge.ready
             elif ready_seen:
                 abort_reason = "PX4 disarmed before the end of the run"
@@ -104,6 +161,10 @@ def add_hooks(legacy, bridge, motion_class):
          '    mode = "agent"\n'
          '    if not ready_seen and abort_reason is None:\n'
          '        abort_reason = "PX4 did not establish airborne hold"\n')
+    hook('              "land_exit": land.result() if land and land.done() else None,\n',
+         '              "land_exit": land.result() if land and land.done() else None,\n'
+         '              "landing_reason": landing_reason, "disarmed_at_end": not link.armed,\n')
+    hook('sent < CAM_HZ * args.seconds * .8', 'sent < CAM_HZ * (i/HZ) * .8')
     hook(' armed={link.armed} z={xyz[2]:.3f}', ' armed={link.armed} mailbox={bridge.mode}')
 
     class VisionAdapter(legacy.SitlVisionOdometry):
@@ -112,7 +173,8 @@ def add_hooks(legacy, bridge, motion_class):
             return self.agent_pose
 
     namespace = dict(vars(legacy), bridge=bridge, YawHoldLink=motion_class,
-                     ColorCamera=ColorCamera, SitlVisionOdometry=VisionAdapter)
+                     ColorCamera=ColorCamera, SitlVisionOdometry=VisionAdapter,
+                     landing_trigger=landing_trigger, LANDING_GRACE_S=LANDING_GRACE_S)
     exec(compile(source, legacy.__file__ + " [SU17 Agent hooks]", "exec"), namespace)
     return namespace["run"]
 
@@ -122,15 +184,27 @@ def main():
     root = Path(__file__).resolve().parents[2]
     parser.add_argument("--tools-dir", type=Path, default=root / "tools")
     parser.add_argument("--run-dir", type=Path, required=True, help="New private mailbox directory")
-    parser.add_argument("--seconds", type=int, default=120, help="Simulation budget, including takeoff and landing (45–900 s)")
+    parser.add_argument("--seconds", type=int, default=120, help="Nominal simulation budget, including takeoff and landing (45–900 s)")
+    parser.add_argument("--wall-seconds", type=int, metavar="SECONDS", help="Wall time from launch before requesting landing")
     parser.add_argument("--output", type=Path, required=True, help="New logs directory, separate from the mailbox")
     for name in ("scene", "asset", "experience", "px4", "basalt-stream", "basalt-template", "basalt-config"):
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--gpu", type=int, required=True)
     parser.add_argument("--instance", type=int, required=True)
+    parser.add_argument("--enable-move-body", action="store_true", help="Enable bounded translation in SITL only")
+    parser.add_argument("--startup-box-m", type=float, nargs=6, metavar=("NORTH", "SOUTH", "WEST", "EAST", "DOWN", "UP"),
+                        help="Operator-verified clear extents from first PX4 hover, along fixed NED axes")
     args, kit = parser.parse_known_args()
+    if args.enable_move_body != (args.startup_box_m is not None):
+        parser.error("--enable-move-body and --startup-box-m must be supplied together")
+    if args.startup_box_m is not None and not all(math.isfinite(m) and BOX_MARGIN_M < m <= 1. for m in args.startup_box_m):
+        parser.error("--startup-box-m extents must be finite and in (0.15, 1.0] m")
     if not (45 <= args.seconds <= 900 and 10 <= args.instance <= 50 and 0 <= args.gpu < 8):
         parser.error("require --seconds 45–900, --instance 10–50 and --gpu 0–7")
+    if args.wall_seconds is not None and args.wall_seconds <= 0:
+        parser.error("--wall-seconds must be positive")
+    args.wall_deadline_ns = (monotonic_ns() + args.wall_seconds * 1_000_000_000
+                             if args.wall_seconds is not None else None)
     mailbox = args.run_dir.absolute()
     output = args.output.resolve()
     if mailbox.resolve() != mailbox:
@@ -153,7 +227,7 @@ def main():
         setattr(args, name, getattr(args, name).resolve(strict=True))
     sys.argv = [sys.argv[0], *kit]
     os.umask(0o077)
-    bridge = SitlMailbox(mailbox)
+    bridge = SitlMailbox(mailbox, box_extents=args.startup_box_m)
     try:
         legacy.run = add_hooks(legacy, bridge, make_link(LocalPositionTest))
         legacy.parse = lambda: args

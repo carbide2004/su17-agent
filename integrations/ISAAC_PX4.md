@@ -1,40 +1,31 @@
-# Isaac/PX4 SITL：RGB-D 和原地转向
+# 仓库 SITL：Isaac、Basalt 和 PX4
 
-这个入口复用仓库已有的 `tools/vio_sitl_static.py`。它只在当前进程里给该工具增加几个接入点，不修改工具源文件，不启动额外的网络服务。现有 Isaac 环境、Pegasus、PX4 SITL、Basalt 可执行文件及仓库场景都须事先准备好。
+桥接复用 `tools/vio_sitl_static.py`，只在本进程内接入，不改 `tools/`、机体模型或场景。隔离后的运行目录包含 `integrations/`、`su17_agent/`、`tools/`、`d435i.usda`；`tools/` 只需预先复制 `vio_sitl_static.py`、`vio_sitl_motion.py`、`vio_d435i_mount.py`、`vio_px4_odometry.py`、`vio_offline.py`、`vio_stream_client.py`。资产来自 `isaac-models/assets/sensors/d435i/d435i.usda`。这些文件须位于本次新建的 `0700` 运行目录内，不要预建 `mailbox/`、`test/` 或 `state/`。
 
-## 启动
+## 启动与验收
 
-可直接引用 checkout 里的文件。若只暂存本次运行所需文件，`--tools-dir` 下需要 `vio_sitl_static.py`、`vio_sitl_motion.py`、`vio_d435i_mount.py`、`vio_px4_odometry.py`、`vio_offline.py`、`vio_stream_client.py`。`--asset` 使用 `isaac-models/assets/sensors/d435i/d435i.usda`。入口和 `sitl_mailbox.py`、`sitl_yaw_link.py`、`sitl_color.py` 放在同一目录。如果工具源码变动，入口遇到不匹配的接入点会停止，不会启动仿真。
-
-在本机已配置好的 Linux Isaac Python 环境中，选用已分配的 GPU 和未占用的 PX4 SITL instance。`$run` 应是当前用户拥有的 `0700` 目录，`mailbox` 和 `test` 都不要预建：
+在 5090 核对主机和账号，选择利用率为 0% 且剩余显存充足的 GPU，以及未占用的 PX4 实例。只有明确得到共享许可时才加 `--allow-light-load`；在满足显存余量的卡里选择平均负载最低的一张。启动脚本以两秒间隔采样四次，每次须至少剩余 8.5 GiB，平均负载须低于 75%。该显存门槛为上次仓库仿真实测约 6.5 GiB 留出至少 2 GiB。启动后还要复查，若影响现有作业，停止本次仿真。没有活动盒参数时平移关闭；带六个正米数时才开启。六个数是离首次稳定悬停点的北、南、西、东、下、上范围，每侧须大于 0.15 m 且不超过 1.00 m。轴固定在 PX4 本地 NED，不随转向转动。活动盒不是测出来的空域；操作者必须确认盲区净空。以下数值只用于仓库 SITL 的验收示例，不是真机配置。
 
 ```sh
-MAVLINK20=1 python -B "$checkout/su17-agent/integrations/isaac_px4_sitl.py" \
-  --tools-dir "$checkout/tools" --run-dir "$run/mailbox" --output "$run/test" \
-  --seconds 120 --gpu "$gpu" --instance "$instance" \
-  --scene "$scene" --asset "$checkout/isaac-models/assets/sensors/d435i/d435i.usda" \
-  --experience "$experience" --px4 "$px4" --basalt-stream "$binary" \
-  --basalt-template "$release/data/euroc_ds_calib.json" \
-  --basalt-config "$release/data/euroc_config.json"
+# 在一个保持连接的终端启动，脚本会在结束时正常进入降落阶段。
+bash integrations/run_5090_sitl.sh "$run" "$gpu" "$instance" 120 .70 .70 .70 .70 .40 .40
+
+# 另一个终端在同一 run 目录运行，勿同时启动其他 mailbox 客户端。
+PYTHONPATH=. /usr/bin/python3 -B integrations/check_motion.py "$run/mailbox" --try-forward > manual-motion.jsonl
 ```
 
-`--seconds` 是仿真时间预算（45–900 秒），包含起飞和预留 8 秒降落的时间。Kit 参数（如 `--portable-root`）可以原样附在命令后。辅助工具须先等 `mailbox/` 创建，再连接并等待 `status.json` 的 `ready: true`，所以无需用 runtime 推进 Isaac。控制指令和状态都通过同用户私有目录交换。
+验收覆盖不同距离的横移、后退和升降，确认转向后才取新帧，检查活动盒的边界余量，并在横移中请求停止。启用 `--try-forward` 时，只有明确收到起步前深度受阻或未知的回执才转向尝试另一视角；未通过净空检查就如实报告。手动验收脚本不依赖仿真真值。`isaac.log`、`manual-motion.jsonl`、`test/px4-motion.csv`、`test/hold-setpoints.csv`、`test/px4.log` 和本次 PX4 ULog 可用于复核。
 
-## 文件协议
+对话退出后，在本次私有目录中执行 `(set -o noclobber; : > "$run/land.request")` 请求正常降落，不要用断开 SSH 代替。即使没有操作员请求，桥接也会在仿真时限前 8 仿真秒或内部墙钟时限到达时开始降落。桥接最多再等 30 仿真秒确认解除武装；外层看门狗给墙钟降落和清理另留 180 秒。如果仿真卡住，看门狗仍会终止进程，但这不等于已降落。以 `isaac.log` 里的 `SITL_DISARMED`、`test/report.json` 里的 `land_exit` 和 `disarmed_at_end` 为准。
 
-- Runtime 原子替换 `request.json`，同一时刻只发一个请求。每次用新的安全 ID，例如 `uuid4().hex`。支持 `{"id":"…","op":"capture","after_ns":123,"pose_epoch":"…"}`、`{"id":"…","op":"yaw","yaw_deg":-20}` 和 `{"id":"…","op":"hold"}`。新的 `hold` 可以覆盖未完成的操作。
-- SITL 原子替换 `status.json`。`ready` 表示已成功建立过稳定的 Offboard hold，`mode: "airborne_hold"` 才表示当前仍稳定。另有共同仿真时间 `stamp_ns`、`pose_valid`、`pose_epoch`、`yaw_deg`、`position_m`、`position_hold_confirmed` 和 `action_authorized`。根据相同的 `request_id` 读取 `state`（`pending`、`ok`、`error`）和 `error`。转向完成使用 `finished_ns` 和反馈的 `yaw_deg`，不用目标角冒充实测角。
-- 仅在 `capture` 成功后读取 `frames/<id>/rgb.jpg`、`frames/<id>/depth.f32le`。`status.json` 的 `frame` 含 `id`、`stamp_ns`、`pose_epoch`、`width`、`height`、`fx`、`fy`、`cx`、`cy` 和 `camera_to_local`。深度栅格行优先、每样本小端 float32，从 Color 光学系按 Z 轴测量，单位米，无效样本用 NaN。矩阵左乘齐次列向量，从 Color 的右/下/前轴转换到 PX4 本地 NED。
+## 约束与时间
 
-## 同步与限制
+- 平移使用起始航向，把机体前、右、上单位米转换到本地 NED。单次位移为 0.02–0.50 m；位置目标每仿真秒最多推进 0.25 m，沿程领先 PX4 实测位置达到 0.16 m 后暂停推进，并在接近终点时降速。确认到位要求误差不超过 0.04 m（极短动作不超过行程一半）、速度不超过 0.035 m/s，连续满足 0.50 仿真秒。目标距活动盒边至少 0.15 m。前移另检查同次请求、与 Basalt 位姿配对的新深度。固定 1.25 m 的检查面容不下完整区域时，检查面移到能完整入画的最近距离（不超过 2 m）。原检查面在画面内的部分继续用于拒绝未知深度或近回波。全图仍检查侵入前移区域的近回波；未知不能通行，近场盲区仍依赖操作者确认的活动盒。前移结果的 `depth_check` 记录实际检查距离、像素边界、全图和各检查带的未知像素数及拒绝原因。后、侧、上、下方向没有额外传感器保证，依赖明确授权的活动盒。原外部工具的仿真范围保护不变，它不参与控制或避障。
+- `capture` 返回同帧 RGB-D 和 Basalt 位姿。深度单位为米，按 D435i Color 光学 Z 轴测量，行优先小端 float32，无效样本用 NaN。将相机坐标变换到 PX4 NED 时使用 Basalt 位姿、固定安装外参及启动时的两估计系对齐，不取仿真机体真值。捕获回执给出 `frame` 的标定、时间戳和 `pose_epoch`。
+- `request.json` 原子更新，一次一个请求，`status.json` 按 `request_id` 返回 `pending`、`ok` 或 `error`。`stop` 可以打断旧请求；飞控低速稳定后才锁到实际停下的位置。`yaw`、`move_body` 和 `stop` 的成功回执记录 PX4 实测终点和 `finished_ns`，目标与测量分开。动作限期和稳定窗口按仿真时间算，通信或时钟停滞按墙钟算。
 
-- Physics 以 250 Hz 步进。原调度器保留每仿真秒 30 对红外图，按实际 tick 打时间戳。需要 RGB-D 时临时启用 D435i Color render product；同一次静止渲染同时获取 RGB、Color 的 `distance_to_image_plane` 和一对红外帧。RGB-D 是仿真渲染结果，不是估计的物理 D435i 深度。JPEG 编码和深度文件写入不在主循环等待。
-- 相机变换只用该曝光时间的 Basalt 估计姿态以及固定的 D435i 安装外参。启动后在稳定悬停时，用 PX4 的估计位置和航向确定 Basalt LOCAL_FRD 到 PX4 NED 的固定偏航和原点偏移。桥接持续核对两个估计系，不逐帧用 PX4 或 USD 真值替换 Basalt 位姿。定位/Offboard 丢失会撤销授权并更换 `pose_epoch`。内部测试范围保护可读取仿真真值；它不会写出真值姿态或将其用于几何。
-- 起飞后从新鲜 PX4 `LOCAL_POSITION_NED` 获取一次固定 XYZ；没有平移接口。以 25 Hz 发送同一 XYZ 和绝对 yaw，航向目标最多约 45° 每请求，变化限制在每仿真秒 45°。PX4 的 `ATTITUDE` 测得航向和角速度，配合位置和速度持续稳定至少 0.35 仿真秒，才报告完成。`hold` 用当时估计的航向覆盖待执行转向，同一 XYZ 不变。转向超时、定位或 Offboard 丢失时停止发送 Offboard setpoint 并请求降落。
-- `test/stereo-capture.csv`、`test/basalt/stream_report.json` 和 `test/odometry-sent.csv` 可用现有 `tools/vio_verify_camera_rate.py` 核对完整仿真预算的实际曝光和 Basalt/PX4 吞吐。`test/hold-setpoints.csv` 记录固定位置和 yaw setpoint。PX4 实际状态和融合证据以本次运行的 ULog 为准。
-
-本地协议和调度测试（不需 Isaac/PX4）：
+桥接 CPU 测试（不启动 Isaac 或 PX4）：
 
 ```sh
-python -B -m unittest discover -v -s su17-agent/integrations -p test_sitl_bridge.py
+python -B -m unittest discover -s integrations -p test_sitl_bridge.py -v
 ```

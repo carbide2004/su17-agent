@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import ExitStack
+import dis
 import json
 import math
 from pathlib import Path
@@ -10,13 +11,15 @@ import shutil
 import sys
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 from uuid import uuid4
 
 import numpy as np
 from scipy.spatial.transform import Rotation
 
-from isaac_px4_sitl import add_hooks
+from isaac_px4_sitl import add_hooks, landing_trigger
 from sitl_mailbox import Feedback, SECOND, SitlMailbox, atomic_json
+from sitl_motion import advance_move_setpoint, forward_clear
 from sitl_yaw_link import make_link
 
 
@@ -27,7 +30,9 @@ from su17_agent.sitl import SitlBody
 TICK = 40_000_000
 
 
-class BridgeTest(unittest.TestCase):
+class BridgeFixture:
+    box_extents = None
+
     def setUp(self):
         self.stack = ExitStack()
         self.addCleanup(self.stack.close)
@@ -35,27 +40,30 @@ class BridgeTest(unittest.TestCase):
         work.mkdir()
         self.stack.callback(shutil.rmtree, work)
         self.root = work / 'mailbox'
-        self.bridge = SitlMailbox(self.root)
+        self.bridge = SitlMailbox(self.root, box_extents=self.box_extents)
         self.stack.callback(self.bridge.close)
         self.stamp = SECOND
-        self.xyz = (1.4, -.6, -1.2)
+        self.origin = self.xyz = (1.4, -.6, -1.2)
         self.yaw = 170.
         self.basalt_offset = -70.
         self.advance(35)
         self.assertEqual(self.bridge.mode, 'airborne_hold')
         self.assertTrue(self.bridge.ready)
 
-    def estimate(self, stamp, xyz=(.1, .2, -.3)):
+    def estimate(self, stamp):
         x, y, z, w = Rotation.from_euler('z', self.yaw+self.basalt_offset, degrees=True).as_quat()
-        self.bridge.observe_estimate(stamp, xyz, (w, x, y, z))
+        offset = Rotation.from_euler('z', self.basalt_offset, degrees=True).apply(np.subtract(self.xyz, self.origin))
+        self.bridge.observe_estimate(stamp, offset + (.1, .2, -.3), (w, x, y, z))
 
-    def advance(self, n, *, rate=0., offboard=True, repeat=False):
-        for _ in range(n):
+    def advance(self, n, *, rate=0., velocity=(0., 0., 0.), offboard=True, repeat=False):
+        for i in range(n):
             self.stamp += TICK
             self.estimate(self.stamp-4_000_000)
-            sample = self.stamp if not repeat else self.stamp - _*TICK
-            self.bridge.update(stamp=self.stamp, feedback=Feedback(self.xyz, (0., 0., 0.), self.yaw, rate, sample, sample),
-                               offboard=offboard, origin=self.xyz, target_yaw=170.)
+            sample = self.stamp if not repeat else self.stamp - i*TICK
+            self.bridge.update(stamp=self.stamp, feedback=Feedback(self.xyz, velocity, self.yaw, rate, sample, sample),
+                               offboard=offboard, origin=self.origin, target_yaw=170.)
+            if self.bridge.yaw_target is not None and self.bridge.mode != 'failsafe':
+                self.last_setpoint = self.bridge.setpoint()
 
     def request(self, op, **kw):
         identity = uuid4().hex
@@ -65,13 +73,15 @@ class BridgeTest(unittest.TestCase):
     def status(self):
         return json.loads((self.root/'status.json').read_text(encoding='utf-8'))
 
+
+class BridgeTest(BridgeFixture, unittest.TestCase):
     def test_turn_needs_new_quiet_attitude_and_keeps_hold_origin(self):
         ident = self.request('yaw', yaw_deg=-168.)
         self.advance(1)
         self.assertEqual(self.status()['mode'], 'turning')
-        self.assertEqual(self.bridge.setpoint(), 170.)
+        self.assertAlmostEqual(self.last_setpoint[1], 171.8)
         self.advance(1)
-        self.assertAlmostEqual(self.bridge.setpoint(), 171.8)
+        self.assertAlmostEqual(self.last_setpoint[1], 173.6)
         self.assertEqual(self.status()['position_m'], list(self.xyz))
         self.yaw = -168.
         self.advance(15, rate=25.)
@@ -95,25 +105,45 @@ class BridgeTest(unittest.TestCase):
         self.yaw = 178.
         hold = self.request('hold')
         self.advance(1)
-        self.assertEqual(self.bridge.setpoint(), 178.)
-        self.advance(12)
+        self.assertEqual(self.last_setpoint, (None, 178.))
+        self.advance(16)
         self.assertEqual(self.status()['state'], 'ok')
         self.assertEqual(self.status()['request_id'], hold)
         self.assertEqual(self.status()['mode'], 'airborne_hold')
 
-    def test_timeout_revokes_control_and_changes_pose_epoch(self):
+    def test_timeout_brakes_and_confirms_actual_hold(self):
         prior = self.bridge.epoch
         ident = self.request('yaw', yaw_deg=-155.)
         self.advance(1)
-        # A malformed replacement must not erase the original yaw deadline.
-        self.request('hold', extra=True)
+        self.request('hold', extra=True)  # Must not erase the original yaw deadline.
         self.advance(125)
+        self.assertEqual(self.status()['mode'], 'stopping')
+        self.assertIsNone(self.last_setpoint[0])
+        self.advance(16)
         result = self.status()
-        self.assertEqual(result['mode'], 'failsafe')
+        self.assertEqual(result['mode'], 'airborne_hold')
         self.assertEqual(result['request_id'], ident)
         self.assertEqual(result['state'], 'error')
+        self.assertTrue(result['position_hold_confirmed'])
+        self.assertEqual(result['pose_epoch'], prior)
+
+    def test_wall_stall_revokes_authority(self):
+        prior = self.bridge.epoch
+        with patch('sitl_mailbox.monotonic_ns', return_value=self.bridge.last_tick_wall_ns + 6 * SECOND):
+            self.advance(1)
+        result = self.status()
+        self.assertEqual(result['mode'], 'failsafe')
         self.assertFalse(result['action_authorized'])
         self.assertNotEqual(result['pose_epoch'], prior)
+
+    def test_translation_disabled_by_default(self):
+        ident = self.request('move_body', front_m=.2, right_m=0., up_m=0., pose_epoch=self.bridge.epoch)
+        self.advance(1)
+        result = self.status()
+        self.assertEqual(result['request_id'], ident)
+        self.assertEqual(result['state'], 'error')
+        self.assertFalse(result['move_enabled'])
+        self.assertTrue(result['position_hold_confirmed'])
 
     def test_offboard_loss_revokes_control(self):
         self.advance(1, offboard=False)
@@ -156,23 +186,229 @@ class BridgeTest(unittest.TestCase):
             def __init__(self, cleanup, dialect, instance):
                 self.dialect, self.sysid = dialect, instance+1
         link = make_link(Base)(None, SimpleNamespace(MAV_FRAME_LOCAL_NED=1), 31, self.bridge)
-        link.origin = self.xyz
         packets = []
         link.tx = SimpleNamespace(set_position_target_local_ned_send=lambda *args: packets.append(args))
-        link.send_hold(4_000_000, -30.)
+        link.send_setpoint(4_000_000, self.xyz, -30.)
         self.assertEqual(packets[0][:8], (4000, 32, 1, 1, 0x09F8, *self.xyz))
         self.assertEqual(packets[0][-2], math.radians(-30.))
+        link.send_setpoint(4_040_000, None, -25.)
+        self.assertEqual(packets[1][:11], (4040, 32, 1, 1, 0x09C7, 0., 0., 0., 0., 0., 0.))
+
+
+class MotionTest(BridgeFixture, unittest.TestCase):
+    box_extents = (.9, .9, .9, .9, .6, .8)
+
+    def move(self, front=0., right=0., up=0., epoch=None):
+        return self.request('move_body', front_m=front, right_m=right, up_m=up,
+                            pose_epoch=self.bridge.epoch if epoch is None else epoch)
+
+    def depth(self, value, stamp=None):
+        stamp = self.stamp if stamp is None else stamp
+        body_from_camera = np.array([[0., 0., 1., .01], [1., 0., 0., -.03],
+                                     [0., 1., 0., -.19], [0., 0., 0., 1.]])
+        self.bridge.observe_depth(stamp, np.full((72, 128), value, dtype='<f4'),
+                                  dict(fx=93., fy=93., cx=63.5, cy=35.5), body_from_camera)
+
+    def test_body_move_uses_px4_heading_and_measured_endpoint(self):
+        before = self.xyz
+        ident = self.move(right=.25, up=.1)
+        self.advance(1)
+        self.assertEqual(self.status()['mode'], 'moving')
+        self.assertLessEqual(math.dist(self.last_setpoint[0], before), .010001)
+        expected = (before[0]-.25*math.sin(math.radians(170.)),
+                    before[1]+.25*math.cos(math.radians(170.)), before[2]-.1)
+        np.testing.assert_allclose(self.bridge.motion.target_position, expected)
+        # PX4 barely moved while the old reference ran ahead to the target.
+        self.advance(24)
+        self.assertAlmostEqual(math.dist(self.last_setpoint[0], before), .16)
+        prior_setpoint = self.last_setpoint[0]
+        self.advance(1)
+        self.assertAlmostEqual(math.dist(self.last_setpoint[0], prior_setpoint), 0.)
+
+        # The previous run reported success at 5.7 cm past target. It must
+        # remain pending there even after the reference has reached the target.
+        self.xyz = tuple(q + .057 * (q - p) / math.dist(before, expected) for p, q in zip(before, expected))
+        self.advance(45)
+        self.assertEqual(self.last_setpoint[0], self.bridge.motion.target_position)
+        self.assertEqual(self.status()['state'], 'pending')
+        self.xyz = (expected[0]+.01, expected[1], expected[2])
+        self.advance(15, velocity=(.04, 0., 0.))
+        self.assertEqual(self.status()['state'], 'pending')
+        self.advance(12)
+        self.assertEqual(self.status()['state'], 'pending')
+        self.advance(2)
+        result = self.status()
+        self.assertEqual(result['request_id'], ident)
+        self.assertEqual(result['state'], 'ok')
+        self.assertTrue(result['position_hold_confirmed'])
+        self.assertEqual(result['motion']['end_position_m'], list(self.xyz))
+        np.testing.assert_allclose(result['motion']['target_position_m'], expected)
+        self.assertGreater(result['motion']['travel_m'], .25)
+        # At the same measured position, the command advances less near the endpoint.
+        edge = (0., .01, 0.)
+        closed = advance_move_setpoint((0., 0., 0.), edge, (0., 0., 0.), .04)
+        self.assertGreater(closed[1], 0.)
+        self.assertLess(closed[1], .005)
+
+    def test_short_move_does_not_complete_at_original_position(self):
+        self.move(right=.03)
+        self.advance(25)
+        self.assertEqual(self.status()['mode'], 'moving')
+        self.assertEqual(self.status()['state'], 'pending')
+
+    def test_stop_preempts_and_holds_actual_stopped_position(self):
+        ident = self.move(right=.4)
+        self.advance(8)
+        self.xyz = (self.xyz[0]-.01, self.xyz[1]-.1, self.xyz[2])
+        stop = self.request('stop')
+        self.advance(4, velocity=(0., -.25, 0.))
+        self.assertEqual(self.status()['mode'], 'stopping')
+        self.assertIsNone(self.last_setpoint[0])
+        self.xyz = (self.xyz[0]-.01, self.xyz[1]-.09, self.xyz[2])
+        self.advance(20)
+        result = self.status()
+        self.assertEqual(result['request_id'], stop)
+        self.assertEqual(result['interrupted_request_id'], ident)
+        self.assertEqual(result['state'], 'ok')
+        self.assertEqual(result['hold_position_m'], list(self.xyz))
+        self.assertEqual(result['motion']['end_position_m'], list(self.xyz))
+        self.assertEqual(self.last_setpoint[0], self.xyz)
+        self.assertNotEqual(self.last_setpoint[0], self.origin)
+
+    def test_rejects_box_margin_and_stale_epoch(self):
+        self.xyz = (self.xyz[0], self.xyz[1]-.55, self.xyz[2])
+        self.bridge.position_target = self.bridge.position_setpoint = self.xyz
+        ident = self.move(right=.4)
+        self.advance(1)
+        result = self.status()
+        self.assertEqual(result['request_id'], ident)
+        self.assertIn('startup box', result['error'])
+        ident = self.move(up=.1, epoch='stale')
+        self.advance(1)
+        self.assertEqual(self.status()['request_id'], ident)
+        self.assertIn('pose epoch', self.status()['error'])
+
+    def test_elevated_camera_fits_entire_band_without_ignoring_unknown_or_near_depth(self):
+        depth = np.full((720, 1280), 4., dtype='<f4')
+        transform = np.eye(4)
+        intrinsics = dict(fx=931., fy=931., cx=639.5, cy=359.5)
+        position, target = (0., .32, -.03), (0., .32, .3)
+
+        def check():
+            return forward_clear(depth, intrinsics, transform, position, target,
+                                 exposure_position=(0., .20, -.03))
+
+        clear, details = check()
+        self.assertTrue(clear)
+        self.assertGreater(details['scan_z_m'], 1.25)
+        x0, y0, x1, y1 = details['bounds_px']
+        self.assertLess(y1, 719)
+        # The original visible band must still include the clipped last row.
+        depth[719, x0 - 10] = np.nan
+        clear, details = check()
+        self.assertFalse(clear)
+        self.assertEqual(details['band'], 'original_visible')
+        self.assertEqual(details['unknown_pixels'], 1)
+        original = details['bands']['original_visible']
+        self.assertEqual(original['bounds_px'], [401, 337, 878, 719])
+        self.assertEqual(original['total_pixels'], (878 - 401 + 1) * (719 - 337 + 1))
+        self.assertEqual(original['first_unknown_px'], [x0 - 10, 719])
+        self.assertTrue(original['first_unknown_on_image_edge'])
+        self.assertTrue(original['first_unknown_on_band_edge'])
+        self.assertEqual(details['bands']['fit']['unknown_pixels'], 0)
+
+        # Keep separate counts for the whole frame and each potentially overlapping band.
+        depth[0, :] = np.nan
+        depth[y0, x0] = 0.
+        depth[y0 + 1, x0 + 1] = np.inf
+        clear, details = check()
+        self.assertFalse(clear)
+        self.assertEqual(details['band'], 'fit')
+        self.assertEqual(details['unknown_pixels'], 2)
+        self.assertEqual(details['image_unknown_pixels'], 1283)
+        self.assertEqual(details['image_total_pixels'], depth.size)
+        self.assertEqual(details['bands']['original_visible']['unknown_pixels'], 3)
+        fit = details['bands']['fit']
+        self.assertEqual(fit['total_pixels'], (x1 - x0 + 1) * (y1 - y0 + 1))
+        self.assertEqual(fit['first_unknown_px'], [x0, y0])
+        self.assertFalse(fit['first_unknown_on_image_edge'])
+        self.assertTrue(fit['first_unknown_on_band_edge'])
+
+        depth.fill(4.)
+        # A near return outside both bands still projects into the physical envelope.
+        depth[719, 250] = .55
+        clear, details = check()
+        self.assertFalse(clear)
+        self.assertEqual(details['reason'], 'near return intersects forward path')
+
+    def test_forward_requires_exact_timely_depth_and_brakes_when_stale(self):
+        ident = self.move(front=.3)
+        self.advance(1)
+        self.assertEqual(self.status()['mode'], 'checking_depth')
+        self.assertEqual(self.last_setpoint[0], self.origin)
+        self.depth(4.)
+        self.estimate(self.stamp-1)
+        self.assertIsNone(self.bridge.depth_stamp)
+        self.estimate(self.stamp)
+        self.advance(1)
+        self.assertEqual(self.status()['mode'], 'moving')
+        self.advance(6)
+        self.assertEqual(self.status()['mode'], 'stopping')
+        self.advance(16)
+        result = self.status()
+        self.assertEqual(result['request_id'], ident)
+        self.assertIn('depth', result['error'])
+        self.assertTrue(result['position_hold_confirmed'])
+
+    def test_unknown_or_obstructed_depth_never_commands_translation(self):
+        for value in (np.nan, .6):
+            with self.subTest(value=value):
+                self.move(front=.3)
+                self.advance(1)
+                self.depth(value)
+                self.estimate(self.stamp)
+                self.advance(1)
+                self.assertEqual(self.status()['mode'], 'stopping')
+                self.assertIsNone(self.last_setpoint[0])
+                self.advance(16)
+                self.assertEqual(self.status()['state'], 'error')
+                self.assertEqual(self.last_setpoint[0], self.origin)
+
+    def test_measured_overshoot_aborts_and_preserves_peak(self):
+        self.move(up=.2)
+        self.advance(2)
+        self.xyz = (*self.xyz[:2], self.xyz[2]-.37)
+        self.advance(1)
+        self.assertEqual(self.status()['mode'], 'stopping')
+        self.advance(16)
+        result = self.status()
+        self.assertIn('path limits', result['error'])
+        self.assertAlmostEqual(result['motion']['peak_overshoot_m'], .17)
+        self.assertEqual(result['hold_position_m'], list(self.xyz))
 
 
 class LegacyTest(unittest.TestCase):
+    def test_landing_starts_before_the_simulation_limit_or_at_the_wall_limit(self):
+        with patch('isaac_px4_sitl.monotonic_ns', return_value=99):
+            self.assertIsNone(landing_trigger(111 * 250, 250, 120 * 250, 100, False))
+            self.assertEqual(landing_trigger(112 * 250, 250, 120 * 250, 100, False), 'simulation time limit')
+            self.assertEqual(landing_trigger(0, 250, 120 * 250, 99, False), 'wall clock limit')
+            self.assertEqual(landing_trigger(0, 250, 120 * 250, None, True), 'operator request')
+
     def test_hooked_run_reuses_stereo_scheduler(self):
-        tools = Path(__file__).resolve().parents[2] / 'tools'
+        checkout = Path(__file__).resolve().parents[1]
+        tools = checkout / 'tools'
+        if not (tools / 'vio_sitl_static.py').is_file():
+            tools = checkout.parent / 'tools'
         sys.path.insert(0, str(tools))
         self.addCleanup(sys.path.remove, str(tools))
         import vio_sitl_static as legacy
         hooked = add_hooks(legacy, object(), object())
         self.assertIsNot(hooked, legacy.run)
         self.assertIs(hooked.__globals__['camera_due'], legacy.camera_due)
+        external_guard = {1.5, 2.3, 'Iris left the simulated test volume'}
+        self.assertTrue(external_guard.issubset(i.argval for i in dis.get_instructions(hooked)
+                                               if i.opname == 'LOAD_CONST' and isinstance(i.argval, (float, str))))
         hz, frame_hz, seconds = legacy.HZ, legacy.CAM_HZ, 120
         self.assertEqual(frame_hz, 30)
         self.assertEqual([i for i in range(seconds*hz+1) if legacy.camera_due(i)],

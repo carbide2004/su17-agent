@@ -19,7 +19,7 @@ async def verify(exchange, yaw_delta):
     first = await asyncio.wait_for(body.observe(after_ns=initial.stamp_ns, pose_epoch=initial.pose_epoch), 30.)
     before = await body.state()
     try:
-        receipt = await asyncio.wait_for(body.look(action_id='preflight', yaw_delta_deg=yaw_delta), 35.)
+        receipt = await asyncio.wait_for(body.turn(action_id='preflight', yaw_delta_deg=yaw_delta), 35.)
         final = await body.state()
         second = await asyncio.wait_for(body.observe(after_ns=max(final.stamp_ns, receipt.finished_ns),
                                                       pose_epoch=initial.pose_epoch), 30.)

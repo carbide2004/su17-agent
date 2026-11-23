@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
+from io import BytesIO
 
 
 _MAX_SIDE = 4096
@@ -142,6 +143,39 @@ def _region(frame: Frame, roi: list[float] | tuple[float, ...], label: str) -> t
         math.ceil(y2 * frame.height - 0.5),
     )
     return coords, bounds
+
+
+def crop_jpeg(frame: Frame, roi: list[float]) -> tuple[bytes, dict[str, object]]:
+    """Make a display-only crop with bounds that map back to the original RGB-D."""
+    coords, bounds = _region(frame, roi, 'roi')
+    left, top, right, bottom = bounds
+    if right - left < 2 or bottom - top < 2:
+        raise ValueError('zoom needs at least two pixels per side')
+    try:
+        from PIL import Image, UnidentifiedImageError
+    except ImportError:
+        raise ValueError('zoom requires Pillow; the original frame is still available via review') from None
+    width, height = right - left, bottom - top
+    scale = min(4., max(1., 640. / max(width, height)))
+    display_size = round(width * scale), round(height * scale)
+    try:
+        with Image.open(BytesIO(frame.image_jpeg), formats=['JPEG']) as source:
+            if source.size != (frame.width, frame.height):
+                raise ValueError('JPEG dimensions do not match the source RGB-D frame')
+            crop = source.crop(bounds).convert('RGB')
+            if crop.size != display_size:
+                crop = crop.resize(display_size, getattr(Image, 'Resampling', Image).BILINEAR)
+            output = BytesIO()
+            crop.save(output, format='JPEG', quality=90)
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError):
+        raise ValueError('source JPEG could not be decoded for zoom') from None
+    return output.getvalue(), {
+        'roi': coords, 'source_pixel_bounds': list(bounds),
+        'source_normalized_bounds': [left / frame.width, top / frame.height,
+                                     right / frame.width, bottom / frame.height],
+        'display_width': display_size[0], 'display_height': display_size[1],
+        'display_only': True,
+    }
 
 
 def _median_sorted(values: list[float], start: int, end: int) -> float:

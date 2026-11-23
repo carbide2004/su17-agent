@@ -1,7 +1,16 @@
 #!/usr/bin/env bash
-# Launch only with an explicitly selected idle GPU and a fresh private run directory.
+# Launch only on the selected GPU and in a fresh private run directory.
 set -e -o pipefail
-[[ $# == 4 && $(hostname) == ubuntu-SYS-522GA-NRT && $(id -un) == haowen ]]
+shared=0
+if [[ ${1:-} == --allow-light-load ]]; then
+    shared=1
+    shift
+fi
+if [[ $# != 4 && $# != 10 ]]; then
+    printf 'Usage: %s [--allow-light-load] PRIVATE_RUN GPU PX4_INSTANCE SIM_SECONDS [NORTH SOUTH WEST EAST DOWN UP]\n' "$0" >&2
+    exit 2
+fi
+[[ $(hostname) == ubuntu-SYS-522GA-NRT && $(id -un) == haowen ]]
 root=/data3/haowen/px4-pegasus
 cd -- "$1"
 run=$(pwd -P)
@@ -10,14 +19,37 @@ run=$(pwd -P)
 gpu=$2
 instance=$3
 seconds=$4
-[[ $gpu =~ ^[0-7]$ && $instance =~ ^(3[0-9]|4[0-9]|50)$ && $seconds =~ ^[0-9]{2,3}$ ]]
+shift 4
+movement=()
+if [[ $# == 6 ]]; then
+    movement=(--enable-move-body --startup-box-m "$@")
+fi
+[[ $gpu =~ ^[0-7]$ && $instance =~ ^([1-4][0-9]|50)$ && $seconds =~ ^[0-9]{2,3}$ ]]
 [[ ! -e /tmp/px4_lock-$instance && ! -L /tmp/px4_lock-$instance && ! -e /tmp/px4-sock-$instance && ! -L /tmp/px4-sock-$instance ]]
 for port in "$((4560+instance))" "$((14540+instance))"; do
     [[ -z $(ss -H -ltn "sport = :$port") && -z $(ss -H -lun "sport = :$port") ]]
 done
-IFS=, read -r uuid free util < <(nvidia-smi -i "$gpu" --query-gpu=uuid,memory.free,utilization.gpu --format=csv,noheader,nounits)
-uuid=${uuid// /}; free=${free// /}; util=${util// /}
-[[ $uuid == GPU-* && $util == 0 && $free =~ ^[0-9]+$ && $free -ge 24576 ]]
+min_free=24576
+samples=1
+if (( shared )); then
+    # Prior warehouse SITL peaked at about 6.5 GiB. Keep at least 2 GiB of headroom.
+    min_free=8704
+    samples=4
+fi
+util_sum=0
+for ((i=1; i<=samples; ++i)); do
+    IFS=, read -r uuid free util < <(nvidia-smi -i "$gpu" --query-gpu=uuid,memory.free,utilization.gpu --format=csv,noheader,nounits)
+    uuid=${uuid// /}; free=${free// /}; util=${util// /}
+    printf 'GPU %s sample %s: %s%% utilization, %s MiB free\n' "$gpu" "$i" "$util" "$free"
+    [[ $uuid == GPU-* && $util =~ ^[0-9]+$ && $free =~ ^[0-9]+$ && $free -ge $min_free ]] || exit 3
+    util_sum=$((util_sum+util))
+    if (( i < samples )); then sleep 2; fi
+done
+if (( shared )); then
+    (( util_sum < 75 * samples )) || { echo 'GPU is too busy for a shared SITL run' >&2; exit 3; }
+else
+    (( util_sum == 0 )) || { echo 'GPU is not idle' >&2; exit 3; }
+fi
 for path in integrations tools d435i.usda integrations/isaac_px4_sitl.py; do
     [[ -O $path && ! -L $path && $(realpath -e "$path") == "$run/$path" ]]
 done
@@ -28,16 +60,21 @@ source /data3/haowen/isaac-stack/bin/isaac-env.sh
 export PYTHONPATH="$root/isaac-python-overlay:$root/src/PegasusSimulator/extensions/pegasus.simulator"
 export CUDA_VISIBLE_DEVICES="$uuid" VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nvidia_icd.json MAVLINK20=1
 export PYTHONNOUSERSITE=1 PYTHONUNBUFFERED=1 OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y
-export XDG_CACHE_HOME="$root/state/xdg/cache" XDG_DATA_HOME="$root/state/xdg/data"
-export XDG_CONFIG_HOME="$root/state/xdg/config" XDG_RUNTIME_DIR="$root/state/xdg/runtime" WARP_CACHE_PATH="$root/state/warp"
 umask 077
+# Keep Kit and all writable caches out of previous runs and shared state.
+mkdir "$run/state"
+mkdir "$run/state/kit" "$run/state/cache" "$run/state/data" "$run/state/config" "$run/state/runtime" "$run/state/warp" "$run/state/tmp" "$run/state/home"
+export HOME="$run/state/home" TMPDIR="$run/state/tmp"
+export XDG_CACHE_HOME="$run/state/cache" XDG_DATA_HOME="$run/state/data"
+export XDG_CONFIG_HOME="$run/state/config" XDG_RUNTIME_DIR="$run/state/runtime" WARP_CACHE_PATH="$run/state/warp"
 ulimit -c 0
-printf 'Run %s; GPU %s; PX4 instance %s; %s simulation seconds\n' "$run" "$gpu" "$instance" "$seconds"
+printf 'Run %s; launcher PID %s; GPU %s; PX4 instance %s; %s simulation seconds\n' "$run" "$$" "$gpu" "$instance" "$seconds"
 set -o noclobber
-exec timeout --signal=INT --kill-after=15s 1200s python -B integrations/isaac_px4_sitl.py \
-    --tools-dir "$run/tools" --run-dir "$run/mailbox" --output "$run/test" --seconds "$seconds" \
+# The bridge requests PX4 landing before the outer watchdog can interrupt it.
+exec timeout --signal=INT --kill-after=25s 1920s python -B integrations/isaac_px4_sitl.py \
+    --tools-dir "$run/tools" --run-dir "$run/mailbox" --output "$run/test" --seconds "$seconds" --wall-seconds 1740 \
     --gpu "$gpu" --instance "$instance" --scene "$scene" --asset "$run/d435i.usda" \
-    --experience "$root/bin/pegasus-headless.kit" --portable-root "$root/state/kit" \
+    --experience "$root/bin/pegasus-headless.kit" --portable-root "$run/state/kit" \
     --px4 "$root/src/PX4-archive" --basalt-stream "$binary" \
     --basalt-template "$release/data/euroc_ds_calib.json" --basalt-config "$release/data/euroc_config.json" \
-    > "$run/isaac.log" 2>&1
+    "${movement[@]}" > "$run/isaac.log" 2>&1

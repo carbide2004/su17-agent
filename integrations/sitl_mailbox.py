@@ -1,4 +1,4 @@
-"""Private file protocol and yaw-only control for the local Isaac/PX4 run."""
+"""Private RGB-D and measured-motion protocol for the local Isaac/PX4 run."""
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
@@ -17,21 +17,30 @@ import numpy as np
 from PIL import Image
 from scipy.spatial.transform import Rotation
 
+from sitl_motion import (BOX_MARGIN_M, DEPTH_MAX_AGE_NS, DEPTH_PERIOD_NS, DEPTH_WAIT_NS,
+                         MAX_CROSS_TRACK_M, MAX_OVERSHOOT_M, MAX_SPEED_MPS, MAX_YAW_OVERSHOOT_DEG,
+                         MOVE_LIMIT_M, Motion, advance_move_setpoint, angle, body_offset,
+                         forward_clear, inside_box, startup_box)
+
 
 SECOND = 1_000_000_000
 FEEDBACK_NS = 220_000_000
 VIO_NS = 250_000_000
 STATUS_NS = 40_000_000
 SETTLE_NS = 350_000_000
+WALL_STALL_NS = 5 * SECOND
 YAW_LIMIT_DEG = 47.0  # 45 degree tool limit, plus a small telemetry sampling margin.
-POSITION_TOL_M = 0.20
-SPEED_TOL_MPS = 0.18
-YAW_TOL_DEG = 3.0
-YAW_RATE_TOL_DEG_S = 5.0
-
-
-def angle(degrees):
-    return (degrees + 180.) % 360. - 180.
+POSITION_TOL_M = .20
+STOP_POSITION_TOL_M = .08
+MOVE_POSITION_TOL_M = .04
+SPEED_TOL_MPS = .18
+MOTION_SPEED_TOL_MPS = .07
+MOVE_SETTLE_SPEED_MPS = .035
+MOVE_SETTLE_NS = 500_000_000
+YAW_TOL_DEG = 3.
+YAW_RATE_TOL_DEG_S = 5.
+STOP_QUIET_NS = 160_000_000
+HOLD_DRIFT_LIMIT_M = .35
 
 
 def atomic_json(path, value):
@@ -150,7 +159,11 @@ class VisionAlignment:
 
 
 class SitlMailbox:
-    def __init__(self, path):
+    def __init__(self, path, *, box_extents=None):
+        if box_extents is not None and (len(box_extents) != 6 or not all(
+                type(m) in (float, int) and math.isfinite(m) and BOX_MARGIN_M < m <= 1. for m in box_extents)):
+            raise ValueError('startup box extents must be finite and in (0.15, 1.0] m')
+        self.box_extents, self.box = box_extents, None
         self.root = path
         path.mkdir(mode=0o700 if os.name == "posix" else 0o777, exist_ok=False)
         (path / "frames").mkdir(mode=0o700 if os.name == "posix" else 0o777)
@@ -159,8 +172,15 @@ class SitlMailbox:
         self.stamp = self.last_status = 0
         self.mode = "starting"
         self.ready = self.pose_valid = self.action_authorized = self.confirmed = False
-        self.feedback = self.origin = self.yaw_target = self.yaw_setpoint = None
+        self.feedback = self.position_target = self.position_setpoint = None
+        self.yaw_target = self.yaw_setpoint = None
         self.last_setpoint = self.stable_since = self.last_stable_sample = None
+        self.last_tick_wall_ns = monotonic_ns()
+        self.motion = self.interrupted_motion = self.motion_error = None
+        self.stop_latched = False
+        self.depth_pending = self.depth_stamp = None
+        self.depth_clear = False
+        self.depth_check = None
         self.fault = None
         self.result = dict(request_id=None, state=None, error=None)
         self.current = self.exposure = self.encoding = self.writer_job = None
@@ -175,6 +195,11 @@ class SitlMailbox:
                 ready=self.ready, mode=self.mode, stamp_ns=self.stamp, pose_valid=self.pose_valid,
                 pose_epoch=self.epoch, yaw_deg=self.feedback.yaw_deg if self.feedback else None,
                 position_m=self.feedback.position if self.feedback else None,
+                velocity_mps=self.feedback.velocity if self.feedback else None,
+                yaw_rate_deg_s=self.feedback.yaw_rate_deg_s if self.feedback else None,
+                hold_position_m=self.position_target if self.mode == 'airborne_hold' else None,
+                hold_yaw_deg=self.yaw_target if self.mode == 'airborne_hold' else None,
+                startup_box_m=self.box, move_enabled=self.box is not None and self.action_authorized,
                 position_hold_confirmed=self.confirmed, action_authorized=self.action_authorized,
                 wall_monotonic_ns=monotonic_ns(), fault=self.fault, **self.result,
             ))
@@ -186,12 +211,12 @@ class SitlMailbox:
         self.fault = reason
         self.mode = "failsafe" if reason else "stopped"
         self.ready = self.pose_valid = self.action_authorized = self.confirmed = False
-        self.feedback = None
         self.epoch = uuid4().hex
         if self.current is not None:
-            self.complete(error=reason or "SITL stopped")
+            self.complete(error=reason or 'SITL stopped', **self.motion_values())
         else:
             self.result = dict(request_id=None, state=None, error=None)
+        self.feedback = None
         self.publish(force=True)
 
     def close(self):
@@ -200,117 +225,290 @@ class SitlMailbox:
         finally:
             self.writer.shutdown(wait=True, cancel_futures=True)
 
+    def motion_values(self):
+        values = {}
+        if self.motion is not None:
+            values['motion'] = self.motion.receipt(self.feedback)
+        if self.depth_check is not None and (self.motion and self.motion.needs_depth
+                                             or self.interrupted_motion and self.interrupted_motion[1].needs_depth):
+            values['depth_check'] = self.depth_check
+        if self.interrupted_motion is not None:
+            ident, motion = self.interrupted_motion
+            values['interrupted_request_id'] = ident
+            values['interrupted_motion'] = motion.receipt(self.feedback)
+        return values
+
     def complete(self, *, error=None, **values):
-        self.result = dict(request_id=self.current["id"], state="error" if error else "ok", error=error, **values)
+        self.result = dict(request_id=self.current['id'], state='error' if error else 'ok', error=error, **values)
         self.current = self.exposure = self.encoding = None
+        self.motion = self.interrupted_motion = self.motion_error = None
+        self.depth_pending = None
+
+    def reset_settle(self):
+        self.stable_since = self.last_stable_sample = None
+        self.confirmed = False
+
+    def brake(self, error=None):
+        # Zero velocity lets PX4 brake without pulling back toward an old XYZ.
+        # Replace it with a fixed XYZ only after fresh feedback reports low speed.
+        self.mode = 'stopping'
+        self.motion_error = error
+        self.stop_latched = False
+        self.yaw_target = self.yaw_setpoint = self.feedback.yaw_deg
+        self.deadline_ns = self.stamp + 5 * SECOND
+        self.depth_pending = None
+        self.reset_settle()
 
     def poll(self):
-        req = read_request(self.root / "request.json")
-        if req is None or req["id"] in self.seen_ids or (self.current is not None and req.get("op") != "hold"):
+        req = read_request(self.root / 'request.json')
+        if req is None or req['id'] in self.seen_ids:
             return
-        self.seen_ids.add(req["id"])
-        operation = req.get("op")
-        fields = {"capture": {"after_ns", "pose_epoch"}, "yaw": {"yaw_deg"}, "hold": set()}
-        valid = isinstance(operation, str) and operation in fields and set(req) == fields[operation] | {"id", "op"}
+        operation = req.get('op')
+        stop = operation in ('hold', 'stop')
+        if self.current is not None and not stop:
+            return
+        self.seen_ids.add(req['id'])
+        fields = {'capture': {'after_ns', 'pose_epoch'}, 'yaw': {'yaw_deg'}, 'hold': set(), 'stop': set(),
+                  'move_body': {'front_m', 'right_m', 'up_m', 'pose_epoch'}}
+        actual_fields = set(req) - {'id', 'op'}
+        if operation == 'yaw':
+            actual_fields.discard('pose_epoch')  # Existing yaw clients may omit the epoch.
+        valid = isinstance(operation, str) and operation in fields and actual_fields == fields[operation]
         if not valid and self.current is not None:
-            return  # A malformed hold must not silently discard an active yaw deadline.
+            return  # A malformed stop must not discard an active action's deadline.
+        if self.current is not None and self.motion is not None and self.interrupted_motion is None:
+            self.interrupted_motion = self.current['id'], self.motion
         self.current, self.exposure, self.encoding = req, None, None
-        self.result = dict(request_id=req["id"], state="pending", error=None)
+        self.result = dict(request_id=req['id'], state='pending', error=None)
         if not valid:
-            self.complete(error="invalid SITL request")
+            self.complete(error='invalid SITL request')
             return
-        if not self.action_authorized or (operation != "hold" and (not self.ready or self.mode != "airborne_hold")):
-            self.complete(error="PX4 has not confirmed airborne position hold")
+        if not self.action_authorized or (not stop and (not self.ready or self.mode != 'airborne_hold'
+                or not self.confirmed or not self.feedback.quiet
+                or math.dist(self.feedback.position, self.position_target) > POSITION_TOL_M
+                or abs(angle(self.feedback.yaw_deg - self.yaw_target)) > YAW_TOL_DEG)):
+            self.complete(error='PX4 has not confirmed airborne position hold')
             return
-        self.deadline_ns = self.stamp + (4 * SECOND if operation == "capture" else 5 * SECOND)
-        # Isaac can run well below real time when it shares the host with inference.
-        # Simulation deadlines still bound exposure and motion; wall time catches stalls.
-        self.wall_deadline_ns = monotonic_ns() + 45 * SECOND
-        if operation == "capture":
-            after = req["after_ns"]
-            if type(after) is not int or not 0 <= after <= self.stamp or req["pose_epoch"] != self.epoch:
-                self.complete(error="invalid capture time or pose epoch")
-        else:
-            yaw = self.feedback.yaw_deg if operation == "hold" else req["yaw_deg"]
-            if (type(yaw) not in (int, float) or not -360. <= yaw <= 360.
-                    or abs(angle(yaw - self.feedback.yaw_deg)) > YAW_LIMIT_DEG):
-                self.complete(error="yaw target exceeds allowed step")
-                return
-            self.yaw_target = angle(yaw)
-            if operation == "hold":
-                self.yaw_setpoint = self.yaw_target
-            self.stable_since = self.last_stable_sample = None
-            self.confirmed = False
-            self.mode = "turning"
-
-    def settle(self):
+        if 'pose_epoch' in req and req['pose_epoch'] != self.epoch:
+            self.complete(error='stale SITL pose epoch')
+            return
+        self.deadline_ns = self.stamp + (4 if operation == 'capture' else 6 if operation == 'move_body' else 5) * SECOND
+        if operation == 'capture':
+            after = req['after_ns']
+            if type(after) is not int or not 0 <= after <= self.stamp:
+                self.complete(error='invalid capture time')
+            return
         feedback = self.feedback
-        stable = (feedback.quiet and math.dist(feedback.position, self.origin) <= POSITION_TOL_M
-                  and abs(angle(feedback.yaw_deg - self.yaw_target)) <= YAW_TOL_DEG)
-        sample = min(feedback.position_stamp, feedback.attitude_stamp)
+        if stop:
+            self.motion = Motion(self.stamp, feedback, None, feedback.yaw_deg)
+            self.motion.sample(feedback)
+            self.brake()
+            return
+        if operation == 'move_body':
+            self.start_move(req, feedback)
+            return
+        yaw = req['yaw_deg']
+        if (type(yaw) not in (int, float) or not -360. <= yaw <= 360.
+                or abs(angle(yaw - feedback.yaw_deg)) > YAW_LIMIT_DEG):
+            self.complete(error='yaw target exceeds allowed step')
+            return
+        self.yaw_target = angle(yaw)
+        self.motion = Motion(self.stamp, feedback, self.position_target, self.yaw_target)
+        self.motion.sample(feedback)
+        self.mode = 'turning'
+        self.reset_settle()
+
+    def start_move(self, req, feedback):
+        if self.box is None:
+            self.complete(error='relative movement is disabled; operator startup box is required')
+            return
+        values = tuple(req[key] for key in ('front_m', 'right_m', 'up_m'))
+        if (not all(type(m) in (int, float) and -MOVE_LIMIT_M <= m <= MOVE_LIMIT_M for m in values)
+                or not .02 <= math.hypot(*values) <= MOVE_LIMIT_M):
+            self.complete(error='relative movement must be between 0.02 and 0.50 m')
+            return
+        if (math.hypot(*feedback.velocity) > MOTION_SPEED_TOL_MPS
+                or math.dist(feedback.position, self.position_setpoint) > STOP_POSITION_TOL_M):
+            self.complete(error='PX4 is not close enough to stationary position hold to begin movement')
+            return
+        offset = body_offset(feedback.yaw_deg, *values)
+        target = tuple(p + q for p, q in zip(feedback.position, offset))
+        if not (inside_box(feedback.position, self.box) and inside_box(target, self.box, BOX_MARGIN_M)):
+            self.complete(error='relative movement leaves the operator startup box or its margin')
+            return
+        self.motion = Motion(self.stamp, feedback, target, feedback.yaw_deg, values[0] > 0.)
+        self.motion.sample(feedback)
+        self.reset_settle()
+        self.depth_stamp = self.depth_check = None
+        self.depth_clear = False
+        self.yaw_target = self.yaw_setpoint = feedback.yaw_deg
+        if self.motion.needs_depth:
+            self.mode = 'checking_depth'
+        else:
+            self.begin_move()
+
+    def begin_move(self):
+        self.position_target = self.motion.target_position
+        self.mode = 'moving'
+
+    def settled(self, stable, duration=SETTLE_NS):
+        sample = min(self.feedback.position_stamp, self.feedback.attitude_stamp)
         if not stable:
-            self.confirmed = False
-            self.stable_since = self.last_stable_sample = None
+            self.reset_settle()
         elif self.last_stable_sample is None or sample > self.last_stable_sample:
             if self.last_stable_sample is None or sample - self.last_stable_sample > FEEDBACK_NS:
                 self.stable_since = sample
                 self.confirmed = False
             self.last_stable_sample = sample
-            if sample - self.stable_since >= SETTLE_NS:
-                self.confirmed = True
+            if sample - self.stable_since >= duration:
+                return True
+        return False
+
+    def finish_action(self):
+        self.confirmed = True
+        self.ready = True
+        self.mode = 'airborne_hold'
+        if self.motion is not None:
+            self.complete(error=self.motion_error, finished_ns=self.stamp, **self.motion_values())
+
+    def advance_action(self):
+        feedback, motion = self.feedback, self.motion
+        if motion is not None:
+            motion.sample(feedback)
+        if self.interrupted_motion is not None:
+            self.interrupted_motion[1].sample(feedback)
+        if self.mode == 'checking_depth':
+            if self.depth_stamp is not None and self.depth_clear and 0 <= self.stamp - self.depth_stamp <= DEPTH_MAX_AGE_NS:
+                self.begin_move()
+            elif self.depth_stamp is not None or self.stamp - motion.started_ns >= DEPTH_WAIT_NS:
+                if self.depth_check is None:
+                    self.depth_check = dict(reason='no depth matched its exposure pose')
+                elif self.depth_clear:
+                    self.depth_check = dict(self.depth_check, reason='matched depth outside freshness window')
+                self.brake('forward depth is blocked or unknown')
+            return
+        if self.mode == 'moving':
+            if motion.needs_depth and (not self.depth_clear or not 0 <= self.stamp - self.depth_stamp <= DEPTH_MAX_AGE_NS):
+                if self.depth_clear:
+                    self.depth_check = dict(self.depth_check, reason='matched depth outside freshness window')
+                self.brake('forward depth is blocked or stale')
+            elif motion.peak_speed_mps > MAX_SPEED_MPS:
+                self.brake('PX4 exceeded relative movement speed limit')
+            elif motion.peak_overshoot_m > MAX_OVERSHOOT_M or motion.peak_cross_track_m > MAX_CROSS_TRACK_M:
+                self.brake('PX4 exceeded relative movement path limits')
+            elif motion.peak_yaw_overshoot_deg > MAX_YAW_OVERSHOOT_DEG:
+                self.brake('PX4 exceeded heading limit during relative movement')
+        elif self.mode == 'turning' and motion.peak_yaw_overshoot_deg > MAX_YAW_OVERSHOOT_DEG:
+            self.brake('PX4 exceeded yaw overshoot limit')
+        if self.mode == 'stopping' and not self.stop_latched:
+            if self.settled(math.hypot(*feedback.velocity) <= MOTION_SPEED_TOL_MPS
+                            and abs(feedback.yaw_rate_deg_s) <= YAW_RATE_TOL_DEG_S, STOP_QUIET_NS):
+                self.stop_latched = True
+                self.position_target = self.position_setpoint = feedback.position
+                self.yaw_target = self.yaw_setpoint = feedback.yaw_deg
+                if motion.target_position is None:
+                    motion.target_position, motion.target_yaw = feedback.position, feedback.yaw_deg
+                self.reset_settle()
+            return
+        tolerance, speed_limit, duration = POSITION_TOL_M, SPEED_TOL_MPS, SETTLE_NS
+        if self.mode == 'moving':
+            # An unchanged measurement cannot satisfy a requested short move.
+            tolerance = min(MOVE_POSITION_TOL_M, math.dist(motion.start.position, motion.target_position) / 2.)
+            speed_limit, duration = MOVE_SETTLE_SPEED_MPS, MOVE_SETTLE_NS
+        elif self.mode == 'stopping':
+            tolerance, speed_limit = STOP_POSITION_TOL_M, MOTION_SPEED_TOL_MPS
+        stable = (math.hypot(*feedback.velocity) <= speed_limit
+                  and abs(feedback.yaw_rate_deg_s) <= YAW_RATE_TOL_DEG_S
+                  and self.position_setpoint == self.position_target
+                  and abs(angle(self.yaw_setpoint - self.yaw_target)) < 1e-6
+                  and math.dist(feedback.position, self.position_target) <= tolerance
+                  and abs(angle(feedback.yaw_deg - self.yaw_target)) <= YAW_TOL_DEG)
+        if self.settled(stable, duration):
+            self.finish_action()
 
     def update(self, *, stamp, feedback, offboard, origin, target_yaw):
-        self.stamp, self.feedback, self.origin = stamp, feedback, origin
-        if self.mode in ("failsafe", "stopped"):
+        wall = monotonic_ns()
+        if self.mode in ('failsafe', 'stopped'):
             return
+        if self.ready and wall - self.last_tick_wall_ns >= WALL_STALL_NS:
+            # A paused simulator cannot respond to a stop. Reject stale setpoints
+            # as soon as the loop resumes; the client has a wall freshness limit.
+            self.stop('SITL simulation clock stalled')
+            return
+        if stamp > self.stamp:
+            self.last_tick_wall_ns = wall
+        self.stamp, self.feedback = stamp, feedback
+        if self.position_target is None and origin is not None:
+            self.position_target = self.position_setpoint = origin
+            if self.box_extents is not None:
+                self.box = startup_box(origin, self.box_extents)
         if self.yaw_target is None and target_yaw is not None:
             self.yaw_target = self.yaw_setpoint = target_yaw
         aligned = self.alignment.update(stamp, feedback) if feedback and offboard else False
-        self.pose_valid = self.action_authorized = aligned and origin is not None
+        self.pose_valid = self.action_authorized = aligned and self.position_target is not None
         if self.ready and not self.action_authorized:
-            self.stop("PX4 feedback, Offboard, or visual pose alignment lost")
+            self.stop('PX4 feedback, Offboard, or visual pose alignment lost')
             return
-        if self.ready and math.dist(feedback.position, self.origin) > .55:
-            self.stop("PX4 drifted out of position hold")
-            return
-        if self.current is not None and (stamp >= self.deadline_ns or monotonic_ns() >= self.wall_deadline_ns):
-            if self.current["op"] == "capture":
-                self.complete(error="capture did not produce an exact-time pose and images")
-            else:
-                self.stop("target did not settle")
-                return
         if self.action_authorized:
-            self.settle()
-            if self.confirmed:
-                self.ready = True
-                self.mode = "airborne_hold"
-                if self.current is not None and self.current["op"] in ("yaw", "hold"):
-                    self.complete(finished_ns=stamp)
-            elif self.ready:
-                self.mode = "turning"
-        if self.current is not None and self.current["op"] == "capture" and not self.confirmed:
-            self.complete(error="position hold lost during capture")
+            if self.box is not None and not inside_box(feedback.position, self.box):
+                self.stop('PX4 left the operator startup box')
+                return
+            if (self.mode in ('airborne_hold', 'turning', 'checking_depth')
+                    and math.dist(feedback.position, self.position_target) > HOLD_DRIFT_LIMIT_M):
+                self.stop('PX4 drifted out of position hold')
+                return
+        # Poll before evaluating a successful endpoint so stop wins over an
+        # action that would otherwise be confirmed on the same simulation tick.
+        if stamp - self.last_status >= STATUS_NS:
+            self.poll()
+        if self.current is not None and stamp >= self.deadline_ns:
+            if self.current['op'] == 'capture':
+                self.complete(error='capture did not produce an exact-time pose and images')
+            elif self.mode == 'stopping' or not self.action_authorized:
+                self.stop('PX4 did not confirm a stopped position')
+                return
+            else:
+                self.brake('target did not settle')
+        if self.action_authorized:
+            self.advance_action()
+        if self.current is not None and self.current['op'] == 'capture' and not self.confirmed:
+            self.complete(error='position hold lost during capture')
         if self.encoding is not None:
             job, metadata = self.encoding
             if job.done():
                 try:
                     job.result()
                 except Exception:
-                    self.complete(error="failed to write frame assets")
+                    self.complete(error='failed to write frame assets')
                 else:
                     self.complete(frame=metadata)
-        if stamp - self.last_status >= STATUS_NS:
-            self.poll()
         self.publish()
 
     def setpoint(self):
         now = self.stamp
-        elapsed = 0. if self.last_setpoint is None else (now - self.last_setpoint) / SECOND
+        elapsed = 0. if self.last_setpoint is None else max(0., (now - self.last_setpoint) / SECOND)
         self.last_setpoint = now
         step = 45. * elapsed
         delta = angle(self.yaw_target - self.yaw_setpoint)
         self.yaw_setpoint = angle(self.yaw_setpoint + max(-step, min(step, delta)))
-        return self.yaw_setpoint
+        if self.mode == 'moving':
+            self.position_setpoint = advance_move_setpoint(self.position_setpoint, self.position_target,
+                                                           self.feedback.position, elapsed)
+        position = None if self.mode == 'stopping' and not self.stop_latched else self.position_setpoint
+        return position, self.yaw_setpoint
+
+    def wants_depth(self, stamp):
+        return (self.mode in ('checking_depth', 'moving') and self.motion.needs_depth
+                and (self.depth_stamp is None or stamp - self.depth_stamp >= DEPTH_PERIOD_NS)
+                and (self.depth_pending is None or stamp - self.depth_pending[0] > DEPTH_MAX_AGE_NS))
+
+    def observe_depth(self, stamp, depth, intrinsics, body_from_camera):
+        self.depth_pending = stamp, depth, intrinsics, body_from_camera
+
+    def depth_unavailable(self, stamp):
+        self.depth_pending = None
+        self.depth_stamp, self.depth_clear = stamp, False
+        self.depth_check = dict(stamp_ns=stamp, reason='depth buffer unavailable')
 
     def wants_exposure(self, stamp):
         if (self.current is None or self.current.get("op") != "capture"
@@ -325,6 +523,15 @@ class SitlMailbox:
 
     def observe_estimate(self, stamp, pos, quat):
         body_in_vio = self.alignment.observe(stamp, pos, quat)
+        if self.depth_pending is not None and stamp == self.depth_pending[0] and self.motion is not None:
+            _, depth, intrinsics, body_from_camera = self.depth_pending
+            self.depth_pending = None
+            self.depth_stamp = stamp
+            aligned_body = self.alignment.local_from_vio @ body_in_vio
+            transform = aligned_body @ body_from_camera
+            self.depth_clear, check = forward_clear(depth, intrinsics, transform, self.feedback.position,
+                                                    self.motion.target_position, exposure_position=aligned_body[:3, 3])
+            self.depth_check = dict(check, stamp_ns=stamp)
         if self.exposure is None or stamp != self.exposure[0]:
             return
         if not (self.current and self.current["op"] == "capture" and self.confirmed and self.pose_valid):

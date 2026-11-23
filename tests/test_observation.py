@@ -1,9 +1,10 @@
 from dataclasses import FrozenInstanceError, replace
+from io import BytesIO
 import json
 import math
 import unittest
 
-from su17_agent.observation import Frame, MeasurementError, measure
+from su17_agent.observation import Frame, MeasurementError, crop_jpeg, measure
 
 
 # Map camera right/down/forward to local Y/Z/X with a translated origin.
@@ -76,6 +77,26 @@ class FrameTests(unittest.TestCase):
         ):
             with self.subTest(transform=transform), self.assertRaises(ValueError):
                 make_frame(camera_to_local=transform)
+
+
+class ZoomTests(unittest.TestCase):
+    def test_crop_reports_exact_source_bounds_without_changing_frame(self):
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest('zoom requires Pillow')
+        source = BytesIO()
+        Image.new('RGB', (4, 4), 'blue').save(source, format='JPEG')
+        frame = make_frame(image_jpeg=source.getvalue())
+        zoomed, meta = crop_jpeg(frame, [0.2, 0.25, .8, .75])
+        self.assertEqual(meta['source_pixel_bounds'], [1, 1, 3, 3])
+        self.assertEqual(meta['source_normalized_bounds'], [.25, .25, .75, .75])
+        self.assertTrue(meta['display_only'])
+        with Image.open(BytesIO(zoomed)) as crop:
+            self.assertEqual(crop.size, (8, 8))
+        self.assertEqual(frame.image_jpeg, source.getvalue())
+        with self.assertRaisesRegex(ValueError, 'two pixels'):
+            crop_jpeg(frame, [0, 0, .2, .2])
 
 
 class MeasureTests(unittest.TestCase):

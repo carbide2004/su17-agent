@@ -1,4 +1,4 @@
-"""Use the existing private PX4 pseudo-terminal for feedback and fixed XYZ targets."""
+"""PX4 pose feedback and Offboard setpoints over the existing private pseudo-terminal."""
 from __future__ import annotations
 
 import math
@@ -113,12 +113,13 @@ def make_link(base):
             self.bridge.update(stamp=stamp, feedback=feedback, offboard=offboard,
                                origin=self.origin, target_yaw=self.initial_yaw)
 
-        def send_hold(self, now_us, yaw_deg):
-            x, y, z = self.origin
-            # Mask velocity, acceleration and yaw rate, not position or yaw.
-            # 0x09F8 leaves x/y/z and absolute NED yaw enabled.
+        def send_setpoint(self, now_us, position, yaw_deg):
+            # In braking mode the position mask leaves zero NED velocity and
+            # absolute yaw enabled. Otherwise PX4 tracks an absolute XYZ and yaw.
+            mask = 0x09C7 if position is None else 0x09F8
+            x, y, z = (0., 0., 0.) if position is None else position
             self.tx.set_position_target_local_ned_send(
                 now_us // 1000, self.sysid, 1, self.dialect.MAV_FRAME_LOCAL_NED,
-                0x09F8, x, y, z, 0., 0., 0., 0., 0., 0., math.radians(yaw_deg), 0.)
+                mask, x, y, z, 0., 0., 0., 0., 0., 0., math.radians(yaw_deg), 0.)
 
     return YawHoldLink

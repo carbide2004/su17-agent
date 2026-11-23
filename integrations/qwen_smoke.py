@@ -1,4 +1,4 @@
-"""Check the local Qwen server accepts one image and returns an enabled tool."""
+"""Check that the local Qwen server accepts one image and returns constrained speech."""
 from __future__ import annotations
 
 import argparse
@@ -8,8 +8,8 @@ import os
 from pathlib import Path
 import time
 
-from su17_agent.qwen import QwenClient
-from su17_agent.tools import parse_call, schemas
+from su17_agent.qwen import QwenClient, parse_speech
+from su17_agent.tools import schemas
 
 
 def main():
@@ -23,16 +23,16 @@ def main():
         parser.error('provide one captured JPEG or PNG, at most 4 MiB')
     rgb = args.image.read_bytes()
     model = QwenClient(args.endpoint, 'su17-qwen', api_key=os.environ.get('SU17_QWEN_API_KEY'),
-                       enable_thinking=False)
-    # This is a model-only check with observation evidence, not a task flight.
-    allowed = {'finish'}
-    request = dict(user_instruction='描述图片里一个清晰可见的物体并调用 finish。证据 ID 是 f-smoke。',
-                   task_id='image-smoke', attachment_frame_id='f-smoke',
+                       enable_thinking=False, constrained_json=True)
+    request = dict(user_instruction='请用一句话描述当前图片里一个清晰可见的物体，直接回答我，引用 f-smoke。',
+                   attachment_frame_id='f-smoke',
                    memory=dict(observations=[{'frame_id': 'f-smoke'}], evidence=['f-smoke']))
     started = time.monotonic()
-    _, result = parse_call(model.decide(request, tools=schemas(allowed), image=rgb, timeout=args.timeout), allowed)
-    report = dict(visual_tool_returned=True, wall_seconds=time.monotonic()-started, result=result,
-                  image_sha256=hashlib.sha256(rgb).hexdigest(), format='Qwen image + function tool')
+    result = parse_speech(model.decide(request, tools=schemas({'review'}), image=rgb, timeout=args.timeout))
+    if result is None or result['evidence_ids'] != ['f-smoke']:
+        raise ValueError(f'expected speech citing the supplied image, received {result!r}')
+    report = dict(speech_returned=True, wall_seconds=time.monotonic()-started, result=result,
+                  image_sha256=hashlib.sha256(rgb).hexdigest(), format='Qwen image + constrained JSON')
     with args.report.open('x', encoding='utf-8') as f:
         json.dump(report, f, ensure_ascii=False, indent=2, allow_nan=False)
         f.write('\n')

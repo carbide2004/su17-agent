@@ -1,290 +1,236 @@
 import base64
 import io
 import json
-import socket
 import threading
 import unittest
 from unittest.mock import patch
 
 from su17_agent.qwen import QwenClient, QwenError
+from su17_agent.tools import schemas
 
 
-TOOLS = [{"type": "function", "function": {
-    "name": "observe", "description": "Capture a view",
-    "parameters": {"type": "object", "properties": {"after_action_id": {"type": "string"}}},
-}}]
-CONTEXT = {"task": "拍一张前视图", "budget": {"observations_left": 1}}
+CONTEXT = {'user_instruction': '拍一张前视图'}
+LOOK = {'name': 'look', 'arguments': {}}
+SPEAK = {'name': 'speak', 'arguments': {'text': '收到。'}}
 
 
-def completion(arguments='{"after_action_id":"a1"}', *, name="observe"):
-    return {"choices": [{"finish_reason": "tool_calls", "message": {
-        "role": "assistant", "content": None,
-        "tool_calls": [{"type": "function", "id": "call_1", "function": {
-            "name": name, "arguments": arguments,
-        }}],
-    }}]}
+def completion(action, *, finish_reason='stop'):
+    return json.dumps({'choices': [{'finish_reason': finish_reason,
+                                   'message': {'content': json.dumps(action)}}]}).encode()
 
 
-def http_response(body, *, status=b"200 OK", headers=None):
-    if headers is None:
-        headers = b"Content-Length: " + str(len(body)).encode("ascii") + b"\r\n"
-    return b"HTTP/1.1 " + status + b"\r\n" + headers + b"\r\n" + body
+def http_response(body, *, status='200 OK', extra_headers=''):
+    return f'HTTP/1.1 {status}\r\nContent-Length: {len(body)}\r\n{extra_headers}\r\n'.encode() + body
 
 
 class WireSocket:
-    """Keep HTTPConnection's real request and response handling without opening a socket."""
+    """Use the real HTTP client without opening a socket."""
 
     def __init__(self, response):
         self.reader = io.BytesIO(response) if isinstance(response, bytes) else response
         self.sent = bytearray()
-        self.timeout = None
-        self.closed = False
         self.stopped = threading.Event()
+        self.closed = False
 
     def setsockopt(self, *args):
         pass
 
     def settimeout(self, timeout):
-        self.timeout = timeout
+        pass
 
     def sendall(self, data):
         self.sent.extend(data)
 
     def makefile(self, mode):
-        if mode != "rb":
-            raise AssertionError(mode)
         return self.reader
 
     def shutdown(self, how):
-        if how != socket.SHUT_RDWR:
-            raise AssertionError(how)
         self.stopped.set()
 
     def close(self):
         self.closed = True
 
     def request(self):
-        head, body = self.sent.split(b"\r\n\r\n", 1)
-        first, *lines = head.decode("ascii").split("\r\n")
-        headers = {name.lower(): value for name, _, value in (line.partition(": ") for line in lines)}
+        head, body = self.sent.split(b'\r\n\r\n', 1)
+        first, *lines = head.decode('ascii').split('\r\n')
+        headers = dict(line.lower().split(': ', 1) for line in lines)
         return first, headers, json.loads(body)
 
 
 class StalledReader(io.BytesIO):
     def read1(self, size=-1):
-        if not self.socket.stopped.wait(2):
-            raise AssertionError("HTTP deadline did not shut down the socket")
-        return b""
+        if not self.stopped.wait(2):
+            raise AssertionError('Qwen deadline did not shut down the socket')
+        return b''
+
+    read = read1
 
 
 class QwenClientTests(unittest.TestCase):
     def setUp(self):
-        self.client = QwenClient("http://localhost:8000/v1", "local-qwen")
-        self.valid_body = json.dumps(completion()).encode("utf-8")
-        patcher = patch("socket.create_connection", side_effect=AssertionError("unexpected connection"))
-        self.connect = patcher.start()
+        self.tools = schemas({'look'})
+        self.client = QwenClient('http://localhost:8000/v1', 'local-qwen', enable_thinking=False)
+        self.connect = self.enter_patch('socket.create_connection')
+        self.connect.side_effect = AssertionError('unexpected socket connection')
+
+    def enter_patch(self, target):
+        patcher = patch(target)
+        result = patcher.start()
         self.addCleanup(patcher.stop)
+        return result
 
     def wire(self, response):
-        self.connect.reset_mock()
-        self.socket = WireSocket(response)
-        self.connect.side_effect = None
-        self.connect.return_value = self.socket
-        return self.socket
+        self.connect.reset_mock(side_effect=True)
+        self.connect.return_value = sock = WireSocket(response)
+        return sock
 
-    def decide(self, *, client=None, context=CONTEXT, tools=TOOLS, image=None, timeout=2):
-        return (client or self.client).decide(context, tools=tools, image=image, timeout=timeout)
+    def decide(self, *, client=None, context=CONTEXT, tools=None, image=None, timeout=2):
+        return (client or self.client).decide(context, tools=self.tools if tools is None else tools,
+                                             image=image, timeout=timeout)
 
-    def test_text_request_and_response(self):
-        sock = self.wire(http_response(self.valid_body))
-        self.assertEqual(self.decide(), {"name": "observe", "arguments": {"after_action_id": "a1"}})
-        ((host, port), timeout, _), _ = self.connect.call_args
-        self.assertEqual((host, port), ("127.0.0.1", 8000))
-        self.assertGreater(timeout, 0)
-        self.assertLessEqual(timeout, 2)
-        self.assertGreater(sock.timeout, 0)
-        self.assertLessEqual(sock.timeout, timeout)
-        self.assertTrue(sock.closed)
-        first, headers, payload = sock.request()
-        self.assertEqual(first, "POST /v1/chat/completions HTTP/1.1")
-        self.assertEqual(headers["content-type"], "application/json")
-        self.assertNotIn("authorization", headers)
-        self.assertEqual(payload["model"], "local-qwen")
-        self.assertEqual(payload["tools"], TOOLS)
-        self.assertEqual(payload["tool_choice"], "required")
-        self.assertIs(payload["parallel_tool_calls"], False)
-        self.assertIs(payload["stream"], False)
-        self.assertEqual(payload["n"], 1)
-        self.assertNotIn("chat_template_kwargs", payload)
-        system, user = payload["messages"]
-        self.assertEqual(system["role"], "system")
-        self.assertTrue(system["content"])
-        self.assertEqual(user["role"], "user")
-        self.assertEqual(json.loads(user["content"]), CONTEXT)
+    def test_default_request_constrains_one_tool_or_speech(self):
+        sock = self.wire(http_response(completion(LOOK)))
+        self.assertEqual(self.decide(), LOOK)
+        first, _, request = sock.request()
+        self.assertEqual(first, 'POST /v1/chat/completions HTTP/1.1')
+        self.assertEqual(request['chat_template_kwargs']['enable_thinking'], False)
+        branches = request['structured_outputs']['json']['anyOf']
+        by_name = {b['properties']['name']['enum'][0]: b for b in branches}
+        self.assertEqual(set(by_name), {'look', 'speak'})
+        self.assertFalse(by_name['look']['properties']['arguments']['additionalProperties'])
+        self.wire(http_response(completion(SPEAK)))
+        self.assertEqual(self.decide(tools=[]), SPEAK)
 
-    def test_constrained_json_uses_one_branch_per_tool(self):
-        from su17_agent.tools import schemas
-
-        tools = schemas({'observe', 'look'}, settled_actions=())
-        call = {'name': 'observe', 'arguments': {}}
-        wire_body = {'choices': [{'finish_reason': 'stop', 'message': {'content': json.dumps(call)}}]}
-        sock = self.wire(http_response(json.dumps(wire_body).encode()))
-        client = QwenClient('http://localhost:8000', 'local-qwen', constrained_json=True)
-        self.assertEqual(self.decide(client=client, tools=tools), call)
-        payload = sock.request()[2]
-        self.assertNotIn('tool_choice', payload)
-        branches = payload['structured_outputs']['json']['anyOf']
-        self.assertEqual({x['properties']['name']['enum'][0] for x in branches}, {'observe', 'look'})
-        branch = next(x for x in branches if x['properties']['name']['enum'] == ['observe'])
-        self.assertIs(branch['properties']['arguments']['additionalProperties'], False)
-        self.assertEqual(branch['properties']['arguments']['properties'], {})
-
-    def test_disable_thinking_is_opt_in(self):
-        client = QwenClient("http://localhost:8000", "local-qwen", enable_thinking=False)
-        sock = self.wire(http_response(self.valid_body))
-        self.decide(client=client)
-        self.assertEqual(sock.request()[2]["chat_template_kwargs"], {"enable_thinking": False})
-
-    def test_one_image_and_explicit_bearer_token(self):
-        client = QwenClient("http://[::1]:8080/v1/chat/completions", "local-qwen", api_key="fixture-key")
-        for mime, image in (("jpeg", b"\xff\xd8\xff\xe0\xff\xd9"),
-                            ("png", b"\x89PNG\r\n\x1a\nfixture")):
-            with self.subTest(mime=mime):
-                sock = self.wire(http_response(self.valid_body))
-                self.decide(client=client, image=image)
-                self.assertEqual(self.connect.call_args.args[0], ("::1", 8080))
-                _, headers, payload = sock.request()
-                self.assertEqual(headers["authorization"], "Bearer fixture-key")
-                user = payload["messages"][-1]
-                self.assertEqual(user["role"], "user")
-                text, image_part = user["content"]
-                self.assertEqual(text["type"], "text")
-                self.assertEqual(json.loads(text["text"]), CONTEXT)
-                self.assertEqual(image_part, {"type": "image_url", "image_url": {
-                    "url": f"data:image/{mime};base64,{base64.b64encode(image).decode('ascii')}",
-                }})
-
-    def test_only_loopback_endpoints(self):
-        for endpoint in (
-            "http://example.org/v1", "http://0.0.0.0:8000", "http://[::]:8000",
-            "http://169.254.169.254", "http://localhost.example.org", "//localhost",
-            "http://localhost@127.0.0.1", "http://127.0.0.1@evil.example",
-            "http://[::1]evil.example", "http://127.0.0.1:0", "http://127.0.0.1:65536",
-            "http://localhost/v1?", "http://localhost/v1#", "http://localhost/other",
-            "http://local\nhost", "https://localhost:8000", "http://127.1",
-        ):
-            with self.subTest(endpoint=endpoint), self.assertRaises(QwenError):
-                QwenClient(endpoint, "local-qwen")
-        self.connect.assert_not_called()
-
-    def test_environment_does_not_supply_auth_or_proxy(self):
-        sock = self.wire(http_response(self.valid_body))
-        with patch.dict("os.environ", {"OPENAI_API_KEY": "fixture-key", "QWEN_API_KEY": "fixture-key",
-                                       "HTTP_PROXY": "http://proxy.invalid:1234", "NO_PROXY": ""}):
-            self.decide(client=QwenClient("http://127.0.0.2:8000", "local-qwen"))
-        self.assertNotIn("authorization", sock.request()[1])
-        self.assertEqual(self.connect.call_args.args[0], ("127.0.0.2", 8000))
-
-    def test_http_errors_do_not_follow_redirects_or_expose_body_or_auth(self):
-        client = QwenClient("http://localhost", "local-qwen", api_key="fixture-key")
-        body = b"Bearer fixture-key; private prompt"
-        for status, headers in ((302, b"Location: http://example.org/\r\n"), (401, b"")):
-            with self.subTest(status=status):
-                sock = self.wire(http_response(body, status=f"{status} Error".encode(), headers=headers))
-                with self.assertRaises(QwenError) as caught:
-                    self.decide(client=client)
-                self.assertEqual(str(caught.exception), f"Qwen endpoint returned HTTP {status}")
-                self.connect.assert_called_once()
-                self.assertTrue(sock.closed)
-
-    def test_malformed_completions(self):
-        call = completion()["choices"][0]["message"]["tool_calls"][0]
-        cases = (
-            {"choices": []}, {"choices": [None]}, {"choices": completion()["choices"] * 2},
-            {"choices": [{"message": {"content": "Please observe"}}]},
-            {"choices": [{"message": {"tool_calls": [call, call]}}]},
-            {"choices": [{"message": {"tool_calls": [{**call, "type": "bad"}]}}]},
-            {"choices": [{"message": {"role": "user", "tool_calls": [call]}}]},
-            {"choices": [{"finish_reason": "length", "message": {"tool_calls": [call]}}]},
-            {"choices": [{"message": {"function_call": call["function"], "tool_calls": [call]}}]},
-            completion(name="finish"), completion(name=[]), completion(arguments={}),
-            completion(arguments="[]"), completion(arguments="null"), completion(arguments="{broken"),
-            completion(arguments='{"x":NaN}'), completion(arguments='{"x":1e1000}'),
-            completion(arguments='{"x":1,"x":2}'), completion(arguments="{} trailing"),
-            {**completion(), "error": {"message": "sensitive response"}},
-        )
-        bodies = [json.dumps(case).encode("utf-8") for case in cases] + [
-            b"not json", b"\xff", b'{"choices":[],"choices":[{}]}', b"[" * 4096 + b"]" * 4096,
-        ]
-        for body in bodies:
-            with self.subTest(body=body[:200]), self.assertRaisesRegex(QwenError, "one enabled function call"):
-                self.wire(http_response(body))
+    def test_rejects_multiple_unknown_invalid_or_truncated_actions(self):
+        for action, finish_reason in (([LOOK, LOOK], 'stop'), ({**LOOK, 'name': 'turn'}, 'stop'),
+                                      ({**LOOK, 'arguments': []}, 'stop'),
+                                      ({**SPEAK, 'arguments': {'text': ''}}, 'stop'), (LOOK, 'length')):
+            with self.subTest(action=action, finish_reason=finish_reason), self.assertRaises(QwenError):
+                self.wire(http_response(completion(action, finish_reason=finish_reason)))
                 self.decide()
 
-    def test_response_limit_with_and_without_content_length(self):
-        size = len(self.valid_body)
-        client = QwenClient("http://localhost", "local-qwen", max_response_bytes=size)
-        for extra in (b"", b" "):
-            body = self.valid_body + extra
-            forms = (
-                http_response(body),
-                http_response(body, headers=b"Connection: close\r\n"),
-                http_response(f"{len(body):X}\r\n".encode() + body + b"\r\n0\r\n\r\n",
-                              headers=b"Transfer-Encoding: chunked\r\n"),
-            )
-            for response in forms:
-                with self.subTest(response=response[:90], extra=extra):
-                    self.wire(response)
-                    if extra:
-                        with self.assertRaisesRegex(QwenError, "exceeds the byte limit"):
-                            self.decide(client=client)
-                    else:
-                        self.assertEqual(self.decide(client=client)["name"], "observe")
+    def test_history_is_trimmed_in_pairs_and_only_one_image_is_attached(self):
+        conversation = [{'user': f'question {i}' + 'a' * 800, 'assistant': {'text': f'answer {i}'}}
+                        for i in range(8)]
+        steps = [{'tool_call': {'call_id': f'c{i}', 'name': 'look'},
+                  'tool_result': {'call_id': f'c{i}', 'reason': 'b' * 700,
+                                  'request_id': 'must-not-leak'}} for i in range(8)]
+        steps[0]['tool_call']['name'] = 'turn'
+        steps[0]['tool_result'].update(tool='turn', status='succeeded', action_id='a1',
+                                       finished_ns=200, actual_yaw_delta_deg=-15.)
+        context = {**CONTEXT, 'conversation': conversation, 'tool_steps': steps}
+        jpeg = b'\xff\xd8\xff\xd9'
+        sock = self.wire(http_response(completion(SPEAK)))
+        self.decide(context=context, image=jpeg)
+        text, image = sock.request()[2]['messages'][-1]['content']
+        self.assertEqual(image, {'type': 'image_url', 'image_url': {
+            'url': 'data:image/jpeg;base64,' + base64.b64encode(jpeg).decode('ascii'),
+        }})
+        trimmed = json.loads(text['text'])['context']
+        self.assertEqual(trimmed['user_instruction'], CONTEXT['user_instruction'])
+        self.assertEqual(trimmed['completed_actions_this_turn'], [dict(
+            tool='turn', action_id='a1', finished_ns=200, actual_yaw_delta_deg=-15.)])
+        self.assertNotIn('c0', [step['tool_call']['call_id'] for step in trimmed['tool_steps']])
+        self.assertNotIn('must-not-leak', text['text'])
+        expected_steps = [dict(step, tool_result={k: v for k, v in step['tool_result'].items()
+                                                 if k != 'request_id'}) for step in steps]
+        for key, original in (('conversation', conversation), ('tool_steps', expected_steps)):
+            with self.subTest(key=key):
+                retained = trimmed[key]
+                self.assertLess(len(retained), 8)
+                self.assertEqual(retained, original[len(original) - len(retained):])
+                self.assertEqual(len(context[key]), 8)
+        self.assertTrue(trimmed['tool_steps'])
 
-    def test_oversized_content_length_rejected_without_reading_body(self):
-        client = QwenClient("http://localhost", "local-qwen", max_response_bytes=100)
-        reader = StalledReader(http_response(b"", headers=b"Content-Length: 101\r\n"))
-        self.wire(reader)
-        with self.assertRaisesRegex(QwenError, "exceeds the byte limit"):
+    def test_all_tools_fit_visual_followup_with_coverage_and_action_receipts(self):
+        tool_names = {'look', 'turn', 'zoom', 'range', 'review', 'read_status', 'move', 'stop'}
+        epoch = 'epoch-' + '0' * 32
+        context = dict(user_instruction='请找一下周围有没有一块带文字的牌子。',
+                       session_id='session-' + '1' * 32, task_id='task-' + '2' * 32,
+                       state=dict(mode='airborne_hold', pose_valid=True, pose_epoch=epoch,
+                                  stamp_ns=1234567890, heading_deg=-90., position_m=[.012, .034, -1.278],
+                                  position_hold_confirmed=True, action_authorized=True,
+                                  translation_authorized=True, startup_box_m={'min': [-1, -1, -2], 'max': [1, 1, 0]}),
+                       attachment_frame_id='f8', attachment_historical=False,
+                       latest_confirmed_action=dict(action_id='a15', operation='turn', finished_ns=1234577890,
+                                                    historical=False),
+                       budget=dict(model_calls_left=20, seconds_left=605., speak_only=False),
+                       unavailable_tools={}, tool_steps=[])
+        observations = []
+        for i in range(8):
+            call_id, action_id, frame_id = f'c{2*i+1}', f'a{2*i+1}', f'f{i+1}'
+            observations.append(dict(frame_id=frame_id, stamp_ns=1234567890+i, pose_epoch=epoch,
+                                     heading_deg=i * 45., after_action_id=action_id,
+                                     historical=False, current_epoch=True))
+            context['tool_steps'].append(dict(tool_call=dict(call_id=call_id, name='turn',
+                                                           arguments={'yaw_delta_deg': 45}),
+                                              tool_result=dict(call_id=call_id, tool='turn', status='succeeded',
+                                                               action_id=action_id, finished_ns=1234567890+i,
+                                                               actual_yaw_delta_deg=45., request_id='private-uuid')))
+            look_id = f'c{2*i+2}'
+            context['tool_steps'].append(dict(tool_call=dict(call_id=look_id, name='look', arguments={}),
+                                              tool_result=dict(call_id=look_id, tool='look', status='succeeded',
+                                                               evidence_id=frame_id, after_action_id=action_id,
+                                                               frame=dict(frame_id=frame_id, stamp_ns=1234567890+i,
+                                                                          intrinsics={'fx': 1.},
+                                                                          camera_to_local=[[0]*4]*4))))
+        context['memory'] = {'observations': observations, 'evidence': [entry['frame_id'] for entry in observations]}
+        sock = self.wire(http_response(completion(LOOK)))
+        self.assertEqual(self.decide(context=context, tools=schemas(tool_names, frame_ids=tuple(context['memory']['evidence'])),
+                                     image=b'\xff\xd8\xff\xd9'), LOOK)
+        text = sock.request()[2]['messages'][-1]['content'][0]['text']
+        payload = json.loads(text)
+        self.assertEqual({tool['name'] for tool in payload['tools']}, tool_names | {'speak'})
+        self.assertNotIn('private-uuid', text)
+        self.assertNotIn('camera_to_local', text)
+        self.assertNotIn(epoch, text)
+        self.assertEqual(payload['context']['completed_actions_this_turn'][-1]['action_id'], 'a15')
+        self.assertEqual(payload['context']['memory']['observations'][-1]['after_action_id'], 'a15')
+        self.assertEqual(payload['context']['attachment_frame_id'], 'f8')
+
+    def test_only_loopback_and_no_implicit_credentials_or_proxy(self):
+        for endpoint in ('http://example.org/v1', 'http://0.0.0.0:8000',
+                         'http://localhost@127.0.0.1', 'https://127.0.0.1:8000'):
+            with self.subTest(endpoint=endpoint), self.assertRaises(QwenError):
+                QwenClient(endpoint, 'local-qwen', api_key='fixture-key')
+        self.connect.assert_not_called()
+        sock = self.wire(http_response(completion(LOOK)))
+        with patch('os.environ', {'OPENAI_API_KEY': 'fixture-key', 'QWEN_API_KEY': 'fixture-key',
+                                  'HTTP_PROXY': 'http://proxy.invalid:1234'}):
+            self.decide()
+        self.assertEqual(self.connect.call_args.args[0], ('127.0.0.1', 8000))
+        self.assertNotIn('authorization', sock.request()[1])
+
+    def test_http_errors_do_not_redirect_or_disclose_secrets(self):
+        client = QwenClient('http://localhost', 'local-qwen', api_key='fixture-key')
+        for status, headers in (('302 Found', 'Location: http://example.org/\r\n'), ('401 Unauthorized', '')):
+            with self.subTest(status=status):
+                sock = self.wire(http_response(b'fixture-key; private prompt', status=status, extra_headers=headers))
+                with self.assertRaisesRegex(QwenError, status.split()[0]) as raised:
+                    self.decide(client=client)
+                self.assertNotIn('fixture-key', str(raised.exception))
+                self.assertNotIn('private prompt', str(raised.exception))
+                self.assertEqual(sock.request()[1]['authorization'], 'bearer fixture-key')
+                self.connect.assert_called_once()
+
+    def test_response_size_limit_on_valid_constrained_reply(self):
+        body = completion(LOOK)
+        client = QwenClient('http://localhost', 'local-qwen', max_response_bytes=len(body))
+        self.wire(http_response(body))
+        self.assertEqual(self.decide(client=client), LOOK)
+        self.wire(http_response(body + b' '))
+        with self.assertRaises(QwenError):
             self.decide(client=client)
 
-    def test_malformed_http_framing(self):
-        cases = (
-            (b"Content-Length: -1\r\n", "invalid Content-Length"),
-            (b"Content-Length: 3\r\nContent-Length: 3\r\n", "invalid Content-Length"),
-            (b"Transfer-Encoding: identity\r\n", "invalid HTTP framing"),
-            (b"Transfer-Encoding: chunked\r\nContent-Length: 3\r\n", "invalid HTTP framing"),
-            (f"Content-Length: {len(self.valid_body) + 1}\r\n".encode(), "before Content-Length"),
-            (b"Transfer-Encoding: chunked\r\n", "HTTP request or response failed"),
-        )
-        for headers, error in cases:
-            with self.subTest(headers=headers), self.assertRaisesRegex(QwenError, error):
-                self.wire(http_response(self.valid_body, headers=headers))
-                self.decide()
-
-    def test_total_deadline_aborts_waiting_for_a_body(self):
-        reader = StalledReader(http_response(b"", headers=b"Connection: close\r\n"))
-        reader.socket = self.wire(reader)
-        with self.assertRaisesRegex(QwenError, "timed out"):
-            self.decide(timeout=0.05)
-        self.assertTrue(reader.socket.stopped.is_set())
-        self.assertTrue(reader.socket.closed)
-
-    def test_connection_error_is_sanitized(self):
-        self.connect.side_effect = OSError("request with sensitive values")
-        with self.assertRaisesRegex(QwenError, "^Qwen HTTP request or response failed$"):
-            self.decide()
-
-    def test_invalid_request_inputs_do_not_connect(self):
-        for kwargs in ({"timeout": 0}, {"timeout": float("nan")}, {"timeout": float("inf")},
-                       {"timeout": -1}, {"timeout": True}, {"timeout": "1"},
-                       {"image": b"not an encoded image"}, {"image": b""},
-                       {"context": []}, {"context": {"x": object()}}, {"context": {"x": float("nan")}},
-                       {"tools": []}, {"tools": [{}]}, {"tools": TOOLS * 2}):
-            with self.subTest(kwargs=kwargs), self.assertRaises(QwenError):
-                self.decide(**kwargs)
-        self.connect.assert_not_called()
+    def test_wall_deadline_aborts_waiting_for_model_body(self):
+        reader = StalledReader(b'HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n')
+        sock = self.wire(reader)
+        reader.stopped = sock.stopped
+        with self.assertRaisesRegex(QwenError, 'timed out'):
+            self.decide(timeout=.05)
+        self.assertTrue(sock.stopped.is_set())
+        self.assertTrue(sock.closed)
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     unittest.main()

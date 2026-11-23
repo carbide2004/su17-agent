@@ -5,12 +5,18 @@ import json
 import threading
 import unittest
 
+from su17_agent.__main__ import interact
 from su17_agent.observation import Frame
+from su17_agent.qwen import QwenError
 from su17_agent.runtime import ActionReceipt, Agent, BodyState, Limits
 
 
 def call(name, **arguments):
     return dict(name=name, arguments=arguments)
+
+
+def speech(text, *evidence):
+    return call('speak', text=text, evidence_ids=list(evidence))
 
 
 class ScriptedModel:
@@ -28,123 +34,278 @@ class FakeBody:
     def __init__(self):
         self.current = BodyState('airborne_hold', True, 'p1', 100, 0., (0., 0., 1.), True, True)
         self.turns = []
-        self.holds = 0
+        self.stops = 0
         self.frames = 0
+        self.capture_after = []
         self.force_bad_receipt = False
+        self.force_bad_stop = False
         self.old_frame = False
-        self.on_look = None
+        self.on_turn = None
+        self.on_stop = None
 
     async def state(self):
         return self.current
 
     async def observe(self, *, after_ns, pose_epoch):
         self.frames += 1
+        self.capture_after.append(after_ns)
         self.current = replace(self.current, stamp_ns=after_ns+2)
         camera_to_local = ((0., 0., 1., 0.), (-1., 0., 0., 0.),
                            (0., -1., 0., 1.), (0., 0., 0., 1.))
-        return Frame(f'f{self.frames}', after_ns+1 if not self.old_frame else after_ns, pose_epoch,
+        return Frame(f'{self.frames:032x}', after_ns+1 if not self.old_frame else after_ns, pose_epoch,
                      16, 16, b'\xff\xd8\xff\xd9', (2.,)*256, 16., 16., 7.5, 7.5, camera_to_local)
 
-    async def look(self, *, action_id, yaw_delta_deg):
+    async def turn(self, *, action_id, yaw_delta_deg):
         self.turns.append((action_id, yaw_delta_deg))
-        if self.on_look:
-            await self.on_look()
-        self.current = replace(self.current, heading_deg=self.current.heading_deg+yaw_delta_deg,
-                               stamp_ns=self.current.stamp_ns+10)
-        return ActionReceipt(action_id, self.current.stamp_ns, self.current.heading_deg,
-                             not self.force_bad_receipt)
+        old = self.current
+        if self.on_turn:
+            await self.on_turn()
+        self.current = replace(old, heading_deg=old.heading_deg+yaw_delta_deg, stamp_ns=old.stamp_ns+10)
+        s = self.current
+        return ActionReceipt(action_id, s.stamp_ns, s.heading_deg, not self.force_bad_receipt,
+                             s.position_m, s.pose_epoch, 'turn-request', 'turn', old.position_m,
+                             s.position_m, old.heading_deg, s.heading_deg)
 
-    async def hold(self):
-        self.holds += 1
-        return self.current
+    async def stop(self):
+        self.stops += 1
+        if self.on_stop:
+            await self.on_stop()
+        self.current = replace(self.current, stamp_ns=self.current.stamp_ns+10)
+        s = self.current
+        return ActionReceipt('stop', s.stamp_ns, s.heading_deg, not self.force_bad_stop,
+                             s.position_m, s.pose_epoch, 'stop-request', 'stop')
 
 
 class TestAgent(unittest.IsolatedAsyncioTestCase):
-    async def test_observe_measure_from_empty_memory_and_next_task_resets(self):
-        m = ScriptedModel(call('observe'), call('measure', frame_id='f1', roi=[.1, .1, .9, .9]),
-                          call('finish', status='completed', summary='已拍摄并测距', evidence_ids=['c2','f1']),
-                          call('finish', status='unsupported', summary='没有抓取工具', evidence_ids=[]))
-        body = FakeBody()
-        agent = Agent(m, body)
-        r = await agent.run('拍一张前方图并量距离')
-        self.assertEqual(r['status'], 'completed', agent.history())
+    async def test_speech_yields_and_next_turn_can_review_history(self):
+        m = ScriptedModel(call('look'), call('range', frame_id='f1', roi=[.1, .1, .9, .9]),
+                          speech('已拍摄并测距。', 'c2', 'f1'),
+                          call('review', frame_id='f1'), speech('这是此前拍摄的图。', 'f1'))
+        body, report = FakeBody(), StringIO()
+        agent = Agent(m, body, audit=report)
+        r = await agent.run('拍一张前方图并量距离', input_source='proxy')
+        self.assertEqual(r['status'], 'spoken', agent.history())
         self.assertEqual(r['evidence_ids'], ['c2', 'f1'])
         self.assertEqual(m.requests[0][0]['memory'], {'observations': [], 'evidence': []})
         self.assertIsNone(m.requests[0][2])
         self.assertIsNotNone(m.requests[1][2])
         self.assertIsNone(m.requests[2][2])
-        self.assertIn('range_m', m.requests[2][0]['last_tool'])
-        self.assertNotIn('move_relative', m.requests[0][1])
-        report = StringIO()
-        agent.write_audit(report)
-        events = [json.loads(line) for line in report.getvalue().splitlines()]
-        self.assertEqual(events[-1]['result'], json.loads(json.dumps(r)))
-        self.assertEqual(body.turns, [])
-        r2 = await agent.run('把纸箱搬过来')
-        self.assertEqual(r2['status'], 'unsupported')
+        pair = m.requests[2][0]['tool_steps'][-1]
+        self.assertIn('range_m', pair['tool_result'])
+        self.assertEqual(pair['tool_call']['call_id'], pair['tool_result']['call_id'])
+        self.assertNotIn('move', m.requests[0][1])
+        first_events = [json.loads(line) for line in report.getvalue().splitlines()]
+        self.assertEqual(first_events[0]['input_source'], 'proxy')
+        self.assertEqual(first_events[-1]['result'], json.loads(json.dumps(r)))
+        count = len(m.requests)
+        self.assertEqual(count, 3)
+        body.current = replace(body.current, pose_epoch='p2')
+        r2 = await agent.run('回看刚才的图')
+        self.assertEqual(r2['status'], 'spoken')
+        self.assertEqual(r2['session_id'], r['session_id'])
         self.assertNotEqual(r2['task_id'], r['task_id'])
-        self.assertEqual(m.requests[3][0]['memory']['observations'], [])
+        self.assertEqual(m.requests[3][0]['conversation'][0]['assistant']['text'], r['summary'])
+        old_step = m.requests[3][0]['tool_steps'][-1]
+        self.assertTrue(old_step['historical'])
+        self.assertEqual(old_step['tool_call']['call_id'], old_step['tool_result']['call_id'])
+        self.assertTrue(m.requests[3][0]['memory']['observations'][0]['historical'])
+        self.assertFalse(m.requests[3][0]['memory']['observations'][0]['current_epoch'])
+        self.assertTrue(m.requests[4][0]['attachment_historical'])
+        self.assertIsNotNone(m.requests[4][2])
+        events = [json.loads(line) for line in report.getvalue().splitlines()]
+        self.assertEqual([e['seq'] for e in events], list(range(1, len(events)+1)))
 
-    async def test_turn_then_capture_uses_flight_receipt(self):
-        m = ScriptedModel(call('look', yaw_delta_deg=-30), call('observe', after_action_id='a1'),
-                          call('finish', status='completed', summary='已拍摄', evidence_ids=['a1', 'a1']))
+    async def test_turn_then_capture_does_not_add_evidence_automatically(self):
+        m = ScriptedModel(call('turn', yaw_delta_deg=-30), call('look', after_action_id='f1'),
+                          call('look'), speech('已转向。', 'a1'))
         body = FakeBody()
-        agent = Agent(m, body)
+        agent = Agent(m, body, motion_allowed=True)
         result = await agent.run('向左转，然后拍一张照片')
-        self.assertEqual(result['status'], 'completed', agent.history())
+        self.assertEqual(result['status'], 'spoken', agent.history())
         self.assertEqual(body.turns, [('a1', -30)])
-        self.assertEqual(result['evidence_ids'], ['a1', 'f1'])
-        action = m.requests[1][0]['last_tool']
-        frame = m.requests[2][0]['memory']['observations'][0]
+        self.assertEqual(result['evidence_ids'], ['a1'])
+        action = m.requests[1][0]['tool_steps'][-1]['tool_result']
+        rejection = m.requests[2][0]['tool_steps'][-1]['tool_result']
+        self.assertEqual(rejection['status'], 'rejected')
+        self.assertEqual(rejection['reason'], 'tool arguments contain unrecognized fields')
+        frame = m.requests[3][0]['memory']['observations'][0]
         self.assertGreater(frame['stamp_ns'], action['finished_ns'])
-        self.assertTrue(result['body']['position_hold_confirmed'])
+        self.assertEqual(m.requests[3][0]['tool_steps'][-1]['tool_result']['after_action_id'], 'a1')
 
-    async def test_cancellation_drops_late_model_turn(self):
+    async def test_full_rotation_and_fresh_views_have_only_a_total_budget(self):
+        body = FakeBody()
+        actions = [step for _ in range(8) for step in (call('turn', yaw_delta_deg=45), call('look'))]
+        m = ScriptedModel(*actions, speech('查过八个方向。', 'f1', 'f8'))
+        agent = Agent(m, body, Limits(model_calls=17))
+        result = await agent.run('找一个目标')
+        self.assertEqual(result['status'], 'spoken', agent.history())
+        self.assertEqual(len(body.turns), 8)
+        self.assertEqual(body.current.heading_deg, 360.)
+        self.assertEqual(body.frames, 8)
+        self.assertEqual(result['evidence_ids'], ['f1', 'f8'])
+        for i in range(8):
+            context, enabled, _ = m.requests[2*i+1]
+            self.assertIn('look', enabled)
+            action = context['latest_confirmed_action']
+            self.assertEqual(action['action_id'], f'a{2*i+1}')
+            self.assertEqual(body.capture_after[i], action['finished_ns'])
+        budgets = [context['budget'] for context, _, _ in m.requests]
+        self.assertEqual([b['model_calls_left'] for b in budgets], list(range(17, 0, -1)))
+        self.assertGreater(budgets[0]['seconds_left'], 0.)
+        self.assertNotIn('hint', budgets[0])
+        self.assertIn('hint', budgets[-3])
+        self.assertTrue(budgets[-1]['speak_only'])
+        self.assertEqual(m.requests[-1][1], set())
+
+    async def test_look_across_turns_uses_confirmed_action_time_and_audits_real_frame_id(self):
+        body = FakeBody()
+        m = ScriptedModel(call('turn', yaw_delta_deg=20), speech('已转。', 'a1'),
+                          call('look'), speech('图。', 'f1'), call('look'), speech('新图。', 'f2'))
+        audit = StringIO()
+        agent = Agent(m, body, audit=audit)
+        await agent.run('转向')
+        finished = body.current.stamp_ns
+        # If a late body state has an older timestamp, the verified action still sets the lower bound.
+        body.current = replace(body.current, stamp_ns=finished - 1)
+        second = await agent.run('现在拍')
+        self.assertEqual(second['evidence_ids'], ['f1'])
+        self.assertEqual(body.capture_after, [finished])
+        self.assertTrue(m.requests[2][0]['latest_confirmed_action']['historical'])
+        result = m.requests[3][0]['tool_steps'][-1]['tool_result']
+        self.assertEqual(result['after_action_id'], 'a1')
+        self.assertEqual(result['frame']['frame_id'], 'f1')
+        records = [json.loads(line) for line in audit.getvalue().splitlines()]
+        saved = next(e for e in records if e['event'] == 'frame_saved')
+        self.assertEqual((saved['call_id'], saved['evidence_id'], saved['frame_id']), ('c3', 'f1', f'{1:032x}'))
+        self.assertNotIn(saved['frame_id'], json.dumps(m.requests[3][0]))
+        body.current = replace(body.current, pose_epoch='p2', stamp_ns=10)
+        third = await agent.run('在新的定位参考系拍')
+        self.assertEqual(third['evidence_ids'], ['f2'])
+        self.assertEqual(body.capture_after[-1], 10)
+        self.assertNotIn('after_action_id', m.requests[-1][0]['tool_steps'][-1]['tool_result'])
+
+    async def test_cancelled_model_reply_cannot_act_during_replacement_turn(self):
         started, released = asyncio.Event(), threading.Event()
         loop = asyncio.get_running_loop()
 
         def delayed(_):
             loop.call_soon_threadsafe(started.set)
-            released.wait(1.)
-            return call('look', yaw_delta_deg=25)
+            released.wait(2.)
+            return call('turn', yaw_delta_deg=25)
 
         body = FakeBody()
-        a = Agent(ScriptedModel(delayed), body)
-        run = asyncio.create_task(a.run('观察右边'))
+        a = Agent(ScriptedModel(delayed, speech('不转向。')), body, motion_allowed=True)
+        run = asyncio.create_task(a.run('向右转'))
         try:
             await asyncio.wait_for(started.wait(), 1.)
-            self.assertTrue(await a.cancel(a.task_id))
+            stale_id = a.task_id
+            self.assertTrue(await a.cancel(stale_id))
             self.assertEqual((await asyncio.wait_for(run, 1.))['status'], 'cancelled')
-            self.assertFalse(body.turns)
+            replacement = asyncio.create_task(a.run('改口，不转向'))
+            await asyncio.sleep(0)
+            self.assertFalse(await a.cancel(stale_id))
+            released.set()
+            self.assertEqual((await asyncio.wait_for(replacement, 1.))['summary'], '不转向。')
+            self.assertEqual(body.turns, [])
         finally:
             released.set()
 
-    async def test_cancel_active_turn_requests_hold(self):
+    async def test_repeated_stop_interrupts_motion_and_waits_for_a_real_receipt(self):
         body = FakeBody()
-        entered = asyncio.Event()
-        interrupted = asyncio.Event()
+        entered, interrupted, stopping, release_stop = (asyncio.Event() for _ in range(4))
 
-        async def delay():
+        async def delay_turn():
             entered.set()
             try:
                 await asyncio.Event().wait()
             finally:
                 interrupted.set()
 
-        body.on_look = delay
-        a = Agent(ScriptedModel(call('look', yaw_delta_deg=20)), body)
+        async def delay_stop():
+            stopping.set()
+            await release_stop.wait()
+
+        body.on_turn, body.on_stop = delay_turn, delay_stop
+        m = ScriptedModel(call('turn', yaw_delta_deg=20), call('look'), speech('停止后拍摄。', 'f1'))
+        a = Agent(m, body, motion_allowed=True)
         run = asyncio.create_task(a.run('转一点'))
         await asyncio.wait_for(entered.wait(), 1.)
-        self.assertTrue(await a.cancel(a.task_id))
+        first = asyncio.create_task(a.stop())
+        await asyncio.wait_for(stopping.wait(), 1.)
+        second = asyncio.create_task(a.stop())
+        await asyncio.sleep(0)
+        self.assertFalse(first.done())
+        self.assertFalse(second.done())
+        release_stop.set()
         r = await asyncio.wait_for(run, 1.)
         self.assertEqual(r['status'], 'cancelled')
-        self.assertEqual(body.holds, 1)
+        self.assertTrue(r['stop']['verified'])
+        self.assertEqual(await first, await second)
+        self.assertEqual(body.stops, 1)
         self.assertTrue(interrupted.is_set())
+        self.assertEqual((r['stop']['call_id'], r['stop']['action_id']), ('c2', 'a2'))
+        history = a.history()
+        requested = next(e for e in history if e['event'] == 'stop_requested')
+        stopped = next(e for e in history if e['event'] == 'stop_result')
+        self.assertEqual(requested['call_id'], stopped['result']['call_id'])
+        self.assertEqual(stopped['result']['action_id'], 'a2')
+        stop_finished = r['stop']['receipt']['finished_ns']
+        self.assertEqual((await a.run('停止后拍一张'))['evidence_ids'], ['f1'])
+        self.assertEqual(body.capture_after, [stop_finished])
+        self.assertEqual(m.requests[-1][0]['tool_steps'][-1]['tool_result']['after_action_id'], 'a2')
 
-    async def test_timeout_and_unverified_turn_are_not_success(self):
+    async def test_repeated_caller_cancellation_does_not_cancel_stop(self):
+        body = FakeBody()
+        entered, stopping, release_stop = (asyncio.Event() for _ in range(3))
+
+        async def delay_turn():
+            entered.set()
+            await asyncio.Event().wait()
+
+        async def delay_stop():
+            stopping.set()
+            await release_stop.wait()
+
+        body.on_turn, body.on_stop = delay_turn, delay_stop
+        a = Agent(ScriptedModel(call('turn', yaw_delta_deg=20)), body, motion_allowed=True)
+        run = asyncio.create_task(a.run('转一点'))
+        await asyncio.wait_for(entered.wait(), 1.)
+        run.cancel()
+        await asyncio.wait_for(stopping.wait(), 1.)
+        run.cancel()
+        await asyncio.sleep(0)
+        self.assertFalse(run.done())
+        release_stop.set()
+        with self.assertRaises(asyncio.CancelledError):
+            await asyncio.wait_for(run, 1.)
+        self.assertEqual(body.stops, 1)
+        self.assertTrue(a.history()[-1]['result']['stop']['verified'])
+
+    async def test_model_error_preserves_session_and_failed_stop_disables_motion(self):
+        def unavailable(_):
+            raise QwenError('Qwen endpoint returned HTTP 503')
+
+        body, report = FakeBody(), StringIO()
+        body.force_bad_stop = True
+        m = ScriptedModel(unavailable, call('turn', yaw_delta_deg=10), speech('继续对话。'))
+        a = Agent(m, body, motion_allowed=True, audit=report)
+        first = await a.run('还在吗？')
+        self.assertEqual(first['reason'], 'model_error')
+        self.assertIn('Qwen endpoint returned HTTP 503', report.getvalue())
+        stopped = await a.stop()
+        self.assertEqual(stopped['reason'], 'stop_unverified')
+        second = await a.run('继续')
+        self.assertEqual(second['status'], 'spoken')
+        self.assertEqual(first['session_id'], second['session_id'])
+        self.assertEqual(body.turns, [])
+        self.assertNotIn('turn', m.requests[1][1])
+        self.assertEqual(m.requests[1][0]['unavailable_tools']['turn'], '上次停止未确认。')
+        self.assertIn('stop', m.requests[1][1])
+
+    async def test_timeout_and_unverified_motion_are_not_success(self):
         def delayed(_):
             released.wait(.5)
-            return call('look', yaw_delta_deg=-20)
+            return call('turn', yaw_delta_deg=-20)
 
         released = threading.Event()
         body = FakeBody()
@@ -155,47 +316,40 @@ class TestAgent(unittest.IsolatedAsyncioTestCase):
         finally:
             released.set()
         body.force_bad_receipt = True
-        model = ScriptedModel(call('look', yaw_delta_deg=-20))
-        r = await Agent(model, body).run('转一下')
-        self.assertEqual(r['reason'], 'turn_unverified')
-        self.assertEqual(body.holds, 1)
+        model = ScriptedModel(call('turn', yaw_delta_deg=-20))
+        r = await Agent(model, body, motion_allowed=True).run('转一下')
+        self.assertEqual(r['reason'], 'motion_unverified')
+        self.assertEqual(body.stops, 1)
 
     async def test_wrong_frame_time_and_forged_evidence_are_rejected(self):
         body = FakeBody()
         body.old_frame = True
-        m = ScriptedModel(call('observe'), call('finish', status='completed', summary='成功', evidence_ids=['f1']),
-                          call('finish', status='not_confirmed', summary='无观测', evidence_ids=[]))
+        m = ScriptedModel(call('look'), speech('成功', 'f1'), speech('未取得观测'))
         a = Agent(m, body)
-        self.assertEqual((await a.run('拍摄'))['status'], 'not_confirmed')
-        self.assertEqual(m.requests[1][0]['last_tool']['status'], 'rejected')
-        self.assertEqual(m.requests[2][0]['last_tool']['reason'], 'missing or unknown evidence')
+        self.assertEqual((await a.run('拍摄'))['summary'], '未取得观测')
+        self.assertEqual(m.requests[1][0]['tool_steps'][-1]['tool_result']['status'], 'rejected')
+        self.assertEqual(m.requests[2][0]['tool_steps'][-1]['tool_result']['reason'], 'unknown evidence')
 
-    async def test_pose_change_disables_motion_and_real_body_never_calls_model(self):
+    async def test_pose_change_rechecks_motion_authorization(self):
         body = FakeBody()
 
-        def turn(_):
+        def revoke(_):
             body.current = replace(body.current, action_authorized=False, pose_valid=False,
                                    mode='failsafe', position_hold_confirmed=False)
-            return call('look', yaw_delta_deg=20)
+            return call('turn', yaw_delta_deg=20)
 
-        m = ScriptedModel(turn, call('finish', status='not_confirmed', summary='无定位', evidence_ids=[]))
-        r = await Agent(m, body).run('转向')
-        self.assertEqual(r['status'], 'not_confirmed')
+        m = ScriptedModel(revoke, speech('无定位'))
+        r = await Agent(m, body, motion_allowed=True).run('转向')
+        self.assertEqual(r['status'], 'spoken')
         self.assertEqual(r['body']['mode'], 'failsafe')
         self.assertEqual(body.turns, [])
-        body.current = replace(body.current, simulation=False)
-        m = ScriptedModel()
-        r = await Agent(m, body).run('查看')
-        self.assertEqual(r['reason'], 'not_simulation')
-        self.assertEqual(m.requests, [])
 
-    async def test_ask_user_then_resume_same_task(self):
-        m = ScriptedModel(call('ask_user', question='哪一个货架？'), call('get_state'),
-                          call('finish', status='completed', summary='已读取状态', evidence_ids=['c2']))
-        a = Agent(m, FakeBody())
-        waiting = await a.run('查看它')
-        self.assertEqual(waiting['status'], 'waiting')
-        result = await a.resume(waiting['task_id'], '先读自身状态')
-        self.assertEqual(result['status'], 'completed')
-        self.assertEqual(result['task_id'], waiting['task_id'])
-        self.assertEqual(m.requests[1][0]['user_answers'], ['先读自身状态'])
+    async def test_cli_pipe_processes_each_turn_and_marks_proxy(self):
+        output, audit = StringIO(), StringIO()
+        a = Agent(ScriptedModel(speech('哪个位置？'), speech('收到。')), FakeBody(), audit=audit)
+        await interact(a, StringIO('查看它\n左边\n'), output, input_source='proxy')
+        replies = [json.loads(row) for row in output.getvalue().splitlines()]
+        self.assertEqual([r['summary'] for r in replies], ['哪个位置？', '收到。'])
+        self.assertEqual(replies[0]['session_id'], replies[1]['session_id'])
+        events = [json.loads(row) for row in audit.getvalue().splitlines()]
+        self.assertEqual([e['input_source'] for e in events if e['event'] == 'task_started'], ['proxy', 'proxy'])
