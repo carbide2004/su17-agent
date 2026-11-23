@@ -27,7 +27,7 @@ class Model(Protocol):
 class Limits:
     model_calls: int = 36
     task_seconds: float = 900.
-    model_seconds: float = 60.
+    model_seconds: float = 120.
     body_seconds: float = 20.
     action_seconds: float = 45.
 
