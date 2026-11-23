@@ -38,10 +38,8 @@ uuid=${uuid// /}; free=${free// /}; util=${util// /}
 [[ $uuid == GPU-* && $util == 0 && $free =~ ^[0-9]+$ && $free -ge 30720 ]]
 umask 077
 # Other users on the server can also reach its loopback interface.
+# The existing model environment is an input, not a run output directory.
 key="$run/api-key"
-if [[ ! -e $key && ! -L $key ]]; then
-    (set -o noclobber; "$run/venv/bin/python" -c 'import secrets; print(secrets.token_urlsafe(32))' > "$key")
-fi
 [[ -f $key && -O $key && ! -L $key && $(stat -c '%a' "$key") == 600 ]]
 IFS= read -r VLLM_API_KEY < "$key"
 [[ $VLLM_API_KEY =~ ^[a-zA-Z0-9_-]{43}$ ]]
@@ -82,4 +80,4 @@ exec "${affinity[@]}" timeout --signal=INT --kill-after=15s 2700s "$run/venv/bin
     --limit-mm-per-prompt '{"image":1,"video":0}' \
     --chat-template "$model/chat_template.jinja" \
     --enable-auto-tool-choice --tool-call-parser qwen3_coder --reasoning-parser qwen3 \
-    > "$run/vllm-$port.log" 2>&1
+    > "$cache_run/vllm-$port.log" 2>&1
