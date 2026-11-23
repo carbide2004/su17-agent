@@ -101,6 +101,20 @@ class QwenClientTests(unittest.TestCase):
         self.wire(http_response(completion(SPEAK)))
         self.assertEqual(self.decide(tools=[]), SPEAK)
 
+    def test_private_reasoning_precedes_action_and_is_not_returned(self):
+        client = QwenClient('http://localhost:8000', 'local-qwen', enable_thinking=False,
+                            action_reasoning=True)
+        sock = self.wire(http_response(completion({'reasoning': '先拍当前视角。', **LOOK})))
+        self.assertEqual(self.decide(client=client), LOOK)
+        request = sock.request()[2]
+        for branch in request['structured_outputs']['json']['anyOf']:
+            self.assertEqual(list(branch['properties']), ['reasoning', 'name', 'arguments'])
+            self.assertEqual(branch['required'], ['reasoning', 'name', 'arguments'])
+        for action in (LOOK, {'reasoning': ' ' * 5, **LOOK}, {'reasoning': 'x' * 181, **LOOK}):
+            self.wire(http_response(completion(action)))
+            with self.assertRaises(QwenError):
+                self.decide(client=client)
+
     def test_rejects_multiple_unknown_invalid_or_truncated_actions(self):
         for action, finish_reason in (([LOOK, LOOK], 'stop'), ({**LOOK, 'name': 'turn'}, 'stop'),
                                       ({**LOOK, 'arguments': []}, 'stop'),

@@ -113,7 +113,8 @@ async def interact(runner, stream, output, *, input_source='operator', supersede
 async def run(args):
     body = SitlBody(args.exchange)
     model = QwenClient(args.endpoint, args.model, api_key=os.environ.get('SU17_QWEN_API_KEY'),
-                       enable_thinking=False if args.no_thinking else None, constrained_json=True)
+                       enable_thinking=False if args.no_thinking or args.action_reasoning else None,
+                       action_reasoning=args.action_reasoning)
     limits = Limits(task_seconds=args.task_timeout, model_seconds=args.model_timeout,
                     body_seconds=args.body_timeout, action_seconds=args.action_timeout,
                     model_calls=args.model_calls)
@@ -140,6 +141,7 @@ def main():
     p.add_argument('--endpoint', default='http://127.0.0.1:8000/v1')
     p.add_argument('--model', default='su17-qwen')
     p.add_argument('--no-thinking', action='store_true', help='Use the Qwen chat template without thinking')
+    p.add_argument('--action-reasoning', action='store_true', help='Request a private note before each constrained action')
     p.add_argument('--constrained-json', action='store_true', help='Use vLLM JSON Schema (already enabled)')
     p.add_argument('--task', help='Send one message instead of reading lines from stdin')
     p.add_argument('--input-source', choices=('operator', 'proxy'), default='operator',
