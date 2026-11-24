@@ -42,23 +42,25 @@ def advance_move_setpoint(setpoint, target, measured, elapsed):
     return tuple(p + d * (step / remaining) for p, d in zip(setpoint, delta))
 
 
-def _rays_in_path(mask, focal, center, low, high, scan_z):
-    rows, cols = np.nonzero(mask)
-    near_z = np.zeros(cols.size)
-    far_z = np.full(cols.size, scan_z)
-    # With no measured Z, a pixel can hide a surface at any positive axial
-    # distance. Its half-pixel bounds and the path must overlap on both axes
-    # at the same Z, not just at the two band depths.
-    for pixels, f, c, lo, hi in zip((cols, rows), focal, center, low, high):
+def _path_mask(shape, focal, center, low, high, scan_z):
+    """Pixels whose ray can meet the path. With no measured Z, a pixel can hide a surface at any
+    positive axial distance, so its half-pixel bounds and the path must overlap on both axes at
+    the same Z, not just at the two band depths."""
+    intervals = []
+    for size, f, c, lo, hi in zip(shape[::-1], focal, center, low, high):
+        pixels = np.arange(size)
+        near, far = np.zeros(size), np.full(size, scan_z)
         # A pixel edge yields slope * Z <= limit for each side of the path.
         for slope, limit in ((pixels - c - .5, f * hi), (c - pixels - .5, -f * lo)):
             positive, negative = slope > 0., slope < 0.
-            far_z[positive] = np.minimum(far_z[positive], limit / slope[positive])
-            near_z[negative] = np.maximum(near_z[negative], limit / slope[negative])
+            far[positive] = np.minimum(far[positive], limit / slope[positive])
+            near[negative] = np.maximum(near[negative], limit / slope[negative])
             if limit < 0.:
-                far_z[slope == 0.] = 0.
-    intersects = (far_z > 0.) & (near_z <= far_z)
-    return rows[intersects], cols[intersects]
+                far[slope == 0.] = 0.
+        intervals.append((near, far))
+    (near_x, far_x), (near_y, far_y) = intervals
+    far = np.minimum(far_x[None, :], far_y[:, None])
+    return (far > 0.) & (np.maximum(near_x[None, :], near_y[:, None]) <= far)
 
 
 def forward_clear(depth, intrinsics, local_from_camera, position, target, *, exposure_position):
@@ -138,10 +140,11 @@ def forward_clear(depth, intrinsics, local_from_camera, position, target, *, exp
     inside = (low[0] <= near_x) & (near_x <= high[0]) & (low[1] <= near_y) & (near_y <= high[1])
     if np.any(inside):
         return False, dict(check, reason='near return intersects forward path', nearest_m=float(near_z[inside].min()))
-    path = (fx, fy), (cx, cy), low, high, scan_z
-    rows, cols = _rays_in_path(outside & unknown_mask, *path)
+    if np.any(outside & unknown_mask):
+        outside &= _path_mask(depth.shape, (fx, fy), (cx, cy), low, high, scan_z)
+    rows, cols = np.nonzero(outside & unknown_mask)
     if rows.size:
-        total = _rays_in_path(outside, *path)[0].size
+        total = np.count_nonzero(outside)
         check['outside'] = dict(unknown_pixels=int(rows.size), total_pixels=int(total),
                                 first_unknown_px=[int(cols[0]), int(rows[0])])
         if rows.size > MAX_OUTSIDE_UNKNOWN * total:
