@@ -18,8 +18,8 @@ from scipy.spatial.transform import Rotation
 
 from isaac_px4_sitl import add_hooks, landing_trigger
 from sitl_mailbox import Feedback, SECOND, SitlMailbox, atomic_json
-from sitl_mid360 import ELEVATION_MAX_DEG, ELEVATION_MIN_DEG, Mid360, overhead_clear, scan_directions
 from sitl_motion import _path_mask, advance_move_setpoint, forward_clear
+from sitl_rangefinder import ORIGIN_IN_BODY_M, UpRangefinder, overhead_clear
 from sitl_yaw_link import make_link
 
 
@@ -550,12 +550,10 @@ class MotionTest(BridgeFixture, unittest.TestCase):
 class ClimbTest(BridgeFixture, unittest.TestCase):
     move_enabled = True
     overhead = None
-    WALLS = np.tile([3., 0., .5], (50, 1))
-    BOARD = np.concatenate((WALLS, [[.4, 0., .5]]))
 
     def estimate(self, stamp):
         if self.overhead is not None:
-            self.bridge.observe_lidar(stamp, self.overhead, 100, np.diag([1., -1., -1., 1.]))
+            self.bridge.observe_range(stamp, self.overhead)
         super().estimate(stamp)
 
     def up(self, meters):
@@ -567,13 +565,13 @@ class ClimbTest(BridgeFixture, unittest.TestCase):
         self.xyz = x, y, z - meters
         self.advance(70)
 
-    def test_climb_needs_lidar_then_holds_the_new_height(self):
+    def test_climb_needs_a_range_reading_then_holds_the_new_height(self):
         self.up(.4)
         self.advance(1)
         self.assertEqual(self.status()['mode'], 'checking_clearance')
-        self.assertTrue(self.bridge.wants_lidar(self.stamp))
+        self.assertTrue(self.bridge.wants_range(self.stamp))
         self.assertFalse(self.bridge.wants_depth(self.stamp))
-        self.overhead = self.WALLS
+        self.overhead = 5.
         self.arrive(.4)
         result = self.status()
         self.assertEqual((result['state'], result['mode']), ('ok', 'airborne_hold'))
@@ -583,11 +581,11 @@ class ClimbTest(BridgeFixture, unittest.TestCase):
         self.advance(1)
         self.assertAlmostEqual(self.bridge.motion.target_position[2], self.origin[2] - .4)
 
-    def test_climb_without_lidar_or_with_an_overhead_return_does_not_move(self):
-        for points, reason in ((None, 'no measurement'), (self.BOARD, 'lidar return in climb path'),
-                               (self.WALLS[:5], 'too few')):
+    def test_climb_without_a_reading_or_with_a_surface_overhead_does_not_move(self):
+        for distance, reason in ((None, 'no measurement'), (.8, 'surface above the climb path'),
+                                 (math.nan, 'no upward range reading')):
             with self.subTest(reason=reason):
-                self.overhead = points
+                self.overhead = distance
                 self.up(.4)
                 self.advance(50)
                 result = self.status()
@@ -596,13 +594,13 @@ class ClimbTest(BridgeFixture, unittest.TestCase):
                 self.assertFalse(result['motion']['commanded'])
                 self.assertEqual(result['hold_position_m'], list(self.origin))
 
-    def test_return_during_climb_brakes_and_holds_the_measured_height(self):
-        self.overhead = self.WALLS
+    def test_surface_during_climb_brakes_and_holds_the_measured_height(self):
+        self.overhead = 5.
         self.up(.5)
         self.advance(20)
         x, y, z = self.xyz
         self.xyz = x, y, z - .2
-        self.overhead = self.BOARD
+        self.overhead = .5
         self.advance(40)
         result = self.status()
         self.assertEqual((result['state'], result['mode']), ('error', 'airborne_hold'))
@@ -615,7 +613,7 @@ class ClimbTest(BridgeFixture, unittest.TestCase):
         self.up(-.3)
         self.advance(1)
         self.assertIn('not been that low', self.status()['error'])
-        self.overhead = self.WALLS
+        self.overhead = 5.
         self.up(.4)
         self.arrive(.4)
         self.overhead = None  # A descent back down the same column needs no sensor.
@@ -652,7 +650,7 @@ class ClimbTest(BridgeFixture, unittest.TestCase):
 
         async def exercise():
             client = SitlBody(self.root, poll_seconds=.001)
-            self.overhead = self.WALLS
+            self.overhead = 5.
             pending = asyncio.create_task(client.climb(action_id='a1', up_m=.4))
             await asyncio.sleep(0)
             self.arrive(.4)
@@ -662,46 +660,32 @@ class ClimbTest(BridgeFixture, unittest.TestCase):
         self.assertIsNone(receipt.stopped_reason)
         self.assertAlmostEqual(receipt.position_m[2], self.origin[2] - .4)
         self.assertGreater(len(rows), 5)
-        self.assertEqual({len(row) for row in rows}, {17})
-        self.assertEqual({row[4] for row in rows}, {'mid360'})
+        self.assertEqual({len(row) for row in rows}, {16})
+        self.assertEqual({row[4] for row in rows}, {'up_rangefinder'})
 
 
-class Mid360Test(unittest.TestCase):
-    def test_pattern_stays_in_the_field_of_view_and_does_not_repeat(self):
-        first, second = scan_directions(4000, 0), scan_directions(4000, 1)
-        np.testing.assert_allclose(np.linalg.norm(first, axis=1), 1.)
-        elevation = np.degrees(np.arcsin(first[:, 2]))
-        self.assertGreaterEqual(elevation.min(), ELEVATION_MIN_DEG)
-        self.assertLessEqual(elevation.max(), ELEVATION_MAX_DEG)
-        counts, _ = np.histogram(np.arctan2(first[:, 1], first[:, 0]), bins=36, range=(-math.pi, math.pi))
-        self.assertLess(counts.max() - counts.min(), 15)
-        self.assertGreater(np.abs(first - second).max(), .1)
-
-    def test_scan_uses_the_tilted_mount_and_masks_the_aircraft(self):
-        def floor(origin, direction, distance):
-            origins.append(origin)
-            if direction[2] >= 0.:
-                return dict(hit=direction[0] > 0., distance=5., rigidBody='/World/Iris/body')
-            return dict(hit=True, distance=origin[2] / -direction[2], rigidBody='')
-        origins = []
-        lidar = Mid360(None, '/World/Iris/body', cast=floor, rays=2000)
+class RangefinderTest(unittest.TestCase):
+    def test_beam_follows_the_tilted_body_and_ignores_the_aircraft(self):
         attitude = Rotation.from_euler('xyz', [5., -4., 70.], degrees=True)
-        points = lidar.scan((1., 2., 1.), attitude.as_quat())
-        np.testing.assert_allclose(origins[0], (1., 2., 1.) + attitude.apply(lidar.offset))
-        world = attitude.apply(points) + origins[0]
-        self.assertGreater(len(points), 100)
-        self.assertLess(np.abs(world[:, 2]).max(), .1)  # Every return lies on the floor: none is the aircraft.
-        # The FRD extrinsic describes the same point as the FLU mount.
-        np.testing.assert_allclose(lidar.body_frd_from_sensor[:3, 3], lidar.offset * (1., -1., -1.))
+        calls = []
+        answer = dict(hit=True, distance=3., rigidBody='')
+        sensor = UpRangefinder('/World/Iris/body', cast=lambda *args: calls.append(args) or answer)
+        self.assertAlmostEqual(sensor.measure((1., 2., 1.), attitude.as_quat()), 3., delta=.15)
+        self.assertEqual(len(calls), 1)
+        np.testing.assert_allclose(calls[0][0], (1., 2., 1.) + attitude.apply(ORIGIN_IN_BODY_M))
+        np.testing.assert_allclose(calls[0][1], attitude.apply((0., 0., 1.)))
+        for change in (dict(hit=False), dict(rigidBody='/World/Iris/body'), dict(distance=.0)):
+            with self.subTest(change=change):
+                answer = dict(hit=True, distance=3., rigidBody='') | change
+                self.assertTrue(math.isnan(sensor.measure((1., 2., 1.), attitude.as_quat())))
 
-    def test_flat_surface_overhead_is_seen_around_the_blind_cone(self):
-        directions = scan_directions(4000, 0)
-        up = directions[:, 2] > .02
-        for height, clear in ((.3, False), (.7, False), (.84, False), (1.2, True)):
-            with self.subTest(height=height):
-                points = directions[up] * (height / directions[up, 2])[:, None]
-                self.assertEqual(overhead_clear(points, 4000, .5)[0], clear)
+    def test_clearance_allows_for_tilt_and_margin(self):
+        for distance, upright, clear in ((1.01, 1., True), (.99, 1., False), (1.01, .95, False), (math.nan, 1., False)):
+            with self.subTest(distance=distance, upright=upright):
+                self.assertEqual(overhead_clear(distance, upright, .5)[0], clear)
 
+
+class PathMaskTest(unittest.TestCase):
     def test_path_mask_matches_the_per_pixel_definition(self):
         random = np.random.default_rng(1)
         for _ in range(30):

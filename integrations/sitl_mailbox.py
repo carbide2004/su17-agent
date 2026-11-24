@@ -17,10 +17,10 @@ import numpy as np
 from PIL import Image
 from scipy.spatial.transform import Rotation
 
-from sitl_mid360 import LIDAR_MAX_AGE_NS, LIDAR_PERIOD_NS, overhead_clear
 from sitl_motion import (DEPTH_MAX_AGE_NS, DEPTH_PERIOD_NS, DEPTH_WAIT_NS,
                          MAX_CROSS_TRACK_M, MAX_OVERSHOOT_M, MAX_SPEED_MPS, MAX_YAW_OVERSHOOT_DEG,
                          MOVE_LIMIT_M, Motion, advance_move_setpoint, angle, forward_clear)
+from sitl_rangefinder import RANGE_MAX_AGE_NS, RANGE_PERIOD_NS, overhead_clear
 
 
 SECOND = 1_000_000_000
@@ -185,7 +185,7 @@ class SitlMailbox:
         self.last_tick_wall_ns = monotonic_ns()
         self.motion = self.interrupted_motion = self.motion_error = None
         self.stop_latched = False
-        self.depth_pending = self.lidar_pending = self.depth_stamp = None
+        self.depth_pending = self.range_pending = self.depth_stamp = None
         self.depth_clear = False
         self.depth_check = None
         self.fault = None
@@ -237,7 +237,7 @@ class SitlMailbox:
         if self.motion is not None:
             values['motion'] = self.motion.receipt(self.feedback)
         sensed = [m for m in (self.motion, self.interrupted_motion and self.interrupted_motion[1]) if m]
-        if self.depth_check is not None and any(m.needs_depth or m.needs_lidar for m in sensed):
+        if self.depth_check is not None and any(m.needs_depth or m.needs_range for m in sensed):
             values['depth_check'] = self.depth_check
         if self.interrupted_motion is not None:
             ident, motion = self.interrupted_motion
@@ -249,7 +249,7 @@ class SitlMailbox:
         self.result = dict(request_id=self.current['id'], state='error' if error else 'ok', error=error, **values)
         self.current = self.exposure = self.encoding = None
         self.motion = self.interrupted_motion = self.motion_error = None
-        self.depth_pending = self.lidar_pending = None
+        self.depth_pending = self.range_pending = None
 
     def reset_settle(self):
         self.stable_since = self.last_stable_sample = None
@@ -263,7 +263,7 @@ class SitlMailbox:
         self.stop_latched = False
         self.yaw_target = self.yaw_setpoint = self.feedback.yaw_deg
         self.deadline_ns = self.stamp + 5 * SECOND
-        self.depth_pending = self.lidar_pending = None
+        self.depth_pending = self.range_pending = None
         self.reset_settle()
 
     def poll(self):
@@ -381,7 +381,7 @@ class SitlMailbox:
                                     f'can descend at most {max(0., low - d):.2f} m')
                 return
         self.climb_range = d, target[2]
-        self.prepare(Motion(self.stamp, feedback, target, feedback.yaw_deg, needs_lidar=up > 0.))
+        self.prepare(Motion(self.stamp, feedback, target, feedback.yaw_deg, needs_range=up > 0.))
         if up < 0.:
             self.begin_move()
 
@@ -391,10 +391,10 @@ class SitlMailbox:
 
     @property
     def check_max_age(self):
-        return LIDAR_MAX_AGE_NS if self.motion.needs_lidar else DEPTH_MAX_AGE_NS
+        return RANGE_MAX_AGE_NS if self.motion.needs_range else DEPTH_MAX_AGE_NS
 
     def depth_error(self):
-        name = 'overhead lidar' if self.motion.needs_lidar else 'forward depth'
+        name = 'overhead range' if self.motion.needs_range else 'forward depth'
         return name + ' check failed: ' + self.depth_check['reason']
 
     def begin_move(self):
@@ -442,7 +442,7 @@ class SitlMailbox:
                 self.brake(self.depth_error())
             return
         if self.mode == 'moving':
-            if ((motion.needs_depth or motion.needs_lidar)
+            if ((motion.needs_depth or motion.needs_range)
                     and (not self.depth_clear or not 0 <= self.stamp - self.depth_stamp <= self.check_max_age)):
                 if self.depth_clear:
                     self.mark_stale()
@@ -561,13 +561,13 @@ class SitlMailbox:
                 and (self.depth_stamp is None or stamp - self.depth_stamp >= DEPTH_PERIOD_NS)
                 and (self.depth_pending is None or stamp - self.depth_pending[0] > DEPTH_MAX_AGE_NS))
 
-    def wants_lidar(self, stamp):
-        return (self.mode in ('checking_clearance', 'moving') and self.motion.needs_lidar
-                and (self.depth_stamp is None or stamp - self.depth_stamp >= LIDAR_PERIOD_NS)
-                and (self.lidar_pending is None or stamp - self.lidar_pending[0] > LIDAR_MAX_AGE_NS))
+    def wants_range(self, stamp):
+        return (self.mode in ('checking_clearance', 'moving') and self.motion.needs_range
+                and (self.depth_stamp is None or stamp - self.depth_stamp >= RANGE_PERIOD_NS)
+                and (self.range_pending is None or stamp - self.range_pending[0] > RANGE_MAX_AGE_NS))
 
-    def observe_lidar(self, stamp, points, rays, body_from_sensor):
-        self.lidar_pending = stamp, points, rays, body_from_sensor
+    def observe_range(self, stamp, distance):
+        self.range_pending = stamp, distance
 
     def record_check(self):
         if self.check_log is not None and self.current is not None:
@@ -576,10 +576,10 @@ class SitlMailbox:
             bands = check.get('bands', {})
             self.check_log.writerow([
                 check['stamp_ns'], self.stamp, self.current['id'], self.mode,
-                'mid360' if self.motion.needs_lidar else 'depth', int(self.depth_clear), check['reason'],
+                'up_rangefinder' if self.motion.needs_range else 'depth', int(self.depth_clear), check['reason'],
                 check.get('nearest_m', ''), *self.feedback.position, check.get('image_unknown_pixels', ''),
                 sum(b['unknown_pixels'] for b in bands.values()), sum(b['total_pixels'] for b in bands.values()),
-                outside.get('unknown_pixels', 0), outside.get('total_pixels', ''), check.get('returns', '')])
+                outside.get('unknown_pixels', 0), outside.get('total_pixels', '')])
 
     def observe_depth(self, stamp, depth, intrinsics, body_from_camera):
         self.depth_pending = stamp, depth, intrinsics, body_from_camera
@@ -613,15 +613,14 @@ class SitlMailbox:
                                                     self.motion.target_position, exposure_position=aligned_body[:3, 3])
             self.depth_check = dict(check, stamp_ns=stamp)
             self.record_check()
-        if self.lidar_pending is not None and stamp == self.lidar_pending[0] and self.motion is not None:
-            _, points, rays, body_from_sensor = self.lidar_pending
-            self.lidar_pending = None
+        if self.range_pending is not None and stamp == self.range_pending[0] and self.motion is not None:
+            _, distance = self.range_pending
+            self.range_pending = None
             self.depth_stamp = stamp
-            transform = self.alignment.local_from_vio @ body_in_vio @ body_from_sensor
-            # Level axes at the sensor: rotate out of the body, then flip NED down to up.
-            level = points @ transform[:3, :3].T * (1., 1., -1.)
+            # The beam is body up. Its vertical part is the tilt of the body down axis.
+            upright = (self.alignment.local_from_vio @ body_in_vio)[2, 2]
             remaining = max(0., self.feedback.position[2] - self.motion.target_position[2])
-            self.depth_clear, check = overhead_clear(level, rays, remaining)
+            self.depth_clear, check = overhead_clear(distance, upright, remaining)
             self.depth_check = dict(check, stamp_ns=stamp)
             self.record_check()
         if self.exposure is None or stamp != self.exposure[0]:

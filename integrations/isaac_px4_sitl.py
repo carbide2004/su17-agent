@@ -10,7 +10,7 @@ from time import monotonic_ns
 
 from sitl_color import ColorCamera
 from sitl_mailbox import SitlMailbox
-from sitl_mid360 import Mid360
+from sitl_rangefinder import UpRangefinder
 
 
 LANDING_RESERVE_S = 8
@@ -39,7 +39,7 @@ def add_hooks(legacy, bridge, motion_class):
 
     hook('    demo = None\n',
          '    color = ColorCamera(stage, BODY, cleanup)\n'
-         '    mid360 = Mid360(stage, BODY, asset=args.lidar_asset) if bridge.move_enabled else None\n'
+         '    up_range = UpRangefinder(BODY) if bridge.move_enabled else None\n'
          '    demo = None\n')
     hook('    if args.translate:\n        from vio_sitl_motion import LocalPositionTest\n\n'
          '        motion_test = LocalPositionTest(cleanup, mavutil.mavlink, args.instance)\n',
@@ -64,7 +64,7 @@ def add_hooks(legacy, bridge, motion_class):
          '    bridge.check_log = csv.writer(cleanup.enter_context((root / "clearance-checks.csv").open("x", newline="", encoding="utf-8")))\n'
          '    bridge.check_log.writerow(["measured_ns", "stamp_ns", "request_id", "mode", "sensor", "clear", "reason", "nearest_m",\n'
          '                               "x_n_m", "y_e_m", "z_d_m", "image_unknown", "band_unknown", "band_total",\n'
-         '                               "outside_unknown", "outside_total", "lidar_returns"])\n'
+         '                               "outside_unknown", "outside_total"])\n'
          '    last_feedback_sample = None\n'
          '    ready_seen = False\n'
          '    landing_reason = landing_step = None\n')
@@ -100,10 +100,9 @@ def add_hooks(legacy, bridge, motion_class):
          '            finally:\n'
          '                if need_capture or need_depth:\n'
          '                    color.enable(False)\n'
-         '            if mid360 is not None and bridge.wants_lidar(t):\n'
-         '                # Simulated truth places the rays. Only sensor-frame points leave this call.\n'
-         '                bridge.observe_lidar(t, mid360.scan(vehicle.state.position, vehicle.state.attitude),\n'
-         '                                     mid360.rays, mid360.body_frd_from_sensor)\n')
+         '            if up_range is not None and bridge.wants_range(t):\n'
+         '                # Simulated truth places the ray. Only the measured distance leaves this call.\n'
+         '                bridge.observe_range(t, up_range.measure(vehicle.state.position, vehicle.state.attitude))\n')
     hook('        if i % 5 == 0:\n            truth.writerow([link._current_utime, *xyz, int(link.armed)])\n'
          '        # Test truth is only logged and used to end the test if it leaves the\n'
          '        # test volume. It does not set the flight target or feed either estimator.\n',
@@ -186,7 +185,7 @@ def add_hooks(legacy, bridge, motion_class):
             return self.agent_pose
 
     namespace = dict(vars(legacy), bridge=bridge, YawHoldLink=motion_class,
-                     ColorCamera=ColorCamera, Mid360=Mid360, SitlVisionOdometry=VisionAdapter,
+                     ColorCamera=ColorCamera, UpRangefinder=UpRangefinder, SitlVisionOdometry=VisionAdapter,
                      landing_trigger=landing_trigger, LANDING_GRACE_S=LANDING_GRACE_S)
     exec(compile(source, legacy.__file__ + " [SU17 Agent hooks]", "exec"), namespace)
     return namespace["run"]
@@ -205,7 +204,6 @@ def main():
     parser.add_argument("--gpu", type=int, required=True)
     parser.add_argument("--instance", type=int, required=True)
     parser.add_argument("--enable-move-body", action="store_true", help="Enable forward and vertical movement in SITL only")
-    parser.add_argument("--lidar-asset", type=Path, help="Optional Mid-360 USD to display on the aircraft")
     args, kit = parser.parse_known_args()
     if not (45 <= args.seconds <= 900 and 10 <= args.instance <= 50 and 0 <= args.gpu < 8):
         parser.error("require --seconds 45–900, --instance 10–50 and --gpu 0–7")
@@ -229,8 +227,6 @@ def main():
     from vio_sitl_motion import LocalPositionTest
 
     args.output = output
-    if args.lidar_asset is not None:
-        args.lidar_asset = args.lidar_asset.resolve(strict=True)
     args.flight = args.hover = True
     args.translate = args.record_demo = False
     for name in ("scene", "asset", "experience", "px4", "basalt_stream", "basalt_template", "basalt_config"):

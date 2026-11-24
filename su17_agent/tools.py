@@ -92,7 +92,7 @@ TOOLS = (
           ("yaw_delta_deg",)),
     _tool("forward", "沿当前航向水平前进，单位为米，单次 0.02–0.50。前方深度不明或有障碍时会被拒绝或中途刹停，实际走了多少看 actual_forward_m。动过就自动拍新图。",
           {"distance_m": {"type": "number", "minimum": MOVE_MIN_M, "maximum": MOVE_LIMIT_M}}, ("distance_m",)),
-    _tool("climb", "原地垂直升降，单位为米，上升为正、下降为负，单次幅度 0.02–0.50。上升由激光雷达检查，看不到正上方的小物体；"
+    _tool("climb", "原地垂直升降，单位为米，上升为正、下降为负，单次幅度 0.02–0.50。上升只由一个朝上的单点测距仪检查，旁边的物体看不到；"
           "下面没有传感器，只能降回本次飞行在这里到过的高度。可能被拒绝或中途刹停，实际升降看 actual_up_m。动过就自动拍新图。",
           {"up_m": {"type": "number", "minimum": -MOVE_LIMIT_M, "maximum": MOVE_LIMIT_M}}, ("up_m",)),
     _tool("hover", "停止运动，等飞控确认在当前位置悬停；不降落。"),

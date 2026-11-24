@@ -89,21 +89,17 @@
 | `MAX_BAND_UNKNOWN` | 0.1% | 每条检查带内未知像素超过此比例才拒绝。 |
 | `MAX_OUTSIDE_UNKNOWN` | 5% | 带外、射线可能碰到路径的像素里，未知的超过此比例才拒绝。 |
 
-## 升降与 Mid360（`sitl_mailbox.py`、`sitl_mid360.py`）
+## 升降与朝上测距仪（`sitl_mailbox.py`、`sitl_rangefinder.py`）
 
 | 参数 | 值 | 说明 |
 | --- | --- | --- |
 | 单次升降 | 0.02–0.50 m | 与前进共用 `MOVE_LIMIT_M`、`MOVE_MIN_M`。 |
 | `MAX_HEIGHT_M` | 4.5 m | 离起飞点的机体高度上限。 |
 | `TRACK_RADIUS_M` / `TRACK_STEP_M` | 0.25 / 0.05 m | 下降允许的水平范围；轨迹采样间隔和高度容差。 |
-| `LIDAR_PERIOD_NS` / `LIDAR_MAX_AGE_NS` | 100 / 300 ms | 扫描间隔；过期即刹停。 |
-| `CLIMB_RADIUS_M` | 0.45 m | 头顶检查的最小半径。 |
-| `CLIMB_BELOW_M` / `CLIMB_MARGIN_M` | 0.30 / 0.35 m | 检查范围向下、向上多留的余量。 |
-| `BLIND_RING_M` | 0.15 m | 盲锥外圈宽度。 |
-| `MIN_RETURN_FRACTION` | 20% | 有效回波太少即拒绝。 |
-| 视场 / 量程 / 测距噪声 | −7°～52° / 0.1–40 m / 2 cm | Livox 公布值。 |
-| `RAYS_PER_SCAN` | 4000 | 实机每帧约 20000 点。 |
-| `BASE_IN_BODY_M` / `ORIGIN_ABOVE_BASE_M` | (−0.05, 0, 0.215) / 0.047 m | 假设的安装位置和点云原点高度。 |
+| `RANGE_PERIOD_NS` / `RANGE_MAX_AGE_NS` | 80 / 220 ms | 测距间隔；过期即刹停。 |
+| `CLIMB_MARGIN_M` | 0.50 m | 头顶净空要超过剩余升高量加此值。 |
+| 量程 / 噪声 | 0.1–12 m / 3 cm | 名义值，没有对应具体型号。 |
+| `ORIGIN_IN_BODY_M` | (−0.05, 0, 0.215) m | 假设的安装位置。 |
 
 ## 反馈、时限与就绪
 
