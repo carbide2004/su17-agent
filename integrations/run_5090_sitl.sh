@@ -6,8 +6,8 @@ if [[ ${1:-} == --allow-light-load ]]; then
     shared=1
     shift
 fi
-if [[ $# != 4 && ! ( $# == 5 && $5 == --move ) ]]; then
-    printf 'Usage: %s [--allow-light-load] PRIVATE_RUN GPU PX4_INSTANCE SIM_SECONDS [--move]\n' "$0" >&2
+if [[ $# != 4 && ! ( $# == 5 && $5 == --move ) && ! ( $# == 6 && $5 == --move && $6 == --record ) ]]; then
+    printf 'Usage: %s [--allow-light-load] PRIVATE_RUN GPU PX4_INSTANCE SIM_SECONDS [--move [--record]]\n' "$0" >&2
     exit 2
 fi
 [[ $(id -un) == haowen ]]
@@ -25,8 +25,11 @@ instance=$3
 seconds=$4
 shift 4
 movement=()
-if [[ $# == 1 ]]; then
+if [[ $# -ge 1 ]]; then
     movement=(--enable-move-body)
+fi
+if [[ $# == 2 ]]; then
+    movement+=(--record-demo)
 fi
 [[ $gpu =~ ^[0-7]$ && $instance =~ ^([1-4][0-9]|50)$ && $seconds =~ ^[0-9]{2,3}$ ]]
 [[ ! -e /tmp/px4_lock-$instance && ! -L /tmp/px4_lock-$instance && ! -e /tmp/px4-sock-$instance && ! -L /tmp/px4-sock-$instance ]]
