@@ -23,7 +23,7 @@ bash integrations/run_5090_sitl.sh "$run" "$gpu" "$instance" 120 --move
 - 上升单次 0.02–0.50 m，离起飞点最高 4.5 m，需要朝上单点测距仪的新读数（不超过 220 ms），且净空大于剩余升高量加 0.50 m。下降同理，用朝下的测距仪，余量 0.60 m（从传感器算）。途中变化即刹停，没有读数也拒绝。**两个测距仪各只测一条线，旋翼上下方和旁边的物体会漏掉**。
 - 测距仪各用一条 PhysX 射线模拟（`sitl_rangefinder.py`），打的是碰撞体而不是渲染表面。仿真真值只用来放射线，判断用 Basalt 姿态修正倾斜。安装位置、量程 0.1–12 m 和噪声 3 cm 是名义值。
 - 每次前方深度和头顶检查写入 `test/clearance-checks.csv`。
-- 起飞高度参数由桥接在本次启动脚本里改为 2.0 m（`sitl_yaw_link.py` 的 `TAKEOFF_ALT_M`），`tools/` 仍是 1.2 m。实际悬停会低一些：参数 1.2 m 时在线实测为 1.01–1.04 m。2.0 m 尚未在线飞过。
+- 起飞高度参数由桥接在本次启动脚本里改为 2.0 m（`sitl_yaw_link.py` 的 `TAKEOFF_ALT_M`），`tools/` 仍是 1.2 m。实际悬停会低一些：参数 1.2 m 时在线实测为 1.01–1.04 m，2.0 m 时为 1.86 m。
 - 动作刹停后，`error` 回执带实测 `motion`，其中 `commanded` 表示是否已向目标发过指令。工具把已动的报为 `stopped_early`（实际位移、原因、新图），没动的报为 `rejected`（不拍新图）。刹停后的回执不完整时仍按未验证动作处理，请求停止。
 - `capture` 返回同帧 RGB-D 和 Basalt 位姿。深度单位为米，按 D435i Color 光学 Z 轴测量，行优先小端 float32，无效样本用 NaN。将相机坐标变换到 PX4 NED 时使用 Basalt 位姿、固定安装外参及启动时的两估计系对齐，不取仿真机体真值。捕获回执给出 `frame` 的标定、时间戳和 `pose_epoch`。
 - `request.json` 原子更新，一次一个请求，`status.json` 按 `request_id` 返回 `pending`、`ok` 或 `error`。`stop` 可以打断旧请求；飞控低速稳定后才锁到实际停下的位置。`yaw`、`move_body` 和 `stop` 的成功回执记录 PX4 实测终点和 `finished_ns`，目标与测量分开。动作限期和稳定窗口按仿真时间算，通信或时钟停滞按墙钟算。

@@ -21,7 +21,7 @@ from .tools import (MOTION_METRICS, ActionReceipt, BodyState, Rejected, Unverifi
 _SECOND = 1_000_000_000
 # Leave time for the bridge's motion deadline followed by measured braking/hold.
 _SIM_TIMEOUT_NS = {'capture': 5 * _SECOND, 'yaw': 16 * _SECOND,
-                   'move_body': 12 * _SECOND, 'climb': 12 * _SECOND, 'stop': 6 * _SECOND}
+                   'move_body': 16 * _SECOND, 'climb': 16 * _SECOND, 'stop': 6 * _SECOND}
 
 
 class _BridgeRejection(Rejected):

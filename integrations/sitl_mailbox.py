@@ -293,7 +293,7 @@ class SitlMailbox:
         if 'pose_epoch' in req and req['pose_epoch'] != self.epoch:
             self.complete(error='stale SITL pose epoch')
             return
-        self.deadline_ns = self.stamp + (4 if operation == 'capture' else 6 if operation in ('move_body', 'climb') else 5) * SECOND
+        self.deadline_ns = self.stamp + (4 if operation == 'capture' else 9 if operation in ('move_body', 'climb') else 5) * SECOND
         if operation == 'capture':
             after = req['after_ns']
             if type(after) is not int or not 0 <= after <= self.stamp:
