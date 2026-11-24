@@ -120,7 +120,7 @@ def forward_clear(depth, intrinsics, local_from_camera, position, target, *, exp
             if failure is None:
                 failure = dict(reason='unknown pixels in forward band', band=name, unknown_pixels=count)
         elif failure is None and np.any(depth[region] <= threshold):
-            failure = dict(reason='near return in forward band', band=name)
+            failure = dict(reason='near return in forward band', band=name, nearest_m=float(depth[region].min()))
     if failure is not None:
         return False, dict(check, **failure)
 
@@ -128,8 +128,9 @@ def forward_clear(depth, intrinsics, local_from_camera, position, target, *, exp
     nearby_y, nearby_x = np.nonzero(~unknown_mask & (depth <= scan_z))
     near_z = depth[nearby_y, nearby_x]
     near_x, near_y = (nearby_x - cx) / fx * near_z, (nearby_y - cy) / fy * near_z
-    if np.any((low[0] <= near_x) & (near_x <= high[0]) & (low[1] <= near_y) & (near_y <= high[1])):
-        return False, dict(check, reason='near return intersects forward path')
+    inside = (low[0] <= near_x) & (near_x <= high[0]) & (low[1] <= near_y) & (near_y <= high[1])
+    if np.any(inside):
+        return False, dict(check, reason='near return intersects forward path', nearest_m=float(near_z[inside].min()))
     if check['image_unknown_pixels']:
         rows, cols = _unknown_rays_in_path(unknown_mask, (fx, fy), (cx, cy), low, high, scan_z)
         if rows.size:
@@ -145,6 +146,7 @@ class Motion:
     target_position: tuple[float, float, float] | None
     target_yaw: float
     needs_depth: bool = False
+    commanded: bool = False  # Whether any setpoint was sent toward the target.
     last_position: tuple[float, float, float] | None = None
     last_position_stamp: int = -1
     last_attitude_stamp: int = -1
@@ -180,7 +182,7 @@ class Motion:
             self.peak_yaw_overshoot_deg = max(self.peak_yaw_overshoot_deg, overshoot)
 
     def receipt(self, feedback):
-        return dict(started_ns=self.started_ns, start_position_m=self.start.position,
+        return dict(started_ns=self.started_ns, commanded=self.commanded, start_position_m=self.start.position,
                     target_position_m=self.target_position, end_position_m=feedback.position if feedback else None,
                     start_yaw_deg=self.start.yaw_deg, target_yaw_deg=self.target_yaw,
                     end_yaw_deg=feedback.yaw_deg if feedback else None, travel_m=self.travel_m,

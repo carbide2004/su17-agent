@@ -56,6 +56,10 @@ class ActionReceipt:
     start_heading_deg: float | None = None
     target_heading_deg: float | None = None
     metrics: dict[str, float] | None = None
+    # Set when the bridge braked to a confirmed hold before confirming the target.
+    stopped_reason: str | None = None
+    commanded: bool = True
+    depth_check: dict | None = None
 
 
 class Body(Protocol):
@@ -84,7 +88,7 @@ TOOLS = (
     _tool("turn", "原地转向，单位为度，右转为正，单次 ±170 以内。相机水平视野约 69 度。完成后自动拍新图。",
           {"yaw_delta_deg": {"type": "number", "minimum": -TURN_LIMIT_DEG, "maximum": TURN_LIMIT_DEG}},
           ("yaw_delta_deg",)),
-    _tool("forward", "沿当前航向水平前进，单位为米，单次 0.02–0.50。前方深度不明或有障碍时会被拒绝。完成后自动拍新图。",
+    _tool("forward", "沿当前航向水平前进，单位为米，单次 0.02–0.50。前方深度不明或有障碍时会被拒绝或中途刹停，实际走了多少看 actual_forward_m。动过就自动拍新图。",
           {"distance_m": {"type": "number", "minimum": MOVE_MIN_M, "maximum": MOVE_LIMIT_M}}, ("distance_m",)),
     _tool("hover", "停止运动，等飞控确认在当前位置悬停；不降落。"),
 )
@@ -274,6 +278,8 @@ class ToolExecutor:
                             hint='缩小框，只保留一小块深度连续的实心表面。'), None
         if name in MOTIONS:
             result = await self._motion(session, call_id, name, args, run, emit, motion_allowed)
+            if result['status'] == 'rejected':
+                return result, None  # Nothing moved, so the model already has this view.
             try:
                 photo, image = await self._look(session, call_id, run, emit)
             except Rejected as exc:
@@ -334,9 +340,10 @@ class ToolExecutor:
                 or not finite_number(receipt.start_heading_deg) or not finite_number(receipt.target_heading_deg)
                 or math.dist(s.position_m, receipt.start_position_m) > .25
                 or abs(angle(s.heading_deg - receipt.start_heading_deg)) > 5.
-                or math.dist(receipt.position_m, receipt.target_position_m) > endpoint_tolerance(
-                    operation, receipt.start_position_m, receipt.target_position_m)
-                or abs(angle(receipt.heading_deg - receipt.target_heading_deg)) > 5.):
+                or receipt.stopped_reason is None and (
+                    math.dist(receipt.position_m, receipt.target_position_m) > endpoint_tolerance(
+                        operation, receipt.start_position_m, receipt.target_position_m)
+                    or abs(angle(receipt.heading_deg - receipt.target_heading_deg)) > 5.)):
             raise UnverifiedMotion(f'PX4 did not confirm actual {name} completion')
         if move:
             target_matches = forward_target_matches(receipt, **displacement)
@@ -352,6 +359,9 @@ class ToolExecutor:
                       target_heading_deg=receipt.target_heading_deg, initial_position_m=receipt.start_position_m,
                       target_position_m=receipt.target_position_m, position_m=receipt.position_m,
                       metrics=deepcopy(receipt.metrics))
+        if receipt.stopped_reason is not None:
+            result.update(status='stopped_early' if receipt.commanded else 'rejected',
+                          reason=receipt.stopped_reason, depth_check=deepcopy(receipt.depth_check))
         if move:
             result.update(requested_forward_m=displacement['front_m'], actual_forward_m=forward_displacement(
                 receipt.start_position_m, receipt.position_m, receipt.start_heading_deg))

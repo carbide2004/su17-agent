@@ -123,6 +123,34 @@ class TestAgent(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result['status'], 'spoken')
         self.assertEqual(body.current.position_m, (.3, 0., 1.))
 
+    async def test_early_stop_reports_measured_distance_reason_and_a_new_photo(self):
+        for commanded, status in ((True, 'stopped_early'), (False, 'rejected')):
+            with self.subTest(commanded=commanded):
+                body = FakeBody()
+                body.current = replace(body.current, translation_authorized=True)
+                reached = .25 if commanded else 0.
+
+                async def move(*, action_id, front_m):
+                    old = body.current
+                    end = move_target(old.position_m, old.heading_deg, reached)
+                    target = move_target(old.position_m, old.heading_deg, front_m)
+                    body.current = replace(old, position_m=end, stamp_ns=old.stamp_ns+10)
+                    return ActionReceipt(action_id, body.current.stamp_ns, old.heading_deg, True, end, old.pose_epoch,
+                                         'move-request', 'move', old.position_m, target, old.heading_deg,
+                                         old.heading_deg, stopped_reason='near return', commanded=commanded,
+                                         depth_check=dict(nearest_m=.6))
+
+                body.move, report = move, StringIO()
+                m = ScriptedModel(call('forward', distance_m=.5), speech('停了。'))
+                result = await Agent(m, body, motion_allowed=True, audit=report).run('往前')
+                self.assertEqual(result['status'], 'spoken')
+                self.assertEqual(body.stops, 0)
+                self.assertIn(f'"status":"{status}"', m.said(1))
+                self.assertIn('near return', m.said(1))
+                self.assertIn(f'"actual_forward_m":{reached}', m.said(1))
+                self.assertEqual(body.frames, int(commanded))
+                self.assertIn('nearest_m', report.getvalue())
+
     async def test_invalid_reply_is_explained_and_retried_but_not_forever(self):
         def truncated():
             raise BadReply('回复太长被截断')

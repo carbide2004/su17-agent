@@ -459,8 +459,44 @@ class MotionTest(BridgeFixture, unittest.TestCase):
         self.advance(16)
         result = self.status()
         self.assertEqual(result['request_id'], ident)
-        self.assertIn('depth', result['error'])
+        self.assertIn('outside freshness window', result['error'])
+        self.assertGreater(result['depth_check']['age_ns'], 220_000_000)
+        self.assertTrue(result['motion']['commanded'])
         self.assertTrue(result['position_hold_confirmed'])
+
+    def test_client_reports_where_a_blocked_forward_stopped(self):
+        async def exercise():
+            client = SitlBody(self.root, poll_seconds=.001)
+            before = self.xyz
+            self.clear_ahead = True
+            pending = asyncio.create_task(client.move(action_id='a1', front_m=.5))
+            await asyncio.sleep(0)
+            self.advance(8)
+            self.clear_ahead = False
+            self.xyz = self.ahead(.25)
+            self.depth(.6)
+            self.estimate(self.stamp)
+            self.advance(20)
+            return before, await asyncio.wait_for(pending, timeout=2.)
+        before, receipt = asyncio.run(exercise())
+        self.assertIn('near return', receipt.stopped_reason)
+        self.assertTrue(receipt.commanded)
+        self.assertAlmostEqual(math.dist(before, receipt.position_m), .25)
+        self.assertAlmostEqual(receipt.depth_check['nearest_m'], .6, places=5)
+
+    def test_client_reports_a_forward_that_was_never_commanded(self):
+        async def exercise():
+            client = SitlBody(self.root, poll_seconds=.001)
+            pending = asyncio.create_task(client.move(action_id='a1', front_m=.5))
+            await asyncio.sleep(0)
+            self.advance(1)
+            self.depth(.6)
+            self.estimate(self.stamp)
+            self.advance(20)
+            return await asyncio.wait_for(pending, timeout=2.)
+        receipt = asyncio.run(exercise())
+        self.assertFalse(receipt.commanded)
+        self.assertEqual(receipt.position_m, self.origin)
 
     def test_unknown_or_obstructed_depth_never_commands_translation(self):
         for value in (np.nan, .6):

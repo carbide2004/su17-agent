@@ -311,7 +311,7 @@ class SitlMailbox:
             self.complete(error='yaw target exceeds allowed step')
             return
         self.yaw_target = angle(yaw)
-        self.motion = Motion(self.stamp, feedback, self.position_target, self.yaw_target)
+        self.motion = Motion(self.stamp, feedback, self.position_target, self.yaw_target, commanded=True)
         self.motion.sample(feedback)
         self.deadline_ns = self.stamp + int((4. + abs(angle(yaw - feedback.yaw_deg)) / 30.) * SECOND)
         self.mode = 'turning'
@@ -341,7 +341,15 @@ class SitlMailbox:
         self.yaw_target = self.yaw_setpoint = feedback.yaw_deg
         self.mode = 'checking_depth'
 
+    def mark_stale(self):
+        self.depth_check = dict(self.depth_check, reason='matched depth outside freshness window',
+                                age_ns=self.stamp - self.depth_stamp)
+
+    def depth_error(self):
+        return 'forward depth check failed: ' + self.depth_check['reason']
+
     def begin_move(self):
+        self.motion.commanded = True
         self.position_target = self.motion.target_position
         self.mode = 'moving'
 
@@ -378,14 +386,14 @@ class SitlMailbox:
                 if self.depth_check is None:
                     self.depth_check = dict(reason='no depth matched its exposure pose')
                 elif self.depth_clear:
-                    self.depth_check = dict(self.depth_check, reason='matched depth outside freshness window')
-                self.brake('forward depth is blocked or unknown')
+                    self.mark_stale()
+                self.brake(self.depth_error())
             return
         if self.mode == 'moving':
             if not self.depth_clear or not 0 <= self.stamp - self.depth_stamp <= DEPTH_MAX_AGE_NS:
                 if self.depth_clear:
-                    self.depth_check = dict(self.depth_check, reason='matched depth outside freshness window')
-                self.brake('forward depth is blocked or stale')
+                    self.mark_stale()
+                self.brake(self.depth_error())
             elif motion.peak_speed_mps > MAX_SPEED_MPS:
                 self.brake('PX4 exceeded relative movement speed limit')
             elif motion.peak_overshoot_m > MAX_OVERSHOOT_M or motion.peak_cross_track_m > MAX_CROSS_TRACK_M:

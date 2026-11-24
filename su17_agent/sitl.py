@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from array import array
 import asyncio
+from dataclasses import replace
 import json
 import math
 import os
@@ -24,9 +25,9 @@ _SIM_TIMEOUT_NS = {'capture': 5 * _SECOND, 'yaw': 16 * _SECOND,
 
 
 class _BridgeRejection(Rejected):
-    def __init__(self, reason, safe_hold):
+    def __init__(self, reason, safe_hold, data):
         super().__init__(reason)
-        self.safe_hold = safe_hold
+        self.safe_hold, self.data = safe_hold, data
 
 
 class SitlBody:
@@ -138,7 +139,8 @@ class SitlBody:
                     reason = data.get('error')
                     safe = (can_move_or_turn(state) and state.pose_epoch == current.pose_epoch
                             and state.stamp_ns >= last_stamp)
-                    raise _BridgeRejection(reason[:240] if isinstance(reason, str) else 'SITL rejected the request', safe)
+                    raise _BridgeRejection(reason[:240] if isinstance(reason, str) else 'SITL rejected the request',
+                                           safe, data)
                 if current.mode != 'unavailable' and (state.pose_epoch != current.pose_epoch or state.stamp_ns < last_stamp):
                     raise Rejected('SITL clock or position origin changed')
                 if state.mode in ('stopped', 'failsafe'):
@@ -194,7 +196,7 @@ class SitlBody:
         except (KeyError, FileNotFoundError, ValueError, TypeError):
             raise Rejected('incomplete or invalid capture') from None
 
-    def _receipt(self, action_id, identifier, operation, current, data):
+    def _receipt(self, action_id, identifier, operation, current, data, *, stopped=None):
         state = self._decode(data)
         try:
             finished = data['finished_ns']
@@ -209,9 +211,13 @@ class SitlBody:
                 raise ValueError
             receipt = ActionReceipt(action_id, finished, end_yaw, True, tuple(end), state.pose_epoch, identifier,
                                     operation, tuple(start), tuple(target), start_yaw, target_yaw, metrics)
+            if stopped is not None:
+                check = data.get('depth_check')
+                receipt = replace(receipt, stopped_reason=stopped, commanded=motion['commanded'] is not False,
+                                  depth_check=check if isinstance(check, dict) else None)
             if (not confirmed_receipt(receipt, state, operation) or finished <= current.stamp_ns
-                    or math.dist(end, target) > endpoint_tolerance(operation, start, target)
-                    or abs(angle(end_yaw - target_yaw)) > 5.):
+                    or stopped is None and (math.dist(end, target) > endpoint_tolerance(operation, start, target)
+                                            or abs(angle(end_yaw - target_yaw)) > 5.)):
                 raise ValueError
             return receipt
         except (KeyError, TypeError, ValueError):
@@ -236,8 +242,16 @@ class SitlBody:
                 payload = args
             identifier = self._send(op, pose_epoch=current.pose_epoch, **payload)
             try:
-                data = await self._wait_response(identifier, op, current, generation)
-                receipt = self._receipt(action_id, identifier, operation, current, data)
+                stopped = None
+                try:
+                    data = await self._wait_response(identifier, op, current, generation)
+                except _BridgeRejection as exc:
+                    # With motion values, the bridge accepted the request and then braked to a
+                    # confirmed hold. Report where that left the body.
+                    if not exc.safe_hold or 'motion' not in exc.data:
+                        raise
+                    data, stopped = exc.data, str(exc)
+                receipt = self._receipt(action_id, identifier, operation, current, data, stopped=stopped)
                 if operation == 'turn':
                     matches = (abs(angle(receipt.target_heading_deg - payload['yaw_deg'])) <= .001
                                and math.dist(receipt.start_position_m, receipt.target_position_m) <= .25)
@@ -247,8 +261,8 @@ class SitlBody:
                     raise Rejected('receipt target does not match the submitted SITL motion')
                 return receipt
             except (Exception, asyncio.CancelledError) as exc:
-                # A matched rejection with confirmed hold means the bridge either never moved
-                # or already braked. Other failures cannot establish what PX4 is doing.
+                # A matched rejection with confirmed hold means the bridge never started
+                # this motion. Other failures cannot establish what PX4 is doing.
                 if isinstance(exc, _BridgeRejection) and exc.safe_hold:
                     raise
                 if generation != self._stop_generation:

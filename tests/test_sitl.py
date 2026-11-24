@@ -155,6 +155,15 @@ class TestSitlBody(unittest.IsolatedAsyncioTestCase):
             await asyncio.wait_for(task, 1.)
         self.assertEqual(await self.request(), req)
 
+    async def test_braked_motion_without_a_valid_receipt_issues_stop(self):
+        task = asyncio.create_task(self.client.turn(action_id='a1', yaw_delta_deg=30.))
+        req = await self.request()
+        self.publish(request_id=req['id'], state='error', error='braked', stamp_ns=120, finished_ns=119,
+                     motion=dict(commanded=True))
+        with self.assertRaises(UnverifiedMotion):
+            await asyncio.wait_for(task, 1.)
+        self.assertEqual((await self.request(after=req['id']))['op'], 'stop')
+
     async def test_wait_for_ready_or_stop(self):
         self.publish(ready=False, mode='starting')
         waiting = asyncio.create_task(self.client.wait_ready(.4))
