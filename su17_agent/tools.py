@@ -69,6 +69,7 @@ class Body(Protocol):
     async def observe(self, *, after_ns: int, pose_epoch: str) -> Frame: ...
     async def turn(self, *, action_id: str, yaw_delta_deg: float) -> ActionReceipt: ...
     async def move(self, *, action_id: str, front_m: float) -> ActionReceipt: ...
+    async def climb(self, *, action_id: str, up_m: float) -> ActionReceipt: ...
     async def stop(self) -> ActionReceipt: ...
     # The adapter checks each receipt's target and endpoint against what it submitted.
 
@@ -91,9 +92,13 @@ TOOLS = (
           ("yaw_delta_deg",)),
     _tool("forward", "沿当前航向水平前进，单位为米，单次 0.02–0.50。前方深度不明或有障碍时会被拒绝或中途刹停，实际走了多少看 actual_forward_m。动过就自动拍新图。",
           {"distance_m": {"type": "number", "minimum": MOVE_MIN_M, "maximum": MOVE_LIMIT_M}}, ("distance_m",)),
+    _tool("climb", "原地垂直升降，单位为米，上升为正、下降为负，单次幅度 0.02–0.50。上升由激光雷达检查，看不到正上方的小物体；"
+          "下面没有传感器，只能降回本次飞行在这里到过的高度。可能被拒绝或中途刹停，实际升降看 actual_up_m。动过就自动拍新图。",
+          {"up_m": {"type": "number", "minimum": -MOVE_LIMIT_M, "maximum": MOVE_LIMIT_M}}, ("up_m",)),
     _tool("hover", "停止运动，等飞控确认在当前位置悬停；不降落。"),
 )
-TRANSLATIONS = ('forward',)
+TRANSLATIONS = ('forward', 'climb')
+OPERATIONS = dict(turn='turn', forward='move', climb='climb')
 MOTIONS = ('turn', *TRANSLATIONS)
 TOOL_NAMES = frozenset(t['function']['name'] for t in TOOLS)
 
@@ -144,6 +149,12 @@ def forward_target_matches(receipt, front_m):
             and abs(angle(receipt.target_heading_deg - receipt.start_heading_deg)) <= .001)
 
 
+def climb_target_matches(receipt, up_m):
+    n, e, d = receipt.start_position_m
+    return (math.dist((n, e, d - up_m), receipt.target_position_m) <= .001
+            and abs(angle(receipt.target_heading_deg - receipt.start_heading_deg)) <= .001)
+
+
 def angle(deg):
     return (deg + 180.) % 360. - 180.
 
@@ -179,6 +190,8 @@ def parse_call(call, allowed):
             raise ValueError(f'invalid argument: {k}={v!r}, expected {schema["properties"][k]}')
     if 'roi' in args and not (args['roi'][0] < args['roi'][2] and args['roi'][1] < args['roi'][3]):
         raise ValueError('ROI must have positive width and height')
+    if name == 'climb' and abs(args['up_m']) < MOVE_MIN_M:
+        raise ValueError('up_m must be at least 0.02 meters up or down')
     if name == 'turn' and args['yaw_delta_deg'] == 0:
         raise ValueError('yaw_delta_deg must be nonzero')
     return name, args
@@ -193,6 +206,8 @@ def can_move_or_turn(state):
 def endpoint_tolerance(operation, start, target):
     if operation == 'move':
         return min(.04, math.dist(start[:2], target[:2]) / 2.) + 1e-6
+    if operation == 'climb':
+        return min(.04, math.dist(start, target) / 2.) + 1e-6
     return .08 + 1e-6 if operation == 'stop' else .25
 
 
@@ -225,7 +240,8 @@ class ToolExecutor:
     def brief(result):
         """The part of a result the model needs. The audit keeps all of it."""
         keys = ('status', 'reason', 'hint', 'frame_id', 'photo', 'heading_deg', 'after_action_id', 'range_m',
-                'bearing_deg', 'actual_yaw_delta_deg', 'actual_forward_m', 'position_m', 'roi')
+                'bearing_deg', 'actual_yaw_delta_deg', 'actual_forward_m', 'actual_up_m',
+                'position_m', 'roi')
 
         def rounded(value):
             if isinstance(value, float):
@@ -328,12 +344,11 @@ class ToolExecutor:
         reason = self.unavailable(session.frames, s, motion_allowed=motion_allowed).get(name)
         if reason is not None:
             raise Rejected(reason)
-        move = name in TRANSLATIONS
-        operation = 'move' if move else 'turn'
-        displacement = dict(front_m=args['distance_m']) if move else {}
+        operation = OPERATIONS[name]
+        arguments = dict(front_m=args['distance_m']) if name == 'forward' else args
         action = 'a' + call_id[1:]
         emit('action_requested', call_id=call_id, action_id=action, operation=name)
-        receipt = await run(lambda: getattr(self.body, operation)(action_id=action, **(displacement or args)))
+        receipt = await run(lambda: getattr(self.body, operation)(action_id=action, **arguments))
         current = await run(self.body.state)
         if (not confirmed_receipt(receipt, current, operation) or receipt.action_id != action
                 or receipt.pose_epoch != s.pose_epoch or receipt.finished_ns <= s.stamp_ns
@@ -350,9 +365,11 @@ class ToolExecutor:
         if receipt.stopped_reason is not None:
             result.update(status='stopped_early' if receipt.commanded else 'rejected',
                           reason=receipt.stopped_reason, depth_check=deepcopy(receipt.depth_check))
-        if move:
-            result.update(requested_forward_m=displacement['front_m'], actual_forward_m=forward_displacement(
+        if name == 'forward':
+            result.update(requested_forward_m=args['distance_m'], actual_forward_m=forward_displacement(
                 receipt.start_position_m, receipt.position_m, receipt.start_heading_deg))
+        elif name == 'climb':
+            result.update(requested_up_m=args['up_m'], actual_up_m=receipt.start_position_m[2] - receipt.position_m[2])
         else:
             result.update(requested_yaw_delta_deg=args['yaw_delta_deg'],
                           actual_yaw_delta_deg=angle(receipt.heading_deg - receipt.start_heading_deg))

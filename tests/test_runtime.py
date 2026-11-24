@@ -79,6 +79,14 @@ class FakeBody:
         return ActionReceipt(action_id, self.current.stamp_ns, old.heading_deg, True, target, old.pose_epoch,
                              'move-request', 'move', old.position_m, target, old.heading_deg, old.heading_deg)
 
+    async def climb(self, *, action_id, up_m):
+        old = self.current
+        n, e, d = old.position_m
+        self.current = replace(old, position_m=(n, e, d - up_m), stamp_ns=old.stamp_ns+10)
+        s = self.current
+        return ActionReceipt(action_id, s.stamp_ns, s.heading_deg, True, s.position_m, s.pose_epoch, 'climb-request',
+                             'climb', old.position_m, s.position_m, s.heading_deg, s.heading_deg)
+
     async def stop(self):
         self.stops += 1
         if self.on_stop:
@@ -122,6 +130,16 @@ class TestAgent(unittest.IsolatedAsyncioTestCase):
         result = await Agent(m, body, motion_allowed=True).run('往前')
         self.assertEqual(result['status'], 'spoken')
         self.assertEqual(body.current.position_m, (.3, 0., 1.))
+
+    async def test_climb_reports_measured_height_change(self):
+        for up in (.3, -.3):
+            with self.subTest(up=up):
+                body = FakeBody()
+                body.current = replace(body.current, translation_authorized=True)
+                m = ScriptedModel(call('climb', up_m=up), speech('到了。'))
+                self.assertEqual((await Agent(m, body, motion_allowed=True).run('升降'))['status'], 'spoken')
+                self.assertIn(f'"actual_up_m":{up}', m.said(1))
+                self.assertEqual(body.frames, 1)
 
     async def test_early_stop_reports_measured_distance_reason_and_a_new_photo(self):
         for commanded, status in ((True, 'stopped_early'), (False, 'rejected')):

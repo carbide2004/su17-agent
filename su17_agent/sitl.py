@@ -15,13 +15,13 @@ from uuid import uuid4
 
 from .observation import Frame
 from .tools import (MOTION_METRICS, ActionReceipt, BodyState, Rejected, UnverifiedMotion, angle,
-                    can_move_or_turn, confirmed_receipt, endpoint_tolerance, finite_number,
+                    can_move_or_turn, climb_target_matches, confirmed_receipt, endpoint_tolerance, finite_number,
                     forward_target_matches, valid_position)
 
 _SECOND = 1_000_000_000
 # Leave time for the bridge's motion deadline followed by measured braking/hold.
 _SIM_TIMEOUT_NS = {'capture': 5 * _SECOND, 'yaw': 16 * _SECOND,
-                   'move_body': 12 * _SECOND, 'stop': 6 * _SECOND}
+                   'move_body': 12 * _SECOND, 'climb': 12 * _SECOND, 'stop': 6 * _SECOND}
 
 
 class _BridgeRejection(Rejected):
@@ -236,7 +236,7 @@ class SitlBody:
                 op = 'yaw'
                 payload = dict(yaw_deg=angle(current.heading_deg + args['yaw_delta_deg']))
             else:
-                op = 'move_body'
+                op = 'move_body' if operation == 'move' else 'climb'
                 if not current.translation_authorized:
                     raise Rejected('SITL translation is disabled')
                 payload = args
@@ -255,8 +255,10 @@ class SitlBody:
                 if operation == 'turn':
                     matches = (abs(angle(receipt.target_heading_deg - payload['yaw_deg'])) <= .001
                                and math.dist(receipt.start_position_m, receipt.target_position_m) <= .25)
-                else:
+                elif operation == 'move':
                     matches = forward_target_matches(receipt, **args)
+                else:
+                    matches = climb_target_matches(receipt, **args)
                 if not matches:
                     raise Rejected('receipt target does not match the submitted SITL motion')
                 return receipt
@@ -280,6 +282,9 @@ class SitlBody:
 
     async def move(self, *, action_id, front_m):
         return await self._motion('move', action_id, front_m=front_m)
+
+    async def climb(self, *, action_id, up_m):
+        return await self._motion('climb', action_id, up_m=up_m)
 
     def _begin_stop(self):
         if self._pending_stop is None:

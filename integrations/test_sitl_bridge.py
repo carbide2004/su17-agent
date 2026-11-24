@@ -18,7 +18,8 @@ from scipy.spatial.transform import Rotation
 
 from isaac_px4_sitl import add_hooks, landing_trigger
 from sitl_mailbox import Feedback, SECOND, SitlMailbox, atomic_json
-from sitl_motion import advance_move_setpoint, forward_clear
+from sitl_mid360 import ELEVATION_MAX_DEG, ELEVATION_MIN_DEG, Mid360, overhead_clear, scan_directions
+from sitl_motion import _path_mask, advance_move_setpoint, forward_clear
 from sitl_yaw_link import make_link
 
 
@@ -465,7 +466,7 @@ class MotionTest(BridgeFixture, unittest.TestCase):
     def test_forward_requires_exact_timely_depth_and_brakes_when_stale(self):
         ident = self.move(.3)
         self.advance(1)
-        self.assertEqual(self.status()['mode'], 'checking_depth')
+        self.assertEqual(self.status()['mode'], 'checking_clearance')
         self.assertEqual(self.last_setpoint[0], self.origin)
         self.depth(4.)
         self.estimate(self.stamp-1)
@@ -544,6 +545,177 @@ class MotionTest(BridgeFixture, unittest.TestCase):
         self.assertIn('path limits', result['error'])
         self.assertAlmostEqual(result['motion']['peak_overshoot_m'], .17)
         self.assertEqual(result['hold_position_m'], list(self.xyz))
+
+
+class ClimbTest(BridgeFixture, unittest.TestCase):
+    move_enabled = True
+    overhead = None
+    WALLS = np.tile([3., 0., .5], (50, 1))
+    BOARD = np.concatenate((WALLS, [[.4, 0., .5]]))
+
+    def estimate(self, stamp):
+        if self.overhead is not None:
+            self.bridge.observe_lidar(stamp, self.overhead, 100, np.diag([1., -1., -1., 1.]))
+        super().estimate(stamp)
+
+    def up(self, meters):
+        return self.request('climb', up_m=meters, pose_epoch=self.bridge.epoch)
+
+    def arrive(self, meters):
+        x, y, z = self.xyz
+        self.advance(40)
+        self.xyz = x, y, z - meters
+        self.advance(70)
+
+    def test_climb_needs_lidar_then_holds_the_new_height(self):
+        self.up(.4)
+        self.advance(1)
+        self.assertEqual(self.status()['mode'], 'checking_clearance')
+        self.assertTrue(self.bridge.wants_lidar(self.stamp))
+        self.assertFalse(self.bridge.wants_depth(self.stamp))
+        self.overhead = self.WALLS
+        self.arrive(.4)
+        result = self.status()
+        self.assertEqual((result['state'], result['mode']), ('ok', 'airborne_hold'))
+        self.assertAlmostEqual(self.bridge.cruise_down_m, self.origin[2] - .4)
+        # A later forward keeps the new height.
+        self.request('move_body', front_m=.2, pose_epoch=self.bridge.epoch)
+        self.advance(1)
+        self.assertAlmostEqual(self.bridge.motion.target_position[2], self.origin[2] - .4)
+
+    def test_climb_without_lidar_or_with_an_overhead_return_does_not_move(self):
+        for points, reason in ((None, 'no measurement'), (self.BOARD, 'lidar return in climb path'),
+                               (self.WALLS[:5], 'too few')):
+            with self.subTest(reason=reason):
+                self.overhead = points
+                self.up(.4)
+                self.advance(50)
+                result = self.status()
+                self.assertEqual(result['state'], 'error')
+                self.assertIn(reason, result['error'])
+                self.assertFalse(result['motion']['commanded'])
+                self.assertEqual(result['hold_position_m'], list(self.origin))
+
+    def test_return_during_climb_brakes_and_holds_the_measured_height(self):
+        self.overhead = self.WALLS
+        self.up(.5)
+        self.advance(20)
+        x, y, z = self.xyz
+        self.xyz = x, y, z - .2
+        self.overhead = self.BOARD
+        self.advance(40)
+        result = self.status()
+        self.assertEqual((result['state'], result['mode']), ('error', 'airborne_hold'))
+        self.assertTrue(result['motion']['commanded'])
+        self.assertAlmostEqual(self.bridge.cruise_down_m, z - .2)
+        self.advance(10)
+        self.assertEqual(self.status()['mode'], 'airborne_hold')
+
+    def test_descends_only_where_this_flight_has_been(self):
+        self.up(-.3)
+        self.advance(1)
+        self.assertIn('not been that low', self.status()['error'])
+        self.overhead = self.WALLS
+        self.up(.4)
+        self.arrive(.4)
+        self.overhead = None  # A descent back down the same column needs no sensor.
+        self.up(-.3)
+        self.arrive(-.3)
+        self.assertEqual(self.status()['state'], 'ok')
+        self.up(-.3)
+        self.advance(1)
+        self.assertIn('not been that low', self.status()['error'])
+        # Elsewhere, the column below has not been flown.
+        x, y, z = self.xyz
+        self.xyz = x + .3, y, z - .3
+        self.bridge.position_target = self.bridge.position_setpoint = self.xyz
+        self.bridge.cruise_down_m = self.xyz[2]
+        self.advance(15)
+        self.up(-.2)
+        self.advance(1)
+        self.assertIn('not been that low', self.status()['error'])
+
+    def test_height_ceiling_and_invalid_steps(self):
+        for value in (0., .01, .6, -.6, True, None):
+            with self.subTest(value=value):
+                self.up(value)
+                self.advance(1)
+                self.assertEqual(self.status()['state'], 'error')
+        with patch('sitl_mailbox.MAX_HEIGHT_M', 1.5):
+            self.up(.4)
+            self.advance(1)
+        self.assertIn('above takeoff', self.status()['error'])
+
+    def test_client_climb_and_check_log(self):
+        rows = []
+        self.bridge.check_log = SimpleNamespace(writerow=rows.append)
+
+        async def exercise():
+            client = SitlBody(self.root, poll_seconds=.001)
+            self.overhead = self.WALLS
+            pending = asyncio.create_task(client.climb(action_id='a1', up_m=.4))
+            await asyncio.sleep(0)
+            self.arrive(.4)
+            return await asyncio.wait_for(pending, timeout=2.)
+        receipt = asyncio.run(exercise())
+        self.assertEqual(receipt.operation, 'climb')
+        self.assertIsNone(receipt.stopped_reason)
+        self.assertAlmostEqual(receipt.position_m[2], self.origin[2] - .4)
+        self.assertGreater(len(rows), 5)
+        self.assertEqual({len(row) for row in rows}, {17})
+        self.assertEqual({row[4] for row in rows}, {'mid360'})
+
+
+class Mid360Test(unittest.TestCase):
+    def test_pattern_stays_in_the_field_of_view_and_does_not_repeat(self):
+        first, second = scan_directions(4000, 0), scan_directions(4000, 1)
+        np.testing.assert_allclose(np.linalg.norm(first, axis=1), 1.)
+        elevation = np.degrees(np.arcsin(first[:, 2]))
+        self.assertGreaterEqual(elevation.min(), ELEVATION_MIN_DEG)
+        self.assertLessEqual(elevation.max(), ELEVATION_MAX_DEG)
+        counts, _ = np.histogram(np.arctan2(first[:, 1], first[:, 0]), bins=36, range=(-math.pi, math.pi))
+        self.assertLess(counts.max() - counts.min(), 15)
+        self.assertGreater(np.abs(first - second).max(), .1)
+
+    def test_scan_uses_the_tilted_mount_and_masks_the_aircraft(self):
+        def floor(origin, direction, distance):
+            origins.append(origin)
+            if direction[2] >= 0.:
+                return dict(hit=direction[0] > 0., distance=5., rigidBody='/World/Iris/body')
+            return dict(hit=True, distance=origin[2] / -direction[2], rigidBody='')
+        origins = []
+        lidar = Mid360(None, '/World/Iris/body', cast=floor, rays=2000)
+        attitude = Rotation.from_euler('xyz', [5., -4., 70.], degrees=True)
+        points = lidar.scan((1., 2., 1.), attitude.as_quat())
+        np.testing.assert_allclose(origins[0], (1., 2., 1.) + attitude.apply(lidar.offset))
+        world = attitude.apply(points) + origins[0]
+        self.assertGreater(len(points), 100)
+        self.assertLess(np.abs(world[:, 2]).max(), .1)  # Every return lies on the floor: none is the aircraft.
+        # The FRD extrinsic describes the same point as the FLU mount.
+        np.testing.assert_allclose(lidar.body_frd_from_sensor[:3, 3], lidar.offset * (1., -1., -1.))
+
+    def test_flat_surface_overhead_is_seen_around_the_blind_cone(self):
+        directions = scan_directions(4000, 0)
+        up = directions[:, 2] > .02
+        for height, clear in ((.3, False), (.7, False), (.84, False), (1.2, True)):
+            with self.subTest(height=height):
+                points = directions[up] * (height / directions[up, 2])[:, None]
+                self.assertEqual(overhead_clear(points, 4000, .5)[0], clear)
+
+    def test_path_mask_matches_the_per_pixel_definition(self):
+        random = np.random.default_rng(1)
+        for _ in range(30):
+            low = random.uniform(-.8, .5, 2)
+            high = low + random.uniform(.2, 1., 2)
+            focal, center, scan_z = (40., 41.), (31.5, 17.5), 1.5
+            mask = _path_mask((36, 64), focal, center, low, high, scan_z)
+            depth = np.linspace(1e-4, scan_z, 4000)
+            for v, u in ((0, 0), (35, 63), (18, 32), (5, 50), (30, 10), (17, 0)):
+                inside = np.ones(depth.size, dtype=bool)
+                for pixel, f, c, lo, hi in zip((u, v), focal, center, low, high):
+                    inside &= ((pixel - c - .5) / f * depth <= hi) & ((pixel - c + .5) / f * depth >= lo)
+                # Sampling can miss a sliver, so a sampled hit must be in the mask, not the reverse.
+                self.assertLessEqual(inside.any(), mask[v, u])
 
 
 class LimitsTest(unittest.TestCase):

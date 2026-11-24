@@ -27,6 +27,9 @@ shift 4
 movement=()
 if [[ $# == 1 ]]; then
     movement=(--enable-move-body)
+    if [[ -O $run/mid360.usda && ! -L $run/mid360.usda ]]; then
+        movement+=(--lidar-asset "$run/mid360.usda")
+    fi
 fi
 [[ $gpu =~ ^[0-7]$ && $instance =~ ^([1-4][0-9]|50)$ && $seconds =~ ^[0-9]{2,3}$ ]]
 [[ ! -e /tmp/px4_lock-$instance && ! -L /tmp/px4_lock-$instance && ! -e /tmp/px4-sock-$instance && ! -L /tmp/px4-sock-$instance ]]
