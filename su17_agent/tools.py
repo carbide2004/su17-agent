@@ -85,7 +85,7 @@ TOOLS = (
     _tool("look", "拍一张当前朝向的新图。"),
     _tool("zoom", "放大已有原图的一块区域，不重拍，也不增加细节。roi 为左上原点归一化 [x1,y1,x2,y2]；填 [0,0,1,1] 可重看整张旧图。",
           {"frame_id": ID, "roi": BOX}, ("frame_id", "roi")),
-    _tool("range", "用深度测量 roi 内可见表面的斜距；框住连续实心表面，避开边缘和背景。",
+    _tool("range", "用深度测量最新一张图里 roi 内可见表面的斜距。目标不在最新图里就先转向或重拍。只框目标上一小块连续实心表面，避开边缘、空隙和背景。",
           {"frame_id": ID, "roi": BOX}, ("frame_id", "roi")),
     _tool("turn", "原地转向，单位为度，右转为正，单次 ±170 以内。相机水平视野约 69 度。完成后自动拍新图。",
           {"yaw_delta_deg": {"type": "number", "minimum": -TURN_LIMIT_DEG, "maximum": TURN_LIMIT_DEG}},
@@ -288,11 +288,13 @@ class ToolExecutor:
                 except ValueError as exc:
                     raise Rejected(str(exc)) from None
                 return dict(status='succeeded', frame_id=args['frame_id'], **geometry), image
+            if frame is not next(reversed(session.frames.values())):
+                raise Rejected('旧图的距离不是现在的距离，只能测最新一张图。目标不在最新图里，先转向或重拍。')
             try:
                 return dict(measure(frame, args['roi']), status='succeeded', frame_id=args['frame_id']), None
             except MeasurementError as exc:
                 return dict(status='not_confirmed', reason=str(exc), frame_id=args['frame_id'],
-                            hint='缩小框，只保留一小块深度连续的实心表面。'), None
+                            hint='框住了不同远近的东西。改框目标上一小块平整的面，边长约为画面的 0.03–0.06。'), None
         if name in MOTIONS:
             result = await self._motion(session, call_id, name, args, run, emit, motion_allowed)
             if result['status'] == 'rejected':

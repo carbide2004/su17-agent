@@ -100,7 +100,8 @@ class FakeBody:
 class TestAgent(unittest.IsolatedAsyncioTestCase):
     async def test_conversation_keeps_images_thoughts_and_results_across_turns(self):
         m = ScriptedModel(call('look'), call('turn', yaw_delta_deg=-30), speech('f1 里有东西吗？'),
-                          call('range', frame_id='f1', roi=[.1, .1, .9, .9]), speech('量到了。'))
+                          call('range', frame_id='f1', roi=[.1, .1, .9, .9]),
+                          call('range', frame_id='f2', roi=[.1, .1, .9, .9]), speech('量到了。'))
         body, report = FakeBody(), StringIO()
         agent = Agent(m, body, audit=report)
         first = await agent.run('拍一张', input_source='proxy')
@@ -114,10 +115,11 @@ class TestAgent(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(second['session_id'], first['session_id'])
         roles = [x['role'] for x in m.requests[-1][0]]
         self.assertEqual(roles, ['user', 'assistant', 'tool', 'assistant', 'tool', 'assistant',
-                                 'user', 'assistant', 'tool'])
+                                 'user', 'assistant', 'tool', 'assistant', 'tool'])
         self.assertIn('拍一张', m.said(4))
         self.assertIn('量一下', m.said(4))
-        self.assertIn('range_m', m.said(4))
+        self.assertNotIn('range_m', m.said(4))  # An old frame is another viewpoint.
+        self.assertIn('range_m', m.said(5))
         events = [json.loads(line) for line in report.getvalue().splitlines()]
         self.assertEqual([e['seq'] for e in events], list(range(1, len(events)+1)))
         self.assertEqual(events[0]['input_source'], 'proxy')
