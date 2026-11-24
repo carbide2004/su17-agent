@@ -362,36 +362,46 @@ class MotionTest(BridgeFixture, unittest.TestCase):
         x0, y0, x1, y1 = details['bounds_px']
         self.assertLess(y1, 719)
         # The original visible band must still include the clipped last row.
-        depth[719, x0 - 10] = np.nan
+        depth[337:720, 401:x0] = np.nan
+        missing = (720 - 337) * (x0 - 401)
         clear, details = check()
         self.assertFalse(clear)
         self.assertEqual(details['band'], 'original_visible')
-        self.assertEqual(details['unknown_pixels'], 1)
+        self.assertEqual(details['unknown_pixels'], missing)
         original = details['bands']['original_visible']
         self.assertEqual(original['bounds_px'], [401, 337, 878, 719])
         self.assertEqual(original['total_pixels'], (878 - 401 + 1) * (719 - 337 + 1))
-        self.assertEqual(original['first_unknown_px'], [x0 - 10, 719])
-        self.assertTrue(original['first_unknown_on_image_edge'])
+        self.assertEqual(original['first_unknown_px'], [401, 337])
+        self.assertFalse(original['first_unknown_on_image_edge'])
         self.assertTrue(original['first_unknown_on_band_edge'])
         self.assertEqual(details['bands']['fit']['unknown_pixels'], 0)
 
         # Keep separate counts for the whole frame and each potentially overlapping band.
         depth[0, :] = np.nan
-        depth[y0, x0] = 0.
-        depth[y0 + 1, x0 + 1] = np.inf
+        depth[y0:y0 + 10, x0:x1 + 1] = 0.
+        depth[y0 + 10:y0 + 20, x0:x1 + 1] = np.inf
+        in_fit = 20 * (x1 - x0 + 1)
         clear, details = check()
         self.assertFalse(clear)
         self.assertEqual(details['band'], 'fit')
-        self.assertEqual(details['unknown_pixels'], 2)
-        self.assertEqual(details['image_unknown_pixels'], 1283)
+        self.assertEqual(details['unknown_pixels'], in_fit)
+        self.assertEqual(details['image_unknown_pixels'], 1280 + missing + in_fit)
         self.assertEqual(details['image_total_pixels'], depth.size)
-        self.assertEqual(details['bands']['original_visible']['unknown_pixels'], 3)
+        self.assertEqual(details['bands']['original_visible']['unknown_pixels'], missing + in_fit)
         fit = details['bands']['fit']
         self.assertEqual(fit['total_pixels'], (x1 - x0 + 1) * (y1 - y0 + 1))
         self.assertEqual(fit['first_unknown_px'], [x0, y0])
         self.assertFalse(fit['first_unknown_on_image_edge'])
         self.assertTrue(fit['first_unknown_on_band_edge'])
 
+        # Up to 0.1% of a band may be unknown, but a measured near return still counts.
+        depth.fill(4.)
+        depth[y0, x0:x0 + 100] = 0.
+        self.assertTrue(check()[0])
+        depth[y0 + 30, x0 + 30] = 1.
+        clear, details = check()
+        self.assertFalse(clear)
+        self.assertEqual((details['reason'], details['nearest_m']), ('near return in forward band', 1.))
         depth.fill(4.)
         depth[719, x0 - 10] = 1.
         clear, details = check()
@@ -399,7 +409,7 @@ class MotionTest(BridgeFixture, unittest.TestCase):
         self.assertEqual(details['band'], 'original_visible')
         self.assertEqual(details['reason'], 'near return in forward band')
 
-    def test_forward_rejects_unknown_pixel_outside_both_bands_that_can_hide_near_return(self):
+    def test_forward_limits_unknown_pixels_outside_both_bands_that_can_hide_near_return(self):
         depth = np.full((720, 1280), 4., dtype='<f4')
         intrinsics = dict(fx=931., fy=931., cx=639.5, cy=359.5)
         position, target = (0., .32, -.03), (0., .32, .3)
@@ -415,18 +425,23 @@ class MotionTest(BridgeFixture, unittest.TestCase):
         self.assertFalse(clear)
         self.assertEqual(details['reason'], 'near return intersects forward path')
 
-        # A missing value must not be treated as clearance at the same pixel.
+        # With the camera inside the path's cross-section, every ray can reach the path.
         for value in (np.nan, 0., np.inf):
             with self.subTest(value=value):
-                depth[719, 250] = value
+                depth.fill(4.)
+                depth[:28] = value
+                clear, details = check()
+                self.assertTrue(clear)
+                depth[28] = value
                 clear, details = check()
                 self.assertFalse(clear)
                 self.assertEqual(details['reason'], 'unknown pixels intersect forward path')
-                self.assertEqual(details['first_unknown_px'], [250, 719])
-                self.assertEqual(details['image_unknown_pixels'], 1)
+                self.assertEqual(details['outside'], dict(
+                    unknown_pixels=29 * 1280, total_pixels=depth.size - (878 - 401 + 1) * (719 - 337 + 1),
+                    first_unknown_px=[0, 0]))
                 self.assertTrue(all(band['unknown_pixels'] == 0 for band in details['bands'].values()))
 
-    def test_forward_only_rejects_outside_unknown_pixels_that_can_reach_path(self):
+    def test_forward_only_counts_outside_unknown_pixels_that_can_reach_path(self):
         depth = np.full((720, 1280), 4., dtype='<f4')
         intrinsics = dict(fx=931., fy=931., cx=639.5, cy=359.5)
         # Camera faces east and sits above and left of the body path.
@@ -439,11 +454,13 @@ class MotionTest(BridgeFixture, unittest.TestCase):
         clear, details = forward_clear(depth, intrinsics, transform, position, target, exposure_position=position)
         self.assertTrue(clear)
         self.assertEqual(details['image_unknown_pixels'], 3)
+        self.assertNotIn('outside', details)
         depth[420, 1279] = np.nan
         clear, details = forward_clear(depth, intrinsics, transform, position, target, exposure_position=position)
-        self.assertFalse(clear)
-        self.assertEqual(details['first_unknown_px'], [1279, 420])
-        self.assertEqual(details['unknown_pixels'], 1)
+        self.assertTrue(clear)
+        self.assertEqual(details['outside']['first_unknown_px'], [1279, 420])
+        self.assertEqual(details['outside']['unknown_pixels'], 1)
+        self.assertLess(details['outside']['total_pixels'], depth.size / 2)
 
     def test_forward_requires_exact_timely_depth_and_brakes_when_stale(self):
         ident = self.move(.3)

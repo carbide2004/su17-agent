@@ -29,7 +29,7 @@ class Limits:
     task_seconds: float = 900.
     model_seconds: float = 120.
     body_seconds: float = 20.
-    action_seconds: float = 45.
+    action_seconds: float = 60.
 
     def __post_init__(self):
         if type(self.model_calls) is not int or not 0 <= self.model_calls <= 50:

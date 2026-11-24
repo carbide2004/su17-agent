@@ -19,6 +19,8 @@ DEPTH_MAX_AGE_NS = 220_000_000
 DEPTH_PERIOD_NS = 80_000_000
 DEPTH_WAIT_NS = 750_000_000
 DEPTH_MAX_SCAN_M = 2.
+MAX_BAND_UNKNOWN = .001  # Of the pixels in one check band.
+MAX_OUTSIDE_UNKNOWN = .05  # Of the pixels outside the bands whose rays can reach the path.
 
 
 def angle(degrees):
@@ -40,8 +42,8 @@ def advance_move_setpoint(setpoint, target, measured, elapsed):
     return tuple(p + d * (step / remaining) for p, d in zip(setpoint, delta))
 
 
-def _unknown_rays_in_path(unknown_mask, focal, center, low, high, scan_z):
-    rows, cols = np.nonzero(unknown_mask)
+def _rays_in_path(mask, focal, center, low, high, scan_z):
+    rows, cols = np.nonzero(mask)
     near_z = np.zeros(cols.size)
     far_z = np.full(cols.size, scan_z)
     # With no measured Z, a pixel can hide a surface at any positive axial
@@ -103,6 +105,7 @@ def forward_clear(depth, intrinsics, local_from_camera, position, target, *, exp
     unknown_mask = ~np.isfinite(depth) | (depth <= 0.)
     check.update(image_unknown_pixels=int(np.count_nonzero(unknown_mask)), image_total_pixels=int(depth.size), bands={})
     failure = None
+    outside = np.ones_like(unknown_mask)
     for name, (left, top, right, bottom), threshold in bands:
         stats = dict(scan_z_m=threshold, bounds_px=None, unknown_pixels=0, total_pixels=0)
         check['bands'][name] = stats
@@ -112,15 +115,19 @@ def forward_clear(depth, intrinsics, local_from_camera, position, target, *, exp
         unknown = unknown_mask[region]
         count = int(np.count_nonzero(unknown))
         stats.update(bounds_px=[left, top, right, bottom], unknown_pixels=count, total_pixels=int(unknown.size))
+        outside[region] = False
         if count:
             row, col = divmod(int(np.argmax(unknown)), unknown.shape[1])
             x, y = left + col, top + row
             stats.update(first_unknown_px=[x, y], first_unknown_on_image_edge=x in (0, width - 1) or y in (0, height - 1),
                          first_unknown_on_band_edge=x in (left, right) or y in (top, bottom))
-            if failure is None:
-                failure = dict(reason='unknown pixels in forward band', band=name, unknown_pixels=count)
-        elif failure is None and np.any(depth[region] <= threshold):
-            failure = dict(reason='near return in forward band', band=name, nearest_m=float(depth[region].min()))
+        if failure is not None:
+            continue
+        known = depth[region][~unknown]
+        if count > MAX_BAND_UNKNOWN * unknown.size:
+            failure = dict(reason='unknown pixels in forward band', band=name, unknown_pixels=count)
+        elif np.any(known <= threshold):
+            failure = dict(reason='near return in forward band', band=name, nearest_m=float(known.min()))
     if failure is not None:
         return False, dict(check, **failure)
 
@@ -131,11 +138,14 @@ def forward_clear(depth, intrinsics, local_from_camera, position, target, *, exp
     inside = (low[0] <= near_x) & (near_x <= high[0]) & (low[1] <= near_y) & (near_y <= high[1])
     if np.any(inside):
         return False, dict(check, reason='near return intersects forward path', nearest_m=float(near_z[inside].min()))
-    if check['image_unknown_pixels']:
-        rows, cols = _unknown_rays_in_path(unknown_mask, (fx, fy), (cx, cy), low, high, scan_z)
-        if rows.size:
-            return False, dict(check, reason='unknown pixels intersect forward path', unknown_pixels=int(rows.size),
-                               first_unknown_px=[int(cols[0]), int(rows[0])])
+    path = (fx, fy), (cx, cy), low, high, scan_z
+    rows, cols = _rays_in_path(outside & unknown_mask, *path)
+    if rows.size:
+        total = _rays_in_path(outside, *path)[0].size
+        check['outside'] = dict(unknown_pixels=int(rows.size), total_pixels=int(total),
+                                first_unknown_px=[int(cols[0]), int(rows[0])])
+        if rows.size > MAX_OUTSIDE_UNKNOWN * total:
+            return False, dict(check, reason='unknown pixels intersect forward path', unknown_pixels=int(rows.size))
     return True, dict(check, reason='clear')
 
 

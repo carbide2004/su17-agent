@@ -16,6 +16,7 @@ python -B -m su17_agent --exchange /path/to/private/mailbox   --audit /path/to/n
 
 - [Isaac/PX4 接入](integrations/ISAAC_PX4.md)
 - [5090 推理服务与交互验收](integrations/QWEN_5090.md)
+- [超参数](docs/hyperparameters.md)
 
 ## CPU 测试
 
