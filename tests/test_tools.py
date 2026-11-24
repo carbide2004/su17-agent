@@ -9,11 +9,10 @@ class ToolSchemaTests(unittest.TestCase):
             with self.subTest(value=value), self.assertRaisesRegex(ValueError, 'yaw_delta_deg'):
                 parse_call({'name': 'turn', 'arguments': {'yaw_delta_deg': value}}, {'turn'})
 
-    def test_only_forward_and_vertical_translation_exist(self):
-        self.assertEqual({'forward', 'climb', 'turn', 'hover'} - TOOL_NAMES, set())
-        self.assertFalse({'move', 'left', 'right', 'back'} & TOOL_NAMES)
-        for name, key, good, bad in (('forward', 'distance_m', .3, (-.1, 0, .6, True)),
-                                     ('climb', 'up_m', -.3, (0, .01, -.6, True))):
+    def test_only_forward_translation_exists(self):
+        self.assertEqual({'forward', 'turn', 'hover'} - TOOL_NAMES, set())
+        self.assertFalse({'move', 'left', 'right', 'back', 'climb'} & TOOL_NAMES)
+        for name, key, good, bad in (('forward', 'distance_m', .3, (-.1, 0, .6, True)),):
             self.assertEqual(parse_call({'name': name, 'arguments': {key: good}}, {name}), (name, {key: good}))
             for value in bad:
                 with self.subTest(name=name, value=value), self.assertRaises(ValueError):
@@ -29,10 +28,10 @@ class ToolSchemaTests(unittest.TestCase):
                           translation_authorized=True, startup_box_m={'min': [-1, -1, -2], 'max': [1, 1, 0]})
         default = (TOOL_NAMES - ToolExecutor.unavailable({}, state).keys())
         self.assertIn('turn', default)
-        self.assertFalse({'forward', 'climb'} & default)
-        self.assertLessEqual({'forward', 'climb'}, (TOOL_NAMES - ToolExecutor.unavailable({}, state, motion_allowed=True).keys()))
+        self.assertFalse({'forward'} & default)
+        self.assertLessEqual({'forward'}, (TOOL_NAMES - ToolExecutor.unavailable({}, state, motion_allowed=True).keys()))
         denied = BodyState('airborne_hold', True, 'p1', 100, 0., (0., 0., -1.), True, True)
-        self.assertFalse({'forward', 'climb'} & (TOOL_NAMES - ToolExecutor.unavailable({}, denied, motion_allowed=True).keys()))
+        self.assertFalse({'forward'} & (TOOL_NAMES - ToolExecutor.unavailable({}, denied, motion_allowed=True).keys()))
 
     def test_arguments_to_a_tool_without_parameters_are_ignored(self):
         self.assertEqual(parse_call({'name': 'look', 'arguments': {'yaw_delta_deg': '0'}}, {'look'}), ('look', {}))

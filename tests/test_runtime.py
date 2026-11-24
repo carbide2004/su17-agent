@@ -120,11 +120,11 @@ class TestAgent(unittest.IsolatedAsyncioTestCase):
         body.current = replace(body.current, translation_authorized=True,
                                startup_box_m={'min': (-1., -1., 0.), 'max': (.4, 1., 2.)})
         m = ScriptedModel(call('forward', distance_m=.3), call('forward', distance_m=.3),
-                          call('climb', up_m=-.2), speech('到了。'))
+                          speech('到了。'))
         result = await Agent(m, body, motion_allowed=True).run('往前')
         self.assertEqual(result['status'], 'spoken')
         self.assertIn('outside the startup box', m.said(2))
-        self.assertEqual(body.current.position_m, (.3, 0., 1.2))
+        self.assertEqual(body.current.position_m, (.3, 0., 1.))
 
     async def test_invalid_reply_is_explained_and_retried_but_not_forever(self):
         def truncated():

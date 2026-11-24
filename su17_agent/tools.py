@@ -86,11 +86,9 @@ TOOLS = (
           ("yaw_delta_deg",)),
     _tool("forward", "沿当前航向水平前进，单位为米，单次 0.02–0.50。前方深度不明或有障碍时会被拒绝。完成后自动拍新图。",
           {"distance_m": {"type": "number", "minimum": MOVE_MIN_M, "maximum": MOVE_LIMIT_M}}, ("distance_m",)),
-    _tool("climb", "垂直升降，单位为米，上升为正、下降为负，单次幅度 0.02–0.50。完成后自动拍新图。",
-          {"up_m": {"type": "number", "minimum": -MOVE_LIMIT_M, "maximum": MOVE_LIMIT_M}}, ("up_m",)),
     _tool("hover", "停止运动，等飞控确认在当前位置悬停；不降落。"),
 )
-TRANSLATIONS = ('forward', 'climb')
+TRANSLATIONS = ('forward',)
 MOTIONS = ('turn', *TRANSLATIONS)
 TOOL_NAMES = frozenset(t['function']['name'] for t in TOOLS)
 
@@ -170,8 +168,6 @@ def parse_call(call, allowed):
             raise ValueError(f'invalid argument: {k}={v!r}, expected {schema["properties"][k]}')
     if 'roi' in args and not (args['roi'][0] < args['roi'][2] and args['roi'][1] < args['roi'][3]):
         raise ValueError('ROI must have positive width and height')
-    if name == 'climb' and abs(args['up_m']) < MOVE_MIN_M:
-        raise ValueError('up_m must be at least 0.02 meters in magnitude')
     if name == 'turn' and args['yaw_delta_deg'] == 0:
         raise ValueError('yaw_delta_deg must be nonzero')
     return name, args
@@ -320,7 +316,7 @@ class ToolExecutor:
             raise Rejected(reason)
         move = name in TRANSLATIONS
         operation = 'move' if move else 'turn'
-        displacement = dict(front_m=args.get('distance_m', 0.), up_m=args.get('up_m', 0.)) if move else {}
+        displacement = dict(front_m=args['distance_m'], up_m=0.) if move else {}
         if move and not in_startup_box(move_target(s.position_m, s.heading_deg, **displacement), s.startup_box_m):
             raise Rejected('move target is outside the startup box')
         action = 'a' + call_id[1:]
