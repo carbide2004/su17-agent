@@ -126,7 +126,7 @@ class TestSitlBody(unittest.IsolatedAsyncioTestCase):
         self.assertTrue((await stopped).settled)
 
     async def test_sim_deadline_and_stalled_clock_replace_motion_with_stop(self):
-        for stamp, message in ((12_000_000_001, 'simulation deadline'), (100, 'clock stalled')):
+        for stamp, message in ((17_000_000_001, 'simulation deadline'), (100, 'clock stalled')):
             with self.subTest(stamp=stamp):
                 self.client = SitlBody(self.root, poll_seconds=.005, stall_seconds=.05)
                 self.publish()

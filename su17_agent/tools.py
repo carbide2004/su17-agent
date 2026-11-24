@@ -15,7 +15,7 @@ BOX = {"type": "array", "minItems": 4, "maxItems": 4,
 MOVE_LIMIT_M = .50
 HEIGHT_LIMIT_M = .35
 MOVE_MIN_M = .02
-TURN_LIMIT_DEG = 45.
+TURN_LIMIT_DEG = 170.
 MOTION_METRICS = ('peak_overshoot_m', 'peak_speed_mps', 'peak_cross_track_m', 'peak_yaw_overshoot_deg')
 
 
@@ -81,7 +81,7 @@ TOOLS = (
           {"frame_id": ID, "roi": BOX}, ("frame_id", "roi")),
     _tool("range", "用深度测量 roi 内可见表面的斜距；框住连续实心表面，避开边缘和背景。",
           {"frame_id": ID, "roi": BOX}, ("frame_id", "roi")),
-    _tool("turn", "原地转向，单位为度，右转为正，单次 ±45 以内。完成后自动拍新图。",
+    _tool("turn", "原地转向，单位为度，右转为正，单次 ±170 以内。相机水平视野约 69 度。完成后自动拍新图。",
           {"yaw_delta_deg": {"type": "number", "minimum": -TURN_LIMIT_DEG, "maximum": TURN_LIMIT_DEG}},
           ("yaw_delta_deg",)),
     _tool("forward", "沿当前航向水平前进，单位为米，单次 0.02–0.50。前方深度不明或有障碍时会被拒绝。完成后自动拍新图。",
@@ -141,6 +141,11 @@ def forward_target_matches(receipt, front_m):
 
 def angle(deg):
     return (deg + 180.) % 360. - 180.
+
+
+def compass(deg):
+    """0 to 360 for the model; the flight side uses -180 to 180."""
+    return round(deg % 360., 1) % 360.
 
 
 def _validate(value, schema):
@@ -223,7 +228,10 @@ class ToolExecutor:
             if isinstance(value, dict):
                 return {k: rounded(v) for k, v in value.items()}
             return [rounded(v) for v in value] if isinstance(value, (list, tuple)) else value
-        return {key: rounded(result[key]) for key in keys if key in result}
+        brief = {key: rounded(result[key]) for key in keys if key in result}
+        if 'heading_deg' in brief:
+            brief['heading_deg'] = compass(result['heading_deg'])
+        return brief
 
     @staticmethod
     def unavailable(frames, state, *, motion_allowed=False, motion_unconfirmed=False):

@@ -97,6 +97,16 @@ class BridgeTest(BridgeFixture, unittest.TestCase):
         self.assertGreaterEqual(result['finished_ns'], resumed + 350_000_000)
         self.assertTrue(result['position_hold_confirmed'])
 
+    def test_large_turn_goes_the_asked_way_and_gets_more_time(self):
+        self.request('yaw', yaw_deg=-20.)  # 170 degrees to the right, across 180.
+        self.advance(1)
+        self.assertAlmostEqual(self.last_setpoint[1], 171.8)
+        self.advance(140)
+        self.assertEqual(self.status()['mode'], 'turning')
+        self.yaw = -20.
+        self.advance(20)
+        self.assertEqual(self.status()['state'], 'ok')
+
     def test_hold_overrides_pending_turn(self):
         turn = self.request('yaw', yaw_deg=-169.)
         self.advance(1)
@@ -115,7 +125,7 @@ class BridgeTest(BridgeFixture, unittest.TestCase):
         ident = self.request('yaw', yaw_deg=-155.)
         self.advance(1)
         self.request('hold', extra=True)  # Must not erase the original yaw deadline.
-        self.advance(125)
+        self.advance(130)
         self.assertEqual(self.status()['mode'], 'stopping')
         self.assertIsNone(self.last_setpoint[0])
         self.advance(16)

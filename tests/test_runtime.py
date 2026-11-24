@@ -128,7 +128,7 @@ class TestAgent(unittest.IsolatedAsyncioTestCase):
             raise BadReply('回复太长被截断')
 
         body = FakeBody()
-        m = ScriptedModel(truncated, call('turn', yaw_delta_deg=90), speech('好。'),
+        m = ScriptedModel(truncated, call('turn', yaw_delta_deg=190), speech('好。'),
                           truncated, truncated, truncated, speech('又好了。'))
         agent = Agent(m, body)
         self.assertEqual((await agent.run('看看'))['status'], 'spoken')

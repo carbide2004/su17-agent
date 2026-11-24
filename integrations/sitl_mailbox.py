@@ -28,7 +28,7 @@ VIO_NS = 250_000_000
 STATUS_NS = 40_000_000
 SETTLE_NS = 350_000_000
 WALL_STALL_NS = 5 * SECOND
-YAW_LIMIT_DEG = 47.0  # 45 degree tool limit, plus a small telemetry sampling margin.
+YAW_LIMIT_DEG = 172.0  # 170 degree tool limit, plus a small telemetry sampling margin.
 POSITION_TOL_M = .20
 STOP_POSITION_TOL_M = .08
 MOVE_POSITION_TOL_M = .04
@@ -313,6 +313,7 @@ class SitlMailbox:
         self.yaw_target = angle(yaw)
         self.motion = Motion(self.stamp, feedback, self.position_target, self.yaw_target)
         self.motion.sample(feedback)
+        self.deadline_ns = self.stamp + int((4. + abs(angle(yaw - feedback.yaw_deg)) / 30.) * SECOND)
         self.mode = 'turning'
         self.reset_settle()
 

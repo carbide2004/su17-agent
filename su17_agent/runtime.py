@@ -13,7 +13,7 @@ from uuid import uuid4
 from .observation import Frame
 from .qwen import BadReply, QwenError
 from .tools import (MOTIONS, TOOL_NAMES, ActionReceipt, Body, BodyState, Rejected, ToolExecutor,
-                    UnverifiedMotion, confirmed_receipt, parse_call, schemas)
+                    UnverifiedMotion, compass, confirmed_receipt, parse_call, schemas)
 
 BAD_REPLY_LIMIT = 3
 KEPT_FRAMES = 12
@@ -262,7 +262,7 @@ class Agent:
             return [round(v, 2) for v in values] if values is not None else None
         calls = self.limits.model_calls - turn.model_calls
         seconds = max(0, round(turn.deadline - asyncio.get_running_loop().time()))
-        status = dict(mode=state.mode, heading_deg=round(state.heading_deg, 1) if state.heading_deg is not None else None,
+        status = dict(mode=state.mode, heading_deg=compass(state.heading_deg) if state.heading_deg is not None else None,
                       position_ned_m=short(state.position_m), hold_confirmed=state.position_hold_confirmed)
         if unavailable:
             status['unavailable'] = unavailable

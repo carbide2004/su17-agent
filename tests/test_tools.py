@@ -5,7 +5,7 @@ from su17_agent.tools import TOOL_NAMES, BodyState, ToolExecutor, forward_displa
 
 class ToolSchemaTests(unittest.TestCase):
     def test_required_motion_argument_is_never_coerced(self):
-        for value in ('20', None, True, 90, 0, float('nan')):
+        for value in ('20', None, True, 190, 0, float('nan')):
             with self.subTest(value=value), self.assertRaisesRegex(ValueError, 'yaw_delta_deg'):
                 parse_call({'name': 'turn', 'arguments': {'yaw_delta_deg': value}}, {'turn'})
 
@@ -38,8 +38,8 @@ class ToolSchemaTests(unittest.TestCase):
     def test_decoding_grammar_does_not_bound_numbers(self):
         turn, = schemas({'turn'})
         self.assertEqual(turn['function']['parameters']['properties']['yaw_delta_deg'], {'type': 'number'})
-        with self.assertRaisesRegex(ValueError, '45'):
-            parse_call({'name': 'turn', 'arguments': {'yaw_delta_deg': 90}}, {'turn'})
+        with self.assertRaisesRegex(ValueError, '170'):
+            parse_call({'name': 'turn', 'arguments': {'yaw_delta_deg': 190}}, {'turn'})
 
     def test_zoom_and_range_use_original_known_frames(self):
         for tool in schemas({'zoom', 'range'}, frame_ids=('f1', 'f2')):
