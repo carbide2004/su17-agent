@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from bisect import bisect_left, bisect_right
 import math
 from dataclasses import dataclass, field
 from io import BytesIO
@@ -201,9 +202,13 @@ def _foreground(depths: list[float], label: str) -> tuple[int, int]:
         if 5 * count < 3 * len(depths):
             raise MeasurementError(f"{label}: ambiguous foreground depth layers")
         median = _median_sorted(depths, start, end)
-        if depths[end - 1] - depths[start] > max(0.10, 0.10 * median):
+        # Trim the few edge pixels that chain the surface to its surroundings.
+        half = max(0.05, 0.05 * median)
+        low = bisect_left(depths, median - half, start, end)
+        high = bisect_right(depths, median + half, start, end)
+        if 5 * (high - low) < 3 * len(depths):
             raise MeasurementError(f"{label}: foreground depth layer is too spread out")
-        return start, end
+        return low, high
     raise MeasurementError(f"{label}: no supported foreground depth layer")
 
 
@@ -273,8 +278,8 @@ def measure(frame: Frame, roi: list[float] | tuple[float, ...]) -> dict[str, obj
     A region needs at least four finite positive depths and 50% valid coverage.
     Sorted depths split at gaps greater than max(5 cm, 3% of the nearer Z).
     The nearest layer with at least four samples and 10% of valid samples must
-    contain at least 60% of valid samples, with full Z spread no greater than
-    max(10 cm, 10% of its median Z). Tighten the ROI if layers are ambiguous.
+    contain at least 60% of valid samples within max(5 cm, 5%) of its median Z;
+    only those samples are used. Tighten the ROI if layers are ambiguous.
 
     The representative point is the componentwise median of back-projected
     foreground samples in camera coordinates. Range is its Euclidean distance
