@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import ExitStack
-import dis
 import json
 import math
 from pathlib import Path
@@ -487,9 +486,7 @@ class LegacyTest(unittest.TestCase):
         hooked = add_hooks(legacy, object(), object())
         self.assertIsNot(hooked, legacy.run)
         self.assertIs(hooked.__globals__['camera_due'], legacy.camera_due)
-        external_guard = {1.5, 2.3, 'Iris left the simulated test volume'}
-        self.assertTrue(external_guard.issubset(i.argval for i in dis.get_instructions(hooked)
-                                               if i.opname == 'LOAD_CONST' and isinstance(i.argval, (float, str))))
+        self.assertNotIn('Iris left the simulated test volume', hooked.__code__.co_consts)
         hz, frame_hz, seconds = legacy.HZ, legacy.CAM_HZ, 120
         self.assertEqual(frame_hz, 30)
         self.assertEqual([i for i in range(seconds*hz+1) if legacy.camera_due(i)],

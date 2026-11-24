@@ -104,6 +104,11 @@ def add_hooks(legacy, bridge, motion_class):
          '                                                 i % (HZ//OFFBOARD_HZ) == 0 and\n'
          '                                                 (bridge.root.parent / "land.request").is_file())\n'
          '            if landing_reason is None and takeoff is None and i >= 6*HZ')
+    # The old tool ended its short test 1.5 m from takeoff. The agent flies farther.
+    hook('not np.all(np.isfinite(xyz)) or abs(displacement[2]) > 2.3 or np.linalg.norm(displacement[:2]) > 1.5:\n'
+         '                abort_reason = "Iris left the simulated test volume"',
+         'not np.all(np.isfinite(xyz)):\n'
+         '                abort_reason = "simulated position is not finite"')
     start = source.index('            if motion_test:\n                motion_test.drain')
     end = source.index('        if i % HZ == 0:', start)
     hook(source[start:end], '''            if abort_reason or landing_reason:
