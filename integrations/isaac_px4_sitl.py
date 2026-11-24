@@ -11,7 +11,7 @@ from time import monotonic_ns
 from sitl_color import ColorCamera
 from sitl_mailbox import SitlMailbox
 from sitl_rangefinder import Rangefinder
-from sitl_record import ChaseCamera
+from sitl_record import PoseLog
 
 
 LANDING_RESERVE_S = 8
@@ -80,21 +80,19 @@ def add_hooks(legacy, bridge, motion_class):
          '            bridge.observe_estimate(ts, *adapter.agent_pose)\n')
     hook('        from vio_demo_camera import DemoCamera\n\n'
          '        demo = DemoCamera(stage, root / "video", cleanup)\n',
-         '        demo = ChaseCamera(stage, root / "video", cleanup, BODY)\n')
+         '        demo = PoseLog(root, cleanup)\n')
     hook('            if demo is not None:\n'
-         '                demo.save_frame(images[0], RES, i/HZ, link._current_utime, link.armed)\n', '')
+         '                demo.save_frame(images[0], RES, i/HZ, link._current_utime, link.armed)\n',
+         '            if demo is not None:\n'
+         '                demo.save(t, i/HZ, vehicle.state, link.armed, bridge.mode)\n')
     hook('            images = capture(products)\n',
          '            need_capture = bridge.wants_exposure(t)\n'
          '            need_depth = bridge.wants_depth(t)\n'
-         '            need_record = demo is not None and demo.due()\n'
-         '            if need_record:\n'
-         '                demo.aim(vehicle.state.position, vehicle.state.attitude)\n'
-         '            rgb = None\n'
-         '            if need_capture or need_depth or need_record:\n'
+         '            if need_capture or need_depth:\n'
          '                color.enable(True)\n'
          '            try:\n'
          '                images = capture(products)\n'
-         '                if need_capture or need_depth or need_record:\n'
+         '                if need_capture or need_depth:\n'
          '                    try:\n'
          '                        rgb, depth = color.buffers()\n'
          '                    except RuntimeError as exc:\n'
@@ -107,12 +105,8 @@ def add_hooks(legacy, bridge, motion_class):
          '                            bridge.observe_depth(t, depth, color.intrinsics, color.body_frd_from_optical)\n'
          '                        if need_capture:\n'
          '                            bridge.expose(t, rgb, depth, color.intrinsics, color.body_frd_from_optical)\n'
-         '                if need_record:\n'
-         '                    demo.save(i/HZ, link.armed, bridge.mode, rgb)\n'
          '            finally:\n'
-         '                if need_record:\n'
-         '                    demo.enable(False)\n'
-         '                if need_capture or need_depth or need_record:\n'
+         '                if need_capture or need_depth:\n'
          '                    color.enable(False)\n'
          '            if bridge.wants_range(t):\n'
          '                # Simulated truth places the ray. Only the measured distance leaves this call.\n'
@@ -200,7 +194,7 @@ def add_hooks(legacy, bridge, motion_class):
             return self.agent_pose
 
     namespace = dict(vars(legacy), bridge=bridge, YawHoldLink=motion_class,
-                     ColorCamera=ColorCamera, Rangefinder=Rangefinder, ChaseCamera=ChaseCamera,
+                     ColorCamera=ColorCamera, Rangefinder=Rangefinder, PoseLog=PoseLog,
                      SitlVisionOdometry=VisionAdapter,
                      landing_trigger=landing_trigger, LANDING_GRACE_S=LANDING_GRACE_S)
     exec(compile(source, legacy.__file__ + " [SU17 Agent hooks]", "exec"), namespace)
@@ -220,7 +214,7 @@ def main():
     parser.add_argument("--gpu", type=int, required=True)
     parser.add_argument("--instance", type=int, required=True)
     parser.add_argument("--enable-move-body", action="store_true", help="Enable forward and vertical movement in SITL only")
-    parser.add_argument("--record-demo", action="store_true", help="Save chase and onboard footage under OUTPUT/video")
+    parser.add_argument("--record-demo", action="store_true", help="Log simulated poses to OUTPUT/poses.csv for rendering after the flight")
     args, kit = parser.parse_known_args()
     if not (45 <= args.seconds <= 900 and 10 <= args.instance <= 50 and 0 <= args.gpu < 8):
         parser.error("require --seconds 45–900, --instance 10–50 and --gpu 0–7")
