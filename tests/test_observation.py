@@ -1,4 +1,4 @@
-from dataclasses import FrozenInstanceError, replace
+from dataclasses import FrozenInstanceError
 from io import BytesIO
 import json
 import math
@@ -108,7 +108,6 @@ class MeasureTests(unittest.TestCase):
         self.assertEqual(result["range_m"], 2)
         self.assertEqual(result["bearing_deg"], 0)
         self.assertEqual(result["valid_depth_ratio"], 1)
-        self.assertNotIn("ground_separation_m", result)
         self.assertEqual(result, json.loads(json.dumps(result, allow_nan=False)))
 
     def test_lateral_sign_and_pose_at_capture(self):
@@ -160,29 +159,6 @@ class MeasureTests(unittest.TestCase):
         frame = make_frame((1.7e308,) * 16, fx=0.5)
         with self.assertRaisesRegex(MeasurementError, "not finite"):
             measure(frame, FULL)
-
-    def test_reference_separation_projects_median_points_to_local_xy(self):
-        frame = make_frame((2, 2, 4, 4) * 4)
-        result = measure(frame, [0, 0, 0.5, 0.5], [0.5, 0.5, 1, 1])
-        self.assertEqual(result["point_local_m"], [12, -4.5, 0.5])
-        self.assertEqual(result["reference"]["point_local_m"], [14, -3, 2])
-        self.assertAlmostEqual(result["ground_separation_m"], 2.5)
-        self.assertEqual(result["ground_separation_statistic"], "horizontal_distance_between_foreground_median_points")
-        self.assertEqual(result, json.loads(json.dumps(result, allow_nan=False)))
-
-    def test_reference_separation_is_invariant_to_local_translation(self):
-        transform = ((0, 0, 1, 1e20), (1, 0, 0, 1e20), (0, 1, 0, 1e20), (0, 0, 0, 1))
-        frame = make_frame((2, 2, 4, 4) * 4, camera_to_local=transform)
-        result = measure(frame, [0, 0, 0.5, 0.5], [0.5, 0.5, 1, 1])
-        self.assertAlmostEqual(result["ground_separation_m"], 2.5)
-
-    def test_reference_requires_disjoint_pixels_and_quality(self):
-        frame = make_frame()
-        with self.assertRaisesRegex(MeasurementError, "disjoint"):
-            measure(frame, FULL, FULL)
-        bad_reference = replace(frame, depth_m=(2.0, 2.0, math.nan, math.nan) * 4)
-        with self.assertRaisesRegex(MeasurementError, "reference_roi: insufficient valid depth"):
-            measure(bad_reference, [0, 0, 0.5, 1], [0.5, 0, 1, 1])
 
 
 if __name__ == "__main__":

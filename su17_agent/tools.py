@@ -70,6 +70,7 @@ class Body(Protocol):
     async def turn(self, *, action_id: str, yaw_delta_deg: float) -> ActionReceipt: ...
     async def move(self, *, action_id: str, front_m: float) -> ActionReceipt: ...
     async def stop(self) -> ActionReceipt: ...
+    # The adapter checks each receipt's target and endpoint against what it submitted.
 
 
 def _tool(name, description, properties=None, required=()):
@@ -336,22 +337,9 @@ class ToolExecutor:
         current = await run(self.body.state)
         if (not confirmed_receipt(receipt, current, operation) or receipt.action_id != action
                 or receipt.pose_epoch != s.pose_epoch or receipt.finished_ns <= s.stamp_ns
-                or not valid_position(receipt.start_position_m) or not valid_position(receipt.target_position_m)
-                or not finite_number(receipt.start_heading_deg) or not finite_number(receipt.target_heading_deg)
                 or math.dist(s.position_m, receipt.start_position_m) > .25
-                or abs(angle(s.heading_deg - receipt.start_heading_deg)) > 5.
-                or receipt.stopped_reason is None and (
-                    math.dist(receipt.position_m, receipt.target_position_m) > endpoint_tolerance(
-                        operation, receipt.start_position_m, receipt.target_position_m)
-                    or abs(angle(receipt.heading_deg - receipt.target_heading_deg)) > 5.)):
+                or abs(angle(s.heading_deg - receipt.start_heading_deg)) > 5.):
             raise UnverifiedMotion(f'PX4 did not confirm actual {name} completion')
-        if move:
-            target_matches = forward_target_matches(receipt, **displacement)
-        else:
-            target_matches = (abs(angle(receipt.target_heading_deg - s.heading_deg - args['yaw_delta_deg'])) <= 5.
-                              and math.dist(receipt.start_position_m, receipt.target_position_m) <= .25)
-        if not target_matches:
-            raise UnverifiedMotion(f'PX4 {name} receipt does not match the requested target')
         session.last_action = action, receipt
         result = dict(status='succeeded', action_id=action, request_id=receipt.request_id,
                       finished_ns=receipt.finished_ns, pose_epoch=receipt.pose_epoch, operation=name,

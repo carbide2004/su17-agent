@@ -23,6 +23,9 @@ from sitl_yaw_link import make_link
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import sitl_mailbox
+import sitl_motion
+from su17_agent import tools
 from su17_agent.sitl import SitlBody
 
 
@@ -75,7 +78,7 @@ class BridgeFixture:
 
 class BridgeTest(BridgeFixture, unittest.TestCase):
     def test_turn_needs_new_quiet_attitude_and_keeps_hold_origin(self):
-        ident = self.request('yaw', yaw_deg=-168.)
+        ident = self.request('yaw', yaw_deg=-168., pose_epoch=self.bridge.epoch)
         self.advance(1)
         self.assertEqual(self.status()['mode'], 'turning')
         self.assertAlmostEqual(self.last_setpoint[1], 171.8)
@@ -98,7 +101,7 @@ class BridgeTest(BridgeFixture, unittest.TestCase):
         self.assertTrue(result['position_hold_confirmed'])
 
     def test_large_turn_goes_the_asked_way_and_gets_more_time(self):
-        self.request('yaw', yaw_deg=-20.)  # 170 degrees to the right, across 180.
+        self.request('yaw', yaw_deg=-20., pose_epoch=self.bridge.epoch)  # 170 degrees to the right, across 180.
         self.advance(1)
         self.assertAlmostEqual(self.last_setpoint[1], 171.8)
         self.advance(140)
@@ -107,12 +110,12 @@ class BridgeTest(BridgeFixture, unittest.TestCase):
         self.advance(20)
         self.assertEqual(self.status()['state'], 'ok')
 
-    def test_hold_overrides_pending_turn(self):
-        turn = self.request('yaw', yaw_deg=-169.)
+    def test_stop_overrides_pending_turn(self):
+        turn = self.request('yaw', yaw_deg=-169., pose_epoch=self.bridge.epoch)
         self.advance(1)
         self.assertEqual(self.status()['request_id'], turn)
         self.yaw = 178.
-        hold = self.request('hold')
+        hold = self.request('stop')
         self.advance(1)
         self.assertEqual(self.last_setpoint, (None, 178.))
         self.advance(16)
@@ -122,9 +125,9 @@ class BridgeTest(BridgeFixture, unittest.TestCase):
 
     def test_timeout_brakes_and_confirms_actual_hold(self):
         prior = self.bridge.epoch
-        ident = self.request('yaw', yaw_deg=-155.)
+        ident = self.request('yaw', yaw_deg=-155., pose_epoch=self.bridge.epoch)
         self.advance(1)
-        self.request('hold', extra=True)  # Must not erase the original yaw deadline.
+        self.request('stop', extra=True)  # Must not erase the original yaw deadline.
         self.advance(130)
         self.assertEqual(self.status()['mode'], 'stopping')
         self.assertIsNone(self.last_setpoint[0])
@@ -291,7 +294,6 @@ class MotionTest(BridgeFixture, unittest.TestCase):
         self.assertTrue(result['position_hold_confirmed'])
         self.assertEqual(result['motion']['end_position_m'], list(self.xyz))
         np.testing.assert_allclose(result['motion']['target_position_m'], expected)
-        self.assertGreater(result['motion']['travel_m'], .25)
         # At the same measured position, the command advances less near the endpoint.
         edge = (0., .01, 0.)
         closed = advance_move_setpoint((0., 0., 0.), edge, (0., 0., 0.), .04)
@@ -525,6 +527,17 @@ class MotionTest(BridgeFixture, unittest.TestCase):
         self.assertIn('path limits', result['error'])
         self.assertAlmostEqual(result['motion']['peak_overshoot_m'], .17)
         self.assertEqual(result['hold_position_m'], list(self.xyz))
+
+
+class LimitsTest(unittest.TestCase):
+    def test_agent_and_bridge_limits_agree(self):
+        # The two sides run in separate interpreters, so each keeps its own copy.
+        self.assertEqual(tools.MOVE_LIMIT_M, sitl_motion.MOVE_LIMIT_M)
+        self.assertEqual(tools.HEIGHT_LIMIT_M, sitl_mailbox.HEIGHT_LIMIT_M)
+        self.assertGreater(sitl_mailbox.YAW_LIMIT_DEG, tools.TURN_LIMIT_DEG)
+        far = (0., 0., 0.), (.5, 0., 0.)
+        self.assertAlmostEqual(tools.endpoint_tolerance('move', *far), sitl_mailbox.MOVE_POSITION_TOL_M, places=5)
+        self.assertAlmostEqual(tools.endpoint_tolerance('stop', *far), sitl_mailbox.STOP_POSITION_TOL_M, places=5)
 
 
 class LegacyTest(unittest.TestCase):

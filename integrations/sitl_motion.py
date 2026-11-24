@@ -147,12 +147,9 @@ class Motion:
     target_yaw: float
     needs_depth: bool = False
     commanded: bool = False  # Whether any setpoint was sent toward the target.
-    last_position: tuple[float, float, float] | None = None
     last_position_stamp: int = -1
     last_attitude_stamp: int = -1
-    travel_m: float = 0.
     peak_speed_mps: float = 0.
-    peak_yaw_rate_deg_s: float = 0.
     peak_overshoot_m: float = 0.
     peak_cross_track_m: float = 0.
     peak_yaw_overshoot_deg: float = 0.
@@ -160,9 +157,6 @@ class Motion:
     def sample(self, feedback):
         if feedback.position_stamp > self.last_position_stamp:
             self.last_position_stamp = feedback.position_stamp
-            if self.last_position is not None:
-                self.travel_m += math.dist(self.last_position, feedback.position)
-            self.last_position = feedback.position
             self.peak_speed_mps = max(self.peak_speed_mps, math.hypot(*feedback.velocity))
             if self.target_position is not None:
                 delta = tuple(q - p for p, q in zip(self.start.position, self.target_position))
@@ -175,7 +169,6 @@ class Motion:
                     self.peak_cross_track_m = max(self.peak_cross_track_m, cross)
         if feedback.attitude_stamp > self.last_attitude_stamp:
             self.last_attitude_stamp = feedback.attitude_stamp
-            self.peak_yaw_rate_deg_s = max(self.peak_yaw_rate_deg_s, abs(feedback.yaw_rate_deg_s))
             delta = angle(self.target_yaw - self.start.yaw_deg)
             travelled = angle(feedback.yaw_deg - self.start.yaw_deg)
             overshoot = math.copysign(1., delta) * travelled - abs(delta) if delta else abs(travelled)
@@ -185,7 +178,7 @@ class Motion:
         return dict(started_ns=self.started_ns, commanded=self.commanded, start_position_m=self.start.position,
                     target_position_m=self.target_position, end_position_m=feedback.position if feedback else None,
                     start_yaw_deg=self.start.yaw_deg, target_yaw_deg=self.target_yaw,
-                    end_yaw_deg=feedback.yaw_deg if feedback else None, travel_m=self.travel_m,
+                    end_yaw_deg=feedback.yaw_deg if feedback else None,
                     peak_speed_mps=self.peak_speed_mps, peak_overshoot_m=self.peak_overshoot_m,
-                    peak_cross_track_m=self.peak_cross_track_m, peak_yaw_rate_deg_s=self.peak_yaw_rate_deg_s,
+                    peak_cross_track_m=self.peak_cross_track_m,
                     peak_yaw_overshoot_deg=self.peak_yaw_overshoot_deg)

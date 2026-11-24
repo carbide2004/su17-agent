@@ -15,7 +15,6 @@ _MIN_DEPTH_SAMPLES = 4
 
 _Row = tuple[float, float, float, float]
 _Transform = tuple[_Row, _Row, _Row, _Row]
-_Point = tuple[float, float, float]
 _PixelBounds = tuple[int, int, int, int]
 
 
@@ -154,7 +153,7 @@ def crop_jpeg(frame: Frame, roi: list[float]) -> tuple[bytes, dict[str, object]]
     try:
         from PIL import Image, UnidentifiedImageError
     except ImportError:
-        raise ValueError('zoom requires Pillow; the original frame is still available via review') from None
+        raise ValueError('zoom requires Pillow; the original frame cannot be cropped') from None
     width, height = right - left, bottom - top
     scale = min(4., max(1., 640. / max(width, height)))
     display_size = round(width * scale), round(height * scale)
@@ -210,7 +209,7 @@ def _foreground(depths: list[float], label: str) -> tuple[int, int]:
 
 def _measure_region(
     frame: Frame, coords: list[float], bounds: _PixelBounds, label: str,
-) -> tuple[dict[str, object], _Point]:
+) -> dict[str, object]:
     left, top, right, bottom = bounds
     pixel_count = (right - left) * (bottom - top)
     if pixel_count < _MIN_DEPTH_SAMPLES:
@@ -263,14 +262,10 @@ def _measure_region(
         "valid_depth_ratio": len(depths) / pixel_count,
         "foreground_depth_count": end - start,
         "foreground_depth_ratio": (end - start) / len(depths),
-    }, camera
+    }
 
 
-def measure(
-    frame: Frame,
-    roi: list[float] | tuple[float, ...],
-    reference_roi: list[float] | tuple[float, ...] | None = None,
-) -> dict[str, object]:
+def measure(frame: Frame, roi: list[float] | tuple[float, ...]) -> dict[str, object]:
     """Estimate a visible foreground point, or raise :class:`MeasurementError`.
 
     ROIs use normalized image-edge coordinates, with pixel centers at
@@ -284,32 +279,10 @@ def measure(
     The representative point is the componentwise median of back-projected
     foreground samples in camera coordinates. Range is its Euclidean distance
     from the camera center; bearing is atan2(right, forward), in degrees.
-    Reference ROIs must sample disjoint pixels and pass the same quality checks.
-    Ground separation is the distance between the XY projections of the two
-    transformed median points, not a footprint, physical edge, or error bound.
     """
     if not isinstance(frame, Frame):
         raise MeasurementError("frame must be a validated Frame")
     coords, bounds = _region(frame, roi, "roi")
-    if reference_roi is not None:
-        ref_coords, ref_bounds = _region(frame, reference_roi, "reference_roi")
-        if max(bounds[0], ref_bounds[0]) < min(bounds[2], ref_bounds[2]) and max(
-            bounds[1], ref_bounds[1]
-        ) < min(bounds[3], ref_bounds[3]):
-            raise MeasurementError("roi and reference_roi must sample disjoint pixels")
-    result, camera = _measure_region(frame, coords, bounds, "roi")
+    result = _measure_region(frame, coords, bounds, "roi")
     result.update(frame_id=frame.id, stamp_ns=frame.stamp_ns, pose_epoch=frame.pose_epoch)
-    if reference_roi is not None:
-        reference, ref_camera = _measure_region(frame, ref_coords, ref_bounds, "reference_roi")
-        # Translation cancels for a distance; subtracting in camera coordinates
-        # avoids losing that distance when the local origin is very far away.
-        delta = tuple(a - b for a, b in zip(camera, ref_camera))
-        separation = math.hypot(*(sum(row[i] * delta[i] for i in range(3)) for row in frame.camera_to_local[:2]))
-        if not math.isfinite(separation):
-            raise MeasurementError("ground separation is not finite")
-        result.update(
-            reference=reference,
-            ground_separation_m=separation,
-            ground_separation_statistic="horizontal_distance_between_foreground_median_points",
-        )
     return result

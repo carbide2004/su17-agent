@@ -262,15 +262,13 @@ class SitlMailbox:
         if req is None or req['id'] in self.seen_ids:
             return
         operation = req.get('op')
-        stop = operation in ('hold', 'stop')
+        stop = operation == 'stop'
         if self.current is not None and not stop:
             return
         self.seen_ids.add(req['id'])
-        fields = {'capture': {'after_ns', 'pose_epoch'}, 'yaw': {'yaw_deg'}, 'hold': set(), 'stop': set(),
+        fields = {'capture': {'after_ns', 'pose_epoch'}, 'yaw': {'yaw_deg', 'pose_epoch'}, 'stop': set(),
                   'move_body': {'front_m', 'pose_epoch'}}
         actual_fields = set(req) - {'id', 'op'}
-        if operation == 'yaw':
-            actual_fields.discard('pose_epoch')  # Existing yaw clients may omit the epoch.
         valid = isinstance(operation, str) and operation in fields and actual_fields == fields[operation]
         if not valid and self.current is not None:
             return  # A malformed stop must not discard an active action's deadline.

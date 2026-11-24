@@ -145,7 +145,7 @@ def main():
     p.add_argument('--task', help='Send one message instead of reading lines from stdin')
     p.add_argument('--input-source', choices=('operator', 'proxy'), default='operator',
                    help='Use proxy to mark input entered on the operator’s behalf in the audit')
-    p.add_argument('--allow-motion', action='store_true', help='Enable the move tool when the simulator also authorizes it')
+    p.add_argument('--allow-motion', action='store_true', help='Enable the forward tool when the simulator also authorizes it')
     p.add_argument('--task-timeout', type=float, default=defaults.task_seconds, help='Total wall-clock seconds per turn')
     p.add_argument('--model-timeout', type=float, default=defaults.model_seconds)
     p.add_argument('--body-timeout', type=float, default=defaults.body_seconds)
