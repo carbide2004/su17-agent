@@ -10,8 +10,12 @@ if [[ $# != 4 && ! ( $# == 5 && $5 == --move ) ]]; then
     printf 'Usage: %s [--allow-light-load] PRIVATE_RUN GPU PX4_INSTANCE SIM_SECONDS [--move]\n' "$0" >&2
     exit 2
 fi
-[[ $(hostname) == ubuntu-SYS-522GA-NRT && $(id -un) == haowen ]]
-root=/data3/haowen/px4-pegasus
+[[ $(id -un) == haowen ]]
+case $(hostname) in
+    ubuntu-SYS-522GA-NRT) root=/data3/haowen/px4-pegasus ;;
+    pro-5000) root=/data2/haowen/px4-pegasus ;;
+    *) exit 2 ;;
+esac
 cd -- "$1"
 run=$(pwd -P)
 [[ $run == "$1" && $run == "$root"/runs/su17-agent-* && -O . && ! -L . ]]
@@ -56,9 +60,17 @@ done
 scene="$root/cache/warehouse-forklifts-PO2X0K/Assets/Isaac/5.0/Isaac/Environments/Simple_Warehouse/warehouse_with_forklifts.usd"
 release="$root/basalt-0.1.7.3lvQBt/release"
 binary="$root/tmp/basalt-stream-build.rIXIc3/bridge-8hQXQT/basalt_stream"
-source /data3/haowen/isaac-stack/bin/isaac-env.sh
+vulkan=/usr/share/vulkan/icd.d/nvidia_icd.json
+if [[ $(hostname) == pro-5000 ]]; then
+    # No conda and no system NVIDIA Vulkan file here. The binary's library path is the 5090's.
+    export PATH="/data2/haowen/isaac-stack/py311/bin:$PATH" CUDA_DEVICE_ORDER=PCI_BUS_ID
+    export OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 LD_LIBRARY_PATH="$release/lib"
+    vulkan="$root/nvidia_icd.json"
+else
+    source /data3/haowen/isaac-stack/bin/isaac-env.sh
+fi
 export PYTHONPATH="$root/isaac-python-overlay:$root/src/PegasusSimulator/extensions/pegasus.simulator"
-export CUDA_VISIBLE_DEVICES="$uuid" VK_DRIVER_FILES=/usr/share/vulkan/icd.d/nvidia_icd.json MAVLINK20=1
+export CUDA_VISIBLE_DEVICES="$uuid" VK_DRIVER_FILES="$vulkan" MAVLINK20=1
 export PYTHONNOUSERSITE=1 PYTHONUNBUFFERED=1 OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y
 umask 077
 # Keep Kit and all writable caches out of previous runs and shared state.
