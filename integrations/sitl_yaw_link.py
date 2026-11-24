@@ -7,6 +7,11 @@ import os
 from sitl_mailbox import Feedback, FEEDBACK_NS, angle
 
 
+# The agent flies higher than the old tool's 1.2 m test, to see upper shelves.
+TAKEOFF_ALT_M = 2.0
+OLD_TAKEOFF = "param set MIS_TAKEOFF_ALT 1.2"
+
+
 def make_link(base):
     class YawHoldLink(base):
         def __init__(self, cleanup, dialect, instance, bridge):
@@ -23,6 +28,9 @@ def make_link(base):
             marker = f"mavlink stream -d {self.device} -s LOCAL_POSITION_NED -r 20"
             if script.count(marker) != 1:
                 raise RuntimeError("PX4 startup has no private command stream")
+            if script.count(OLD_TAKEOFF) != 1:
+                raise RuntimeError("PX4 startup does not set the expected takeoff altitude")
+            script = script.replace(OLD_TAKEOFF, f"param set MIS_TAKEOFF_ALT {TAKEOFF_ALT_M}")
             names = (("ATTITUDE", 25), ("EXTENDED_SYS_STATE", 5), ("ESTIMATOR_STATUS", 5))
             streams = [f"mavlink stream -d {self.device} -s {name} -r {hz}" for name, hz in names]
             return script.replace(marker, "\n".join([marker, *streams]))

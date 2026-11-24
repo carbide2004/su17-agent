@@ -190,6 +190,20 @@ class BridgeTest(BridgeFixture, unittest.TestCase):
             self.assertEqual(frame.depth_m, (2.,)*6)
         asyncio.run(exercise())
 
+    def test_startup_raises_only_the_takeoff_altitude(self):
+        class Base:
+            device = '/dev/pts/9'
+
+            def __init__(self, cleanup, dialect, instance):
+                pass
+        link = make_link(Base)(None, None, 31, self.bridge)
+        stream = 'mavlink stream -d /dev/pts/9 -s LOCAL_POSITION_NED -r 20\n'
+        old = 'param set MIS_TAKEOFF_ALT 1.2\nparam set NAV_MC_ALT_RAD 0.15'
+        script = link.startup(lambda source, **kw: source, stream + old)
+        self.assertTrue(script.endswith('param set MIS_TAKEOFF_ALT 2.0\nparam set NAV_MC_ALT_RAD 0.15'))
+        with self.assertRaisesRegex(RuntimeError, 'takeoff altitude'):
+            link.startup(lambda source, **kw: source, stream)
+
     def test_yaw_setpoint_wire_layout(self):
         class Base:
             def __init__(self, cleanup, dialect, instance):
