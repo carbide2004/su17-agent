@@ -14,11 +14,11 @@ CONTEXT = [dict(role='user', text='用户：拍一张前视图', instruction=Tru
 LOOK = {'name': 'look', 'arguments': {}}
 
 
-def completion(text='', *calls, finish_reason='stop'):
-    calls = [dict(id=f't{i}', type='function', function=dict(name=c['name'], arguments=json.dumps(c['arguments'])))
-             for i, c in enumerate(calls)]
-    return json.dumps({'choices': [{'finish_reason': finish_reason,
-                                   'message': {'content': text, 'tool_calls': calls}}]}).encode()
+def completion(text='', call=None, *, finish_reason='stop', content=None):
+    if content is None:
+        content = json.dumps(dict(thought=text, **call) if call else
+                             dict(thought='想', name='speak', arguments=dict(text=text)))
+    return json.dumps({'choices': [{'finish_reason': finish_reason, 'message': {'content': content}}]}).encode()
 
 
 def http_response(body, *, status='200 OK', extra_headers=''):
@@ -99,21 +99,22 @@ class QwenClientTests(unittest.TestCase):
         first, _, request = sock.request()
         self.assertEqual(first, 'POST /v1/chat/completions HTTP/1.1')
         self.assertEqual([m['role'] for m in request['messages']],
-                         ['system', 'user', 'assistant', 'tool', 'assistant', 'tool'])
-        self.assertEqual(request['messages'][2]['tool_calls'][0]['id'], request['messages'][3]['tool_call_id'])
+                         ['system', 'user', 'assistant', 'user', 'assistant', 'user'])
+        self.assertEqual(json.loads(request['messages'][2]['content']), dict(LOOK, thought='想'))
         self.assertIn('f2', request['messages'][-1]['content'][0]['text'])
         self.assertEqual(request['messages'][3]['content'][1], {'type': 'image_url', 'image_url': {
             'url': 'data:image/jpeg;base64,' + base64.b64encode(JPEG).decode('ascii')}})
-        self.assertEqual(request['tools'], self.tools)
+        branches = request['structured_outputs']['json']['anyOf']
+        self.assertEqual({b['properties']['name']['enum'][0] for b in branches}, {'look', 'speak'})
 
-    def test_plain_text_is_speech_even_with_quotes(self):
-        text = '你说的"第二层"是从哪边数？'
+    def test_speak_is_speech(self):
+        text = '你说的「第二层」是从哪边数？'
         self.wire(http_response(completion(text)))
         self.assertEqual(self.decide(), dict(text=text, call=None))
 
-    def test_rejects_truncated_empty_or_multiple_actions(self):
-        for body in (completion('半句', finish_reason='length'), completion(''), completion('', LOOK, LOOK),
-                     completion('<tool_call><function=look>')):
+    def test_rejects_truncated_or_malformed_actions(self):
+        for body in (completion('半句', finish_reason='length'), completion(content=''), completion(content='[]'),
+                     completion(content='{"name": "look", "arguments": {}}')):
             with self.subTest(body=body), self.assertRaises(BadReply):
                 self.wire(http_response(body))
                 self.decide()
