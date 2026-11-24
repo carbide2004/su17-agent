@@ -10,7 +10,7 @@ from time import monotonic_ns
 
 from sitl_color import ColorCamera
 from sitl_mailbox import SitlMailbox
-from sitl_rangefinder import UpRangefinder
+from sitl_rangefinder import Rangefinder
 
 
 LANDING_RESERVE_S = 8
@@ -39,7 +39,7 @@ def add_hooks(legacy, bridge, motion_class):
 
     hook('    demo = None\n',
          '    color = ColorCamera(stage, BODY, cleanup)\n'
-         '    up_range = UpRangefinder(BODY) if bridge.move_enabled else None\n'
+         '    ranges = {side: Rangefinder(BODY, side) for side in ("up", "down")} if bridge.move_enabled else {}\n'
          '    demo = None\n')
     hook('    if args.translate:\n        from vio_sitl_motion import LocalPositionTest\n\n'
          '        motion_test = LocalPositionTest(cleanup, mavutil.mavlink, args.instance)\n',
@@ -100,9 +100,10 @@ def add_hooks(legacy, bridge, motion_class):
          '            finally:\n'
          '                if need_capture or need_depth:\n'
          '                    color.enable(False)\n'
-         '            if up_range is not None and bridge.wants_range(t):\n'
+         '            if bridge.wants_range(t):\n'
          '                # Simulated truth places the ray. Only the measured distance leaves this call.\n'
-         '                bridge.observe_range(t, up_range.measure(vehicle.state.position, vehicle.state.attitude))\n')
+         '                bridge.observe_range(t, ranges[bridge.motion.needs_range].measure(\n'
+         '                    vehicle.state.position, vehicle.state.attitude))\n')
     hook('        if i % 5 == 0:\n            truth.writerow([link._current_utime, *xyz, int(link.armed)])\n'
          '        # Test truth is only logged and used to end the test if it leaves the\n'
          '        # test volume. It does not set the flight target or feed either estimator.\n',
@@ -185,7 +186,7 @@ def add_hooks(legacy, bridge, motion_class):
             return self.agent_pose
 
     namespace = dict(vars(legacy), bridge=bridge, YawHoldLink=motion_class,
-                     ColorCamera=ColorCamera, UpRangefinder=UpRangefinder, SitlVisionOdometry=VisionAdapter,
+                     ColorCamera=ColorCamera, Rangefinder=Rangefinder, SitlVisionOdometry=VisionAdapter,
                      landing_trigger=landing_trigger, LANDING_GRACE_S=LANDING_GRACE_S)
     exec(compile(source, legacy.__file__ + " [SU17 Agent hooks]", "exec"), namespace)
     return namespace["run"]

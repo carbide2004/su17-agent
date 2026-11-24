@@ -10,7 +10,7 @@ python -B -m su17_agent --exchange /path/to/private/mailbox   --audit /path/to/n
 
 一行一条用户消息。模型看到的是完整的多轮对话：用户的话、自己说过的话、工具结果，以及最近 6 张图（更早的可用 `zoom` 重看）。它说普通文字就是对用户说话并交回轮次，调用工具就是行动。`spoken` 只表示说完了，不代表任务完成。
 
-动作有前进 `forward`、升降 `climb`、转向 `turn` 和悬停 `hover`；没有左右平移和后退。前三种动过后自动附一张新图。另有拍照 `look`、放大 `zoom` 和测距 `range`。移动需要启动仿真时加 `--move`，并给 CLI 加 `--allow-motion`。前进会查前方深度，上升会查朝上的单点测距仪，下降只能回到本次飞行到过的高度。
+动作有前进 `forward`、升降 `climb`、转向 `turn` 和悬停 `hover`；没有左右平移和后退。前三种动过后自动附一张新图。另有拍照 `look`、放大 `zoom` 和测距 `range`。移动需要启动仿真时加 `--move`，并给 CLI 加 `--allow-motion`。前进会查前方深度，升降会查朝上和朝下的单点测距仪。
 
 终端里可在执行中输入新消息打断；管道里的普通行依次执行。`/stop` 请求停止并等待飞控回执，`/quit` 退出。每轮默认最多 36 步、900 秒。`--input-source proxy` 标记代操作员输入。CLI 实时写 JSONL 审计，日志不自动恢复为会话。不要在同一个 mailbox 同时运行两个 CLI。
 

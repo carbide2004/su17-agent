@@ -159,7 +159,7 @@ class Motion:
     target_position: tuple[float, float, float] | None
     target_yaw: float
     needs_depth: bool = False
-    needs_range: bool = False
+    needs_range: str | None = None  # 'up' or 'down'.
     commanded: bool = False  # Whether any setpoint was sent toward the target.
     last_position_stamp: int = -1
     last_attitude_stamp: int = -1

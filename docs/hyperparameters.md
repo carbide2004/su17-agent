@@ -89,17 +89,16 @@
 | `MAX_BAND_UNKNOWN` | 0.1% | 每条检查带内未知像素超过此比例才拒绝。 |
 | `MAX_OUTSIDE_UNKNOWN` | 5% | 带外、射线可能碰到路径的像素里，未知的超过此比例才拒绝。 |
 
-## 升降与朝上测距仪（`sitl_mailbox.py`、`sitl_rangefinder.py`）
+## 升降与上下测距仪（`sitl_mailbox.py`、`sitl_rangefinder.py`）
 
 | 参数 | 值 | 说明 |
 | --- | --- | --- |
 | 单次升降 | 0.02–0.50 m | 与前进共用 `MOVE_LIMIT_M`、`MOVE_MIN_M`。 |
 | `MAX_HEIGHT_M` | 4.5 m | 离起飞点的机体高度上限。 |
-| `TRACK_RADIUS_M` / `TRACK_STEP_M` | 0.25 / 0.05 m | 下降允许的水平范围；轨迹采样间隔和高度容差。 |
 | `RANGE_PERIOD_NS` / `RANGE_MAX_AGE_NS` | 80 / 220 ms | 测距间隔；过期即刹停。 |
-| `CLIMB_MARGIN_M` | 0.50 m | 头顶净空要超过剩余升高量加此值。 |
+| `MARGIN_M` | 上 0.50、下 0.60 m | 净空要超过剩余行程加此值。 |
 | 量程 / 噪声 | 0.1–12 m / 3 cm | 名义值，没有对应具体型号。 |
-| `ORIGIN_IN_BODY_M` | (−0.05, 0, 0.215) m | 假设的安装位置。 |
+| `ORIGIN_IN_BODY_M` | 上 (−0.05, 0, 0.215)、下 (0, 0, −0.10) m | 假设的安装位置。 |
 
 ## 反馈、时限与就绪
 

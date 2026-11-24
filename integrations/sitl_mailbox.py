@@ -20,7 +20,7 @@ from scipy.spatial.transform import Rotation
 from sitl_motion import (DEPTH_MAX_AGE_NS, DEPTH_PERIOD_NS, DEPTH_WAIT_NS,
                          MAX_CROSS_TRACK_M, MAX_OVERSHOOT_M, MAX_SPEED_MPS, MAX_YAW_OVERSHOOT_DEG,
                          MOVE_LIMIT_M, Motion, advance_move_setpoint, angle, forward_clear)
-from sitl_rangefinder import RANGE_MAX_AGE_NS, RANGE_PERIOD_NS, overhead_clear
+from sitl_rangefinder import RANGE_MAX_AGE_NS, RANGE_PERIOD_NS, vertical_clear
 
 
 SECOND = 1_000_000_000
@@ -44,9 +44,6 @@ HOLD_DRIFT_LIMIT_M = .35
 HEIGHT_LIMIT_M = .35
 # Body height above the takeoff point.
 MAX_HEIGHT_M = 4.5
-# Nothing looks down. Descend only where this flight has already been that low.
-TRACK_RADIUS_M = .25
-TRACK_STEP_M = .05
 
 
 def atomic_json(path, value):
@@ -169,7 +166,6 @@ class SitlMailbox:
         self.move_enabled = move_enabled
         self.cruise_down_m = None
         self.climb_range = None
-        self.track = []
         self.check_log = None
         self.root = path
         path.mkdir(mode=0o700 if os.name == "posix" else 0o777, exist_ok=False)
@@ -374,16 +370,8 @@ class SitlMailbox:
         if up > 0. and -target[2] > MAX_HEIGHT_M:
             self.complete(error=f'climb would exceed {MAX_HEIGHT_M} m above takeoff')
             return
-        if up < 0.:
-            low = max((q[2] for q in self.track if math.dist(q[:2], (n, e)) <= TRACK_RADIUS_M), default=d)
-            if target[2] > low + TRACK_STEP_M:
-                self.complete(error='nothing sees below: this flight has not been that low here; '
-                                    f'can descend at most {max(0., low - d):.2f} m')
-                return
         self.climb_range = d, target[2]
-        self.prepare(Motion(self.stamp, feedback, target, feedback.yaw_deg, needs_range=up > 0.))
-        if up < 0.:
-            self.begin_move()
+        self.prepare(Motion(self.stamp, feedback, target, feedback.yaw_deg, needs_range='up' if up > 0. else 'down'))
 
     def mark_stale(self):
         self.depth_check = dict(self.depth_check, reason='matched depth outside freshness window',
@@ -394,7 +382,7 @@ class SitlMailbox:
         return RANGE_MAX_AGE_NS if self.motion.needs_range else DEPTH_MAX_AGE_NS
 
     def depth_error(self):
-        name = 'overhead range' if self.motion.needs_range else 'forward depth'
+        name = self.motion.needs_range + 'ward range' if self.motion.needs_range else 'forward depth'
         return name + ' check failed: ' + self.depth_check['reason']
 
     def begin_move(self):
@@ -514,8 +502,6 @@ class SitlMailbox:
                     and math.dist(feedback.position, self.position_target) > HOLD_DRIFT_LIMIT_M):
                 self.stop('PX4 drifted out of position hold')
                 return
-            if not self.track or math.dist(feedback.position, self.track[-1]) >= TRACK_STEP_M:
-                self.track.append(feedback.position)
         # Poll before evaluating a successful endpoint so stop wins over an
         # action that would otherwise be confirmed on the same simulation tick.
         if stamp - self.last_status >= STATUS_NS:
@@ -576,7 +562,7 @@ class SitlMailbox:
             bands = check.get('bands', {})
             self.check_log.writerow([
                 check['stamp_ns'], self.stamp, self.current['id'], self.mode,
-                'up_rangefinder' if self.motion.needs_range else 'depth', int(self.depth_clear), check['reason'],
+                self.motion.needs_range + '_rangefinder' if self.motion.needs_range else 'depth', int(self.depth_clear), check['reason'],
                 check.get('nearest_m', ''), *self.feedback.position, check.get('image_unknown_pixels', ''),
                 sum(b['unknown_pixels'] for b in bands.values()), sum(b['total_pixels'] for b in bands.values()),
                 outside.get('unknown_pixels', 0), outside.get('total_pixels', '')])
@@ -617,10 +603,10 @@ class SitlMailbox:
             _, distance = self.range_pending
             self.range_pending = None
             self.depth_stamp = stamp
-            # The beam is body up. Its vertical part is the tilt of the body down axis.
+            # Both beams lie on the body vertical axis, so they share one tilt.
             upright = (self.alignment.local_from_vio @ body_in_vio)[2, 2]
-            remaining = max(0., self.feedback.position[2] - self.motion.target_position[2])
-            self.depth_clear, check = overhead_clear(distance, upright, remaining)
+            remaining = abs(self.feedback.position[2] - self.motion.target_position[2])
+            self.depth_clear, check = vertical_clear(self.motion.needs_range, distance, upright, remaining)
             self.depth_check = dict(check, stamp_ns=stamp)
             self.record_check()
         if self.exposure is None or stamp != self.exposure[0]:

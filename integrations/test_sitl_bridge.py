@@ -19,7 +19,7 @@ from scipy.spatial.transform import Rotation
 from isaac_px4_sitl import add_hooks, landing_trigger
 from sitl_mailbox import Feedback, SECOND, SitlMailbox, atomic_json
 from sitl_motion import _path_mask, advance_move_setpoint, forward_clear
-from sitl_rangefinder import ORIGIN_IN_BODY_M, UpRangefinder, overhead_clear
+from sitl_rangefinder import AXIS_IN_BODY, MARGIN_M, ORIGIN_IN_BODY_M, Rangefinder, vertical_clear
 from sitl_yaw_link import make_link
 
 
@@ -582,7 +582,7 @@ class ClimbTest(BridgeFixture, unittest.TestCase):
         self.assertAlmostEqual(self.bridge.motion.target_position[2], self.origin[2] - .4)
 
     def test_climb_without_a_reading_or_with_a_surface_overhead_does_not_move(self):
-        for distance, reason in ((None, 'no measurement'), (.8, 'surface above the climb path'),
+        for distance, reason in ((None, 'no measurement'), (.8, 'surface too close above'),
                                  (math.nan, 'no upward range reading')):
             with self.subTest(reason=reason):
                 self.overhead = distance
@@ -609,29 +609,34 @@ class ClimbTest(BridgeFixture, unittest.TestCase):
         self.advance(10)
         self.assertEqual(self.status()['mode'], 'airborne_hold')
 
-    def test_descends_only_where_this_flight_has_been(self):
+    def test_descent_uses_the_downward_reading_and_holds_the_new_height(self):
+        for distance, reason in ((None, 'no measurement'), (.8, 'surface too close below'),
+                                 (math.nan, 'no downward range reading')):
+            with self.subTest(reason=reason):
+                self.overhead = distance
+                self.up(-.3)
+                self.advance(50)
+                self.assertIn(reason, self.status()['error'])
+                self.assertFalse(self.status()['motion']['commanded'])
+        self.overhead = 1.2
         self.up(-.3)
         self.advance(1)
-        self.assertIn('not been that low', self.status()['error'])
-        self.overhead = 5.
-        self.up(.4)
-        self.arrive(.4)
-        self.overhead = None  # A descent back down the same column needs no sensor.
-        self.up(-.3)
+        self.assertEqual(self.bridge.motion.needs_range, 'down')
         self.arrive(-.3)
         self.assertEqual(self.status()['state'], 'ok')
-        self.up(-.3)
-        self.advance(1)
-        self.assertIn('not been that low', self.status()['error'])
-        # Elsewhere, the column below has not been flown.
+        self.assertAlmostEqual(self.bridge.cruise_down_m, self.origin[2] + .3)
+
+    def test_surface_during_descent_brakes(self):
+        self.overhead = 2.
+        self.up(-.5)
+        self.advance(20)
         x, y, z = self.xyz
-        self.xyz = x + .3, y, z - .3
-        self.bridge.position_target = self.bridge.position_setpoint = self.xyz
-        self.bridge.cruise_down_m = self.xyz[2]
-        self.advance(15)
-        self.up(-.2)
-        self.advance(1)
-        self.assertIn('not been that low', self.status()['error'])
+        self.xyz = x, y, z + .2
+        self.overhead = .6
+        self.advance(40)
+        self.assertEqual((self.status()['state'], self.status()['mode']), ('error', 'airborne_hold'))
+        self.assertIn('surface too close below', self.status()['error'])
+        self.assertAlmostEqual(self.bridge.cruise_down_m, z + .2)
 
     def test_height_ceiling_and_invalid_steps(self):
         for value in (0., .01, .6, -.6, True, None):
@@ -667,22 +672,26 @@ class ClimbTest(BridgeFixture, unittest.TestCase):
 class RangefinderTest(unittest.TestCase):
     def test_beam_follows_the_tilted_body_and_ignores_the_aircraft(self):
         attitude = Rotation.from_euler('xyz', [5., -4., 70.], degrees=True)
-        calls = []
-        answer = dict(hit=True, distance=3., rigidBody='')
-        sensor = UpRangefinder('/World/Iris/body', cast=lambda *args: calls.append(args) or answer)
-        self.assertAlmostEqual(sensor.measure((1., 2., 1.), attitude.as_quat()), 3., delta=.15)
-        self.assertEqual(len(calls), 1)
-        np.testing.assert_allclose(calls[0][0], (1., 2., 1.) + attitude.apply(ORIGIN_IN_BODY_M))
-        np.testing.assert_allclose(calls[0][1], attitude.apply((0., 0., 1.)))
-        for change in (dict(hit=False), dict(rigidBody='/World/Iris/body'), dict(distance=.0)):
-            with self.subTest(change=change):
-                answer = dict(hit=True, distance=3., rigidBody='') | change
-                self.assertTrue(math.isnan(sensor.measure((1., 2., 1.), attitude.as_quat())))
+        for side in ('up', 'down'):
+            with self.subTest(side=side):
+                calls = []
+                answer = dict(hit=True, distance=3., rigidBody='')
+                sensor = Rangefinder('/World/Iris/body', side, cast=lambda *args: calls.append(args) or answer)
+                self.assertAlmostEqual(sensor.measure((1., 2., 1.), attitude.as_quat()), 3., delta=.15)
+                self.assertEqual(len(calls), 1)
+                np.testing.assert_allclose(calls[0][0], (1., 2., 1.) + attitude.apply(ORIGIN_IN_BODY_M[side]))
+                np.testing.assert_allclose(calls[0][1], attitude.apply(AXIS_IN_BODY[side]))
+                for change in (dict(hit=False), dict(rigidBody='/World/Iris/body'), dict(distance=.0)):
+                    answer = dict(hit=True, distance=3., rigidBody='') | change
+                    self.assertTrue(math.isnan(sensor.measure((1., 2., 1.), attitude.as_quat())))
 
     def test_clearance_allows_for_tilt_and_margin(self):
-        for distance, upright, clear in ((1.01, 1., True), (.99, 1., False), (1.01, .95, False), (math.nan, 1., False)):
-            with self.subTest(distance=distance, upright=upright):
-                self.assertEqual(overhead_clear(distance, upright, .5)[0], clear)
+        for side in ('up', 'down'):
+            edge = .5 + MARGIN_M[side]
+            for distance, upright, clear in ((edge + .01, 1., True), (edge - .01, 1., False),
+                                             (edge + .01, .95, False), (math.nan, 1., False)):
+                with self.subTest(side=side, distance=distance, upright=upright):
+                    self.assertEqual(vertical_clear(side, distance, upright, .5)[0], clear)
 
 
 class PathMaskTest(unittest.TestCase):
