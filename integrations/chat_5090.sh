@@ -5,9 +5,12 @@ if [[ $# -lt 3 ]]; then
     printf 'Usage: %s PRIVATE_SITL_RUN QWEN_PORT NEW_AUDIT_NAME [CLI_ARGS ...]\n' "$0" >&2
     exit 2
 fi
-[[ $(hostname) == ubuntu-SYS-522GA-NRT && $(id -un) == haowen ]]
-base=/data3/haowen/px4-pegasus/runs
-model="$base/iris-model-cu129-SCitvO"
+[[ $(id -un) == haowen ]]
+case $(hostname) in
+    ubuntu-SYS-522GA-NRT) base=/data3/haowen/px4-pegasus/runs; model="$base/iris-model-cu129-SCitvO" ;;
+    pro-5000) base=/data2/haowen/px4-pegasus/runs; model="$base/su17-model-cu129" ;;
+    *) exit 2 ;;
+esac
 run=$1
 port=$2
 audit=$3

@@ -18,8 +18,18 @@ while [[ ${1:-} == --* ]]; do
     esac
 done
 [[ $# == 5 ]] || usage
-[[ $(hostname) == ubuntu-SYS-522GA-NRT && $(id -un) == haowen ]]
-root=/data3/haowen/px4-pegasus
+[[ $(id -un) == haowen ]]
+case $(hostname) in
+    ubuntu-SYS-522GA-NRT)
+        root=/data3/haowen/px4-pegasus
+        model="$root/models/qwen38-27b-nvfp4-HXIaGG/model"
+        fraction=0.92 ;;
+    pro-5000)
+        root=/data2/haowen/px4-pegasus
+        model="$root/models/qwen38-27b-nvfp4/model"
+        fraction=0.45 ;;  # 72 GB cards: leave room for the simulator on the same card.
+    *) exit 2 ;;
+esac
 cd -- "$1"
 run=$(pwd -P)
 [[ $run == "$1" && ( $run == "$root"/runs/su17-model-* || $run == "$root"/runs/iris-model-* ) && -O . && $(stat -c '%a' .) == 700 ]]
@@ -31,7 +41,6 @@ cache_run=$5
 [[ $cache_run == "$root"/runs/su17-agent-* && $(realpath -e "$cache_run") == "$cache_run" && -O $cache_run && $(stat -c '%a' "$cache_run") == 700 ]]
 [[ $gpu =~ ^[0-7]$ && $port =~ ^[0-9]{4,5}$ && $port -ge 1024 && $port -le 65535 ]]
 [[ -z $(ss -H -ltn "sport = :$port") && -x venv/bin/vllm && -O venv/bin/vllm ]]
-model="$root/models/qwen38-27b-nvfp4-HXIaGG/model"
 [[ $(realpath -e "$model") == "$model" && -O $model && -f $model/config.json && -O $model/config.json ]]
 IFS=, read -r uuid free util < <(nvidia-smi -i "$gpu" --query-gpu=uuid,memory.free,utilization.gpu --format=csv,noheader,nounits)
 uuid=${uuid// /}; free=${free// /}; util=${util// /}
@@ -73,7 +82,7 @@ PY
 set -o noclobber
 exec "${affinity[@]}" timeout --signal=INT --kill-after=15s 2700s "$run/venv/bin/vllm" serve "$model" \
     --served-model-name su17-qwen --host 127.0.0.1 --port "$port" \
-    --tensor-parallel-size 1 "${execution[@]}" --gpu-memory-utilization 0.92 \
+    --tensor-parallel-size 1 "${execution[@]}" --gpu-memory-utilization "$fraction" \
     --max-model-len "$context" --max-num-seqs 1 --kv-cache-dtype fp8 \
     --attention-backend TRITON_ATTN --mm-encoder-attn-backend TORCH_SDPA \
     --kernel-config '{"linear_backend_per_quant":{"nvfp4_w4a4":"cutlass"}}' \
