@@ -6,8 +6,8 @@ if [[ ${1:-} == --allow-light-load ]]; then
     shared=1
     shift
 fi
-if [[ $# != 4 && $# != 10 ]]; then
-    printf 'Usage: %s [--allow-light-load] PRIVATE_RUN GPU PX4_INSTANCE SIM_SECONDS [NORTH SOUTH WEST EAST DOWN UP]\n' "$0" >&2
+if [[ $# != 4 && ! ( $# == 5 && $5 == --move ) ]]; then
+    printf 'Usage: %s [--allow-light-load] PRIVATE_RUN GPU PX4_INSTANCE SIM_SECONDS [--move]\n' "$0" >&2
     exit 2
 fi
 [[ $(hostname) == ubuntu-SYS-522GA-NRT && $(id -un) == haowen ]]
@@ -21,8 +21,8 @@ instance=$3
 seconds=$4
 shift 4
 movement=()
-if [[ $# == 6 ]]; then
-    movement=(--enable-move-body --startup-box-m "$@")
+if [[ $# == 1 ]]; then
+    movement=(--enable-move-body)
 fi
 [[ $gpu =~ ^[0-7]$ && $instance =~ ^([1-4][0-9]|50)$ && $seconds =~ ^[0-9]{2,3}$ ]]
 [[ ! -e /tmp/px4_lock-$instance && ! -L /tmp/px4_lock-$instance && ! -e /tmp/px4-sock-$instance && ! -L /tmp/px4-sock-$instance ]]

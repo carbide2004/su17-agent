@@ -260,13 +260,10 @@ class Agent:
     def _status(self, turn, state, unavailable):
         def short(values):
             return [round(v, 2) for v in values] if values is not None else None
-        box = state.startup_box_m
         calls = self.limits.model_calls - turn.model_calls
         seconds = max(0, round(turn.deadline - asyncio.get_running_loop().time()))
         status = dict(mode=state.mode, heading_deg=round(state.heading_deg, 1) if state.heading_deg is not None else None,
                       position_ned_m=short(state.position_m), hold_confirmed=state.position_hold_confirmed)
-        if box is not None:
-            status['box_ned_m'] = {key: short(value) for key, value in box.items()}
         if unavailable:
             status['unavailable'] = unavailable
         status['left'] = f'{calls} 步, {seconds} 秒'

@@ -15,7 +15,6 @@ MAX_SPEED_MPS = .42
 MAX_OVERSHOOT_M = .15
 MAX_CROSS_TRACK_M = .16
 MAX_YAW_OVERSHOOT_DEG = 7.
-BOX_MARGIN_M = .15
 DEPTH_MAX_AGE_NS = 220_000_000
 DEPTH_PERIOD_NS = 80_000_000
 DEPTH_WAIT_NS = 750_000_000
@@ -24,20 +23,6 @@ DEPTH_MAX_SCAN_M = 2.
 
 def angle(degrees):
     return (degrees + 180.) % 360. - 180.
-
-
-def body_offset(yaw, front, up):
-    return front * math.cos(math.radians(yaw)), front * math.sin(math.radians(yaw)), -up
-
-
-def startup_box(origin, extents):
-    north, south, west, east, down, up = extents
-    return dict(min=(origin[0] - south, origin[1] - west, origin[2] - up),
-                max=(origin[0] + north, origin[1] + east, origin[2] + down))
-
-
-def inside_box(point, box, margin=0.):
-    return all(lo + margin <= value <= hi - margin for value, lo, hi in zip(point, box['min'], box['max']))
 
 
 def advance_move_setpoint(setpoint, target, measured, elapsed):
@@ -75,8 +60,8 @@ def _unknown_rays_in_path(unknown_mask, focal, center, low, high, scan_z):
 
 
 def forward_clear(depth, intrinsics, local_from_camera, position, target, *, exposure_position):
-    # Cover the exposure-time body center and PX4's current estimate. The
-    # operator must still clear the near blind field in the startup box.
+    # Cover the exposure-time body center and PX4's current estimate. Obstacles
+    # beside the body, outside the camera view, are not checked here.
     points = np.asarray((position, target, exposure_position))
     ends = (points - local_from_camera[:3, 3]) @ local_from_camera[:3, :3]
     if not np.all(np.isfinite(ends)) or ends[1, 2] < -.15:

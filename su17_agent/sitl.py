@@ -14,8 +14,8 @@ from uuid import uuid4
 
 from .observation import Frame
 from .tools import (MOTION_METRICS, ActionReceipt, BodyState, Rejected, UnverifiedMotion, angle,
-                    can_move_or_turn, confirmed_receipt, endpoint_tolerance, finite_number, in_startup_box,
-                    move_target, valid_position)
+                    can_move_or_turn, confirmed_receipt, endpoint_tolerance, finite_number,
+                    forward_target_matches, valid_position)
 
 _SECOND = 1_000_000_000
 # Leave time for the bridge's motion deadline followed by measured braking/hold.
@@ -100,17 +100,13 @@ class SitlBody:
                 raise ValueError
             if pos is not None and not valid_position(pos):
                 raise ValueError
-            box = data.get('startup_box_m')
-            if box is not None and (not isinstance(box, dict) or not in_startup_box(box.get('min'), box)):
-                raise ValueError
         except (KeyError, TypeError, ValueError, OverflowError):
             raise Rejected('invalid SITL state fields') from None
         valid = data.get('pose_valid') is True
         authorized = data.get('ready') is True and valid and data.get('action_authorized') is True
         return BodyState(mode, valid, epoch, stamp, heading, tuple(pos) if pos is not None else None,
                          valid and data.get('position_hold_confirmed') is True, authorized, simulation=True,
-                         translation_authorized=authorized and data.get('move_enabled') is True and box is not None,
-                         startup_box_m=box)
+                         translation_authorized=authorized and data.get('move_enabled') is True)
 
     async def state(self):
         return self._decode(self._status())
@@ -237,9 +233,6 @@ class SitlBody:
                 op = 'move_body'
                 if not current.translation_authorized:
                     raise Rejected('SITL translation is disabled')
-                target = move_target(current.position_m, current.heading_deg, **args)
-                if not all(in_startup_box(pos, current.startup_box_m) for pos in (current.position_m, target)):
-                    raise Rejected('SITL move target is outside the startup box')
                 payload = args
             identifier = self._send(op, pose_epoch=current.pose_epoch, **payload)
             try:
@@ -249,11 +242,7 @@ class SitlBody:
                     matches = (abs(angle(receipt.target_heading_deg - payload['yaw_deg'])) <= .001
                                and math.dist(receipt.start_position_m, receipt.target_position_m) <= .25)
                 else:
-                    expected = move_target(receipt.start_position_m, receipt.start_heading_deg, **args)
-                    matches = (math.dist(expected, receipt.target_position_m) <= .001
-                               and abs(angle(receipt.target_heading_deg - receipt.start_heading_deg)) <= .001
-                               and in_startup_box(receipt.target_position_m, current.startup_box_m)
-                               and in_startup_box(receipt.position_m, current.startup_box_m))
+                    matches = forward_target_matches(receipt, **args)
                 if not matches:
                     raise Rejected('receipt target does not match the submitted SITL motion')
                 return receipt
@@ -275,8 +264,8 @@ class SitlBody:
     async def turn(self, *, action_id, yaw_delta_deg):
         return await self._motion('turn', action_id, yaw_delta_deg=yaw_delta_deg)
 
-    async def move(self, *, action_id, front_m, up_m):
-        return await self._motion('move', action_id, front_m=front_m, up_m=up_m)
+    async def move(self, *, action_id, front_m):
+        return await self._motion('move', action_id, front_m=front_m)
 
     def _begin_stop(self):
         if self._pending_stop is None:

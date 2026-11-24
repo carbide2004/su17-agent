@@ -31,7 +31,7 @@ TICK = 40_000_000
 
 
 class BridgeFixture:
-    box_extents = None
+    move_enabled = False
 
     def setUp(self):
         self.stack = ExitStack()
@@ -40,7 +40,7 @@ class BridgeFixture:
         work.mkdir()
         self.stack.callback(shutil.rmtree, work)
         self.root = work / 'mailbox'
-        self.bridge = SitlMailbox(self.root, box_extents=self.box_extents)
+        self.bridge = SitlMailbox(self.root, move_enabled=self.move_enabled)
         self.stack.callback(self.bridge.close)
         self.stamp = SECOND
         self.origin = self.xyz = (1.4, -.6, -1.2)
@@ -137,7 +137,7 @@ class BridgeTest(BridgeFixture, unittest.TestCase):
         self.assertNotEqual(result['pose_epoch'], prior)
 
     def test_translation_disabled_by_default(self):
-        ident = self.request('move_body', front_m=.2, up_m=0., pose_epoch=self.bridge.epoch)
+        ident = self.request('move_body', front_m=.2, pose_epoch=self.bridge.epoch)
         self.advance(1)
         result = self.status()
         self.assertEqual(result['request_id'], ident)
@@ -196,11 +196,21 @@ class BridgeTest(BridgeFixture, unittest.TestCase):
 
 
 class MotionTest(BridgeFixture, unittest.TestCase):
-    box_extents = (.9, .9, .9, .9, .6, .8)
+    move_enabled = True
+    clear_ahead = False
 
-    def move(self, front=0., up=0., epoch=None):
-        return self.request('move_body', front_m=front, up_m=up,
+    def move(self, front, epoch=None):
+        return self.request('move_body', front_m=front,
                             pose_epoch=self.bridge.epoch if epoch is None else epoch)
+
+    def ahead(self, distance):
+        yaw = math.radians(170.)
+        return self.xyz[0] + distance*math.cos(yaw), self.xyz[1] + distance*math.sin(yaw), self.xyz[2]
+
+    def estimate(self, stamp):
+        if self.clear_ahead:
+            self.depth(4., stamp)
+        super().estimate(stamp)
 
     def depth(self, value, stamp=None):
         stamp = self.stamp if stamp is None else stamp
@@ -209,9 +219,8 @@ class MotionTest(BridgeFixture, unittest.TestCase):
         self.bridge.observe_depth(stamp, np.full((72, 128), value, dtype='<f4'),
                                   dict(fx=93., fy=93., cx=63.5, cy=35.5), body_from_camera)
 
-    def test_rejects_sideways_backward_and_diagonal_movement(self):
-        for fields in (dict(front_m=-.2, up_m=0.), dict(front_m=.2, up_m=.2), dict(front_m=0., up_m=.01),
-                       dict(front_m=0., right_m=.2, up_m=0.)):
+    def test_rejects_anything_but_forward(self):
+        for fields in (dict(front_m=-.2), dict(front_m=.01), dict(front_m=.2, up_m=.2), dict(front_m=.2, right_m=.2)):
             with self.subTest(fields=fields):
                 self.request('move_body', pose_epoch=self.bridge.epoch, **fields)
                 self.advance(1)
@@ -219,19 +228,20 @@ class MotionTest(BridgeFixture, unittest.TestCase):
                 self.assertEqual(self.status()['mode'], 'airborne_hold')
 
     def test_forward_target_follows_px4_heading(self):
-        self.move(front=.3)
+        self.move(.3)
         self.advance(1)
         yaw = math.radians(170.)
         np.testing.assert_allclose(self.bridge.motion.target_position,
                                    np.add(self.xyz, (.3*math.cos(yaw), .3*math.sin(yaw), 0.)))
 
-    def test_vertical_move_waits_for_measured_endpoint(self):
+    def test_forward_move_waits_for_measured_endpoint(self):
         before = self.xyz
-        ident = self.move(up=.27)
-        self.advance(1)
+        self.clear_ahead = True
+        ident = self.move(.27)
+        self.advance(2)
         self.assertEqual(self.status()['mode'], 'moving')
         self.assertLessEqual(math.dist(self.last_setpoint[0], before), .010001)
-        expected = (*before[:2], before[2]-.27)
+        expected = self.ahead(.27)
         np.testing.assert_allclose(self.bridge.motion.target_position, expected)
         # PX4 barely moved while the old reference ran ahead to the target.
         self.advance(24)
@@ -266,20 +276,23 @@ class MotionTest(BridgeFixture, unittest.TestCase):
         self.assertLess(closed[1], .005)
 
     def test_short_move_does_not_complete_at_original_position(self):
-        self.move(up=.03)
+        self.clear_ahead = True
+        self.move(.03)
         self.advance(25)
         self.assertEqual(self.status()['mode'], 'moving')
         self.assertEqual(self.status()['state'], 'pending')
 
     def test_stop_preempts_and_holds_actual_stopped_position(self):
-        ident = self.move(up=.4)
+        self.clear_ahead = True
+        ident = self.move(.4)
         self.advance(8)
-        self.xyz = (self.xyz[0]-.01, self.xyz[1], self.xyz[2]-.1)
+        self.xyz = self.ahead(.1)
+        self.clear_ahead = False
         stop = self.request('stop')
-        self.advance(4, velocity=(0., 0., -.25))
+        self.advance(4, velocity=(-.25, 0., 0.))
         self.assertEqual(self.status()['mode'], 'stopping')
         self.assertIsNone(self.last_setpoint[0])
-        self.xyz = (self.xyz[0]-.01, self.xyz[1], self.xyz[2]-.09)
+        self.xyz = self.ahead(.09)
         self.advance(20)
         result = self.status()
         self.assertEqual(result['request_id'], stop)
@@ -290,18 +303,23 @@ class MotionTest(BridgeFixture, unittest.TestCase):
         self.assertEqual(self.last_setpoint[0], self.xyz)
         self.assertNotEqual(self.last_setpoint[0], self.origin)
 
-    def test_rejects_box_margin_and_stale_epoch(self):
-        self.xyz = (*self.xyz[:2], self.xyz[2]-.45)
-        self.bridge.position_target = self.bridge.position_setpoint = self.xyz
-        ident = self.move(up=.4)
-        self.advance(1)
-        result = self.status()
-        self.assertEqual(result['request_id'], ident)
-        self.assertIn('startup box', result['error'])
-        ident = self.move(up=.1, epoch='stale')
+    def test_rejects_stale_epoch(self):
+        ident = self.move(.1, epoch='stale')
         self.advance(1)
         self.assertEqual(self.status()['request_id'], ident)
         self.assertIn('pose epoch', self.status()['error'])
+
+    def test_forward_returns_to_the_first_hover_height_and_stops_if_far_from_it(self):
+        self.xyz = (*self.xyz[:2], self.origin[2]+.05)
+        self.bridge.position_target = self.bridge.position_setpoint = self.xyz
+        self.move(.2)
+        self.advance(1)
+        self.assertEqual(self.bridge.motion.target_position[2], self.origin[2])
+        self.xyz = (*self.xyz[:2], self.origin[2]+.36)
+        self.bridge.position_target = self.bridge.position_setpoint = self.xyz
+        self.advance(1)
+        self.assertEqual(self.status()['mode'], 'failsafe')
+        self.assertIn('cruise height', self.status()['fault'])
 
     def test_elevated_camera_fits_entire_band_without_ignoring_unknown_or_near_depth(self):
         depth = np.full((720, 1280), 4., dtype='<f4')
@@ -403,7 +421,7 @@ class MotionTest(BridgeFixture, unittest.TestCase):
         self.assertEqual(details['unknown_pixels'], 1)
 
     def test_forward_requires_exact_timely_depth_and_brakes_when_stale(self):
-        ident = self.move(front=.3)
+        ident = self.move(.3)
         self.advance(1)
         self.assertEqual(self.status()['mode'], 'checking_depth')
         self.assertEqual(self.last_setpoint[0], self.origin)
@@ -424,7 +442,7 @@ class MotionTest(BridgeFixture, unittest.TestCase):
     def test_unknown_or_obstructed_depth_never_commands_translation(self):
         for value in (np.nan, .6):
             with self.subTest(value=value):
-                self.move(front=.3)
+                self.move(.3)
                 self.advance(1)
                 self.depth(value)
                 self.estimate(self.stamp)
@@ -436,9 +454,11 @@ class MotionTest(BridgeFixture, unittest.TestCase):
                 self.assertEqual(self.last_setpoint[0], self.origin)
 
     def test_measured_overshoot_aborts_and_preserves_peak(self):
-        self.move(up=.2)
+        self.clear_ahead = True
+        self.move(.2)
         self.advance(2)
-        self.xyz = (*self.xyz[:2], self.xyz[2]-.37)
+        self.clear_ahead = False
+        self.xyz = self.ahead(.37)
         self.advance(1)
         self.assertEqual(self.status()['mode'], 'stopping')
         self.advance(16)

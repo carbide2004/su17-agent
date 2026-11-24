@@ -17,10 +17,9 @@ import numpy as np
 from PIL import Image
 from scipy.spatial.transform import Rotation
 
-from sitl_motion import (BOX_MARGIN_M, DEPTH_MAX_AGE_NS, DEPTH_PERIOD_NS, DEPTH_WAIT_NS,
+from sitl_motion import (DEPTH_MAX_AGE_NS, DEPTH_PERIOD_NS, DEPTH_WAIT_NS,
                          MAX_CROSS_TRACK_M, MAX_OVERSHOOT_M, MAX_SPEED_MPS, MAX_YAW_OVERSHOOT_DEG,
-                         MOVE_LIMIT_M, Motion, advance_move_setpoint, angle, body_offset,
-                         forward_clear, inside_box, startup_box)
+                         MOVE_LIMIT_M, Motion, advance_move_setpoint, angle, forward_clear)
 
 
 SECOND = 1_000_000_000
@@ -41,6 +40,7 @@ YAW_TOL_DEG = 3.
 YAW_RATE_TOL_DEG_S = 5.
 STOP_QUIET_NS = 160_000_000
 HOLD_DRIFT_LIMIT_M = .35
+HEIGHT_LIMIT_M = .35
 
 
 def atomic_json(path, value):
@@ -159,11 +159,9 @@ class VisionAlignment:
 
 
 class SitlMailbox:
-    def __init__(self, path, *, box_extents=None):
-        if box_extents is not None and (len(box_extents) != 6 or not all(
-                type(m) in (float, int) and math.isfinite(m) and BOX_MARGIN_M < m <= 1. for m in box_extents)):
-            raise ValueError('startup box extents must be finite and in (0.15, 1.0] m')
-        self.box_extents, self.box = box_extents, None
+    def __init__(self, path, *, move_enabled=False):
+        self.move_enabled = move_enabled
+        self.cruise_down_m = None
         self.root = path
         path.mkdir(mode=0o700 if os.name == "posix" else 0o777, exist_ok=False)
         (path / "frames").mkdir(mode=0o700 if os.name == "posix" else 0o777)
@@ -199,7 +197,7 @@ class SitlMailbox:
                 yaw_rate_deg_s=self.feedback.yaw_rate_deg_s if self.feedback else None,
                 hold_position_m=self.position_target if self.mode == 'airborne_hold' else None,
                 hold_yaw_deg=self.yaw_target if self.mode == 'airborne_hold' else None,
-                startup_box_m=self.box, move_enabled=self.box is not None and self.action_authorized,
+                move_enabled=self.move_enabled and self.action_authorized,
                 position_hold_confirmed=self.confirmed, action_authorized=self.action_authorized,
                 wall_monotonic_ns=monotonic_ns(), fault=self.fault, **self.result,
             ))
@@ -269,7 +267,7 @@ class SitlMailbox:
             return
         self.seen_ids.add(req['id'])
         fields = {'capture': {'after_ns', 'pose_epoch'}, 'yaw': {'yaw_deg'}, 'hold': set(), 'stop': set(),
-                  'move_body': {'front_m', 'up_m', 'pose_epoch'}}
+                  'move_body': {'front_m', 'pose_epoch'}}
         actual_fields = set(req) - {'id', 'op'}
         if operation == 'yaw':
             actual_fields.discard('pose_epoch')  # Existing yaw clients may omit the epoch.
@@ -319,34 +317,28 @@ class SitlMailbox:
         self.reset_settle()
 
     def start_move(self, req, feedback):
-        if self.box is None:
-            self.complete(error='relative movement is disabled; operator startup box is required')
+        if not self.move_enabled:
+            self.complete(error='forward movement is disabled')
             return
-        front, up = req['front_m'], req['up_m']
-        # Straight ahead, or straight up or down. Never sideways, backward or diagonal.
-        if (not all(type(m) in (int, float) and -MOVE_LIMIT_M <= m <= MOVE_LIMIT_M for m in (front, up))
-                or front < 0. or (front and up) or max(front, abs(up)) < .02):
-            self.complete(error='movement must be forward, or up or down, by 0.02 to 0.50 m')
+        front = req['front_m']
+        if type(front) not in (int, float) or not .02 <= front <= MOVE_LIMIT_M:
+            self.complete(error='movement must be forward by 0.02 to 0.50 m')
             return
         if (math.hypot(*feedback.velocity) > MOTION_SPEED_TOL_MPS
                 or math.dist(feedback.position, self.position_setpoint) > STOP_POSITION_TOL_M):
             self.complete(error='PX4 is not close enough to stationary position hold to begin movement')
             return
-        offset = body_offset(feedback.yaw_deg, front, up)
-        target = tuple(p + q for p, q in zip(feedback.position, offset))
-        if not (inside_box(feedback.position, self.box) and inside_box(target, self.box, BOX_MARGIN_M)):
-            self.complete(error='relative movement leaves the operator startup box or its margin')
-            return
-        self.motion = Motion(self.stamp, feedback, target, feedback.yaw_deg, front > 0.)
+        yaw = math.radians(feedback.yaw_deg)
+        # Return to the height of the first hover, so that small errors do not add up.
+        target = (feedback.position[0] + front * math.cos(yaw), feedback.position[1] + front * math.sin(yaw),
+                  self.cruise_down_m)
+        self.motion = Motion(self.stamp, feedback, target, feedback.yaw_deg, True)
         self.motion.sample(feedback)
         self.reset_settle()
         self.depth_stamp = self.depth_check = None
         self.depth_clear = False
         self.yaw_target = self.yaw_setpoint = feedback.yaw_deg
-        if self.motion.needs_depth:
-            self.mode = 'checking_depth'
-        else:
-            self.begin_move()
+        self.mode = 'checking_depth'
 
     def begin_move(self):
         self.position_target = self.motion.target_position
@@ -389,7 +381,7 @@ class SitlMailbox:
                 self.brake('forward depth is blocked or unknown')
             return
         if self.mode == 'moving':
-            if motion.needs_depth and (not self.depth_clear or not 0 <= self.stamp - self.depth_stamp <= DEPTH_MAX_AGE_NS):
+            if not self.depth_clear or not 0 <= self.stamp - self.depth_stamp <= DEPTH_MAX_AGE_NS:
                 if self.depth_clear:
                     self.depth_check = dict(self.depth_check, reason='matched depth outside freshness window')
                 self.brake('forward depth is blocked or stale')
@@ -414,7 +406,7 @@ class SitlMailbox:
         tolerance, speed_limit, duration = POSITION_TOL_M, SPEED_TOL_MPS, SETTLE_NS
         if self.mode == 'moving':
             # An unchanged measurement cannot satisfy a requested short move.
-            tolerance = min(MOVE_POSITION_TOL_M, math.dist(motion.start.position, motion.target_position) / 2.)
+            tolerance = min(MOVE_POSITION_TOL_M, math.dist(motion.start.position[:2], motion.target_position[:2]) / 2.)
             speed_limit, duration = MOVE_SETTLE_SPEED_MPS, MOVE_SETTLE_NS
         elif self.mode == 'stopping':
             tolerance, speed_limit = STOP_POSITION_TOL_M, MOTION_SPEED_TOL_MPS
@@ -441,8 +433,7 @@ class SitlMailbox:
         self.stamp, self.feedback = stamp, feedback
         if self.position_target is None and origin is not None:
             self.position_target = self.position_setpoint = origin
-            if self.box_extents is not None:
-                self.box = startup_box(origin, self.box_extents)
+            self.cruise_down_m = origin[2]
         if self.yaw_target is None and target_yaw is not None:
             self.yaw_target = self.yaw_setpoint = target_yaw
         aligned = self.alignment.update(stamp, feedback) if feedback and offboard else False
@@ -451,8 +442,8 @@ class SitlMailbox:
             self.stop('PX4 feedback, Offboard, or visual pose alignment lost')
             return
         if self.action_authorized:
-            if self.box is not None and not inside_box(feedback.position, self.box):
-                self.stop('PX4 left the operator startup box')
+            if abs(feedback.position[2] - self.cruise_down_m) > HEIGHT_LIMIT_M:
+                self.stop('PX4 left its cruise height')
                 return
             if (self.mode in ('airborne_hold', 'turning', 'checking_depth')
                     and math.dist(feedback.position, self.position_target) > HOLD_DRIFT_LIMIT_M):

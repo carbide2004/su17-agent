@@ -72,9 +72,9 @@ class FakeBody:
                              s.position_m, s.pose_epoch, 'turn-request', 'turn', old.position_m,
                              s.position_m, old.heading_deg, s.heading_deg)
 
-    async def move(self, *, action_id, front_m, up_m):
+    async def move(self, *, action_id, front_m):
         old = self.current
-        target = move_target(old.position_m, old.heading_deg, front_m, up_m)
+        target = move_target(old.position_m, old.heading_deg, front_m)
         self.current = replace(old, position_m=target, stamp_ns=old.stamp_ns+10)
         return ActionReceipt(action_id, self.current.stamp_ns, old.heading_deg, True, target, old.pose_epoch,
                              'move-request', 'move', old.position_m, target, old.heading_deg, old.heading_deg)
@@ -115,15 +115,12 @@ class TestAgent(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(events[0]['input_source'], 'proxy')
         self.assertNotIn('forward', m.requests[0][1])
 
-    async def test_forward_needs_permission_and_stays_inside_the_box(self):
+    async def test_forward_moves_when_permitted(self):
         body = FakeBody()
-        body.current = replace(body.current, translation_authorized=True,
-                               startup_box_m={'min': (-1., -1., 0.), 'max': (.4, 1., 2.)})
-        m = ScriptedModel(call('forward', distance_m=.3), call('forward', distance_m=.3),
-                          speech('到了。'))
+        body.current = replace(body.current, translation_authorized=True)
+        m = ScriptedModel(call('forward', distance_m=.3), speech('到了。'))
         result = await Agent(m, body, motion_allowed=True).run('往前')
         self.assertEqual(result['status'], 'spoken')
-        self.assertIn('outside the startup box', m.said(2))
         self.assertEqual(body.current.position_m, (.3, 0., 1.))
 
     async def test_invalid_reply_is_explained_and_retried_but_not_forever(self):

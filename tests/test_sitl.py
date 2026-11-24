@@ -82,20 +82,16 @@ class TestSitlBody(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((receipt.request_id, receipt.heading_deg), (req['id'], -165.))
         self.assertEqual(receipt.metrics, dict.fromkeys(MOTION_METRICS, 0.))
 
-    async def test_move_disabled_by_default_and_checks_box_before_sending(self):
-        displacement = dict(action_id='a2', front_m=.3, up_m=0.)
+    async def test_move_disabled_by_default(self):
+        displacement = dict(action_id='a2', front_m=.15)
         self.assertFalse((await self.client.state()).translation_authorized)
         with self.assertRaisesRegex(Rejected, 'disabled'):
             await self.client.move(**displacement)
-        self.state.update(move_enabled=True, yaw_deg=0., startup_box_m={'min': [-1, -1, -2], 'max': [.3, 1, 0]})
+        self.state.update(move_enabled=True, yaw_deg=0.)
         self.publish()
-        with self.assertRaisesRegex(Rejected, 'outside the startup box'):
-            await self.client.move(**displacement)
-        self.assertFalse((self.root / 'request.json').exists())
-        task = asyncio.create_task(self.client.move(**(displacement | {'front_m': .15})))
+        task = asyncio.create_task(self.client.move(**displacement))
         req = await self.request()
-        self.assertEqual(req, dict(id=req['id'], op='move_body', pose_epoch='test-origin',
-                                   front_m=.15, up_m=0.))
+        self.assertEqual(req, dict(id=req['id'], op='move_body', pose_epoch='test-origin', front_m=.15))
         self.finish(req, yaw=0., position=[.25, .2, -.9])
         receipt = await task
         self.assertEqual((receipt.operation, receipt.position_m), ('move', (.25, .2, -.9)))

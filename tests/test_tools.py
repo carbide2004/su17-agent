@@ -1,6 +1,6 @@
 import unittest
 
-from su17_agent.tools import TOOL_NAMES, BodyState, ToolExecutor, body_displacement, move_target, parse_call, schemas
+from su17_agent.tools import TOOL_NAMES, BodyState, ToolExecutor, forward_displacement, move_target, parse_call, schemas
 
 
 class ToolSchemaTests(unittest.TestCase):
@@ -17,15 +17,14 @@ class ToolSchemaTests(unittest.TestCase):
             for value in bad:
                 with self.subTest(name=name, value=value), self.assertRaises(ValueError):
                     parse_call({'name': name, 'arguments': {key: value}}, {name})
-        target = move_target((1, 2, -1), 90, .1, .3)
-        for actual, expected in zip(target, (1., 2.1, -1.3)):
+        target = move_target((1, 2, -1), 90, .1)
+        for actual, expected in zip(target, (1., 2.1, -1.)):
             self.assertAlmostEqual(actual, expected)
-        for actual, expected in zip(body_displacement((1, 2, -1), target, 90).values(), (.1, .3)):
-            self.assertAlmostEqual(actual, expected)
+        self.assertAlmostEqual(forward_displacement((1, 2, -1), target, 90), .1)
 
     def test_translation_needs_permission_from_both_operator_and_bridge(self):
         state = BodyState('airborne_hold', True, 'p1', 100, 0., (0., 0., -1.), True, True,
-                          translation_authorized=True, startup_box_m={'min': [-1, -1, -2], 'max': [1, 1, 0]})
+                          translation_authorized=True)
         default = (TOOL_NAMES - ToolExecutor.unavailable({}, state).keys())
         self.assertIn('turn', default)
         self.assertFalse({'forward'} & default)

@@ -13,6 +13,7 @@ ID = {"type": "string", "minLength": 1, "maxLength": 96}
 BOX = {"type": "array", "minItems": 4, "maxItems": 4,
        "items": {"type": "number", "minimum": 0, "maximum": 1}}
 MOVE_LIMIT_M = .50
+HEIGHT_LIMIT_M = .35
 MOVE_MIN_M = .02
 TURN_LIMIT_DEG = 45.
 MOTION_METRICS = ('peak_overshoot_m', 'peak_speed_mps', 'peak_cross_track_m', 'peak_yaw_overshoot_deg')
@@ -38,7 +39,6 @@ class BodyState:
     action_authorized: bool = False
     simulation: bool = True
     translation_authorized: bool = False
-    startup_box_m: dict | None = None
 
 
 @dataclass(frozen=True)
@@ -64,7 +64,7 @@ class Body(Protocol):
     async def state(self) -> BodyState: ...
     async def observe(self, *, after_ns: int, pose_epoch: str) -> Frame: ...
     async def turn(self, *, action_id: str, yaw_delta_deg: float) -> ActionReceipt: ...
-    async def move(self, *, action_id: str, front_m: float, up_m: float) -> ActionReceipt: ...
+    async def move(self, *, action_id: str, front_m: float) -> ActionReceipt: ...
     async def stop(self) -> ActionReceipt: ...
 
 
@@ -119,23 +119,24 @@ def valid_position(position):
             and all(finite_number(v) for v in position))
 
 
-def in_startup_box(position, box):
-    return (valid_position(position) and isinstance(box, dict) and set(box) == {'min', 'max'}
-            and valid_position(box['min']) and valid_position(box['max'])
-            and all(lo <= axis <= hi and lo < hi for lo, axis, hi in zip(box['min'], position, box['max'])))
-
-
-def move_target(position, heading_deg, front_m, up_m):
-    """Resolve heading-relative forward and up to PX4 north/east/down meters."""
+def move_target(position, heading_deg, front_m):
+    """Resolve heading-relative forward to PX4 north/east/down meters."""
     n, e, d = position
     yaw = math.radians(heading_deg)
-    return n + math.cos(yaw) * front_m, e + math.sin(yaw) * front_m, d - up_m
+    return n + math.cos(yaw) * front_m, e + math.sin(yaw) * front_m, d
 
 
-def body_displacement(start, end, heading_deg):
-    n, e, d = (b - a for a, b in zip(start, end))
+def forward_displacement(start, end, heading_deg):
     yaw = math.radians(heading_deg)
-    return dict(front_m=math.cos(yaw) * n + math.sin(yaw) * e, up_m=-d)
+    return math.cos(yaw) * (end[0] - start[0]) + math.sin(yaw) * (end[1] - start[1])
+
+
+def forward_target_matches(receipt, front_m):
+    """The bridge chooses the height itself, within the limit it enforces."""
+    expected = move_target(receipt.start_position_m, receipt.start_heading_deg, front_m)
+    return (math.dist(expected[:2], receipt.target_position_m[:2]) <= .001
+            and abs(expected[2] - receipt.target_position_m[2]) <= HEIGHT_LIMIT_M
+            and abs(angle(receipt.target_heading_deg - receipt.start_heading_deg)) <= .001)
 
 
 def angle(deg):
@@ -181,7 +182,7 @@ def can_move_or_turn(state):
 
 def endpoint_tolerance(operation, start, target):
     if operation == 'move':
-        return min(.04, math.dist(start, target) / 2.) + 1e-6
+        return min(.04, math.dist(start[:2], target[:2]) / 2.) + 1e-6
     return .08 + 1e-6 if operation == 'stop' else .25
 
 
@@ -208,13 +209,13 @@ class ToolExecutor:
                     stamp_ns=state.stamp_ns, heading_deg=state.heading_deg, position_m=state.position_m,
                     position_axes=['north', 'east', 'down'], position_hold_confirmed=state.position_hold_confirmed,
                     action_authorized=state.action_authorized, translation_authorized=state.translation_authorized,
-                    startup_box_m=deepcopy(state.startup_box_m), simulation=state.simulation)
+                    simulation=state.simulation)
 
     @staticmethod
     def brief(result):
         """The part of a result the model needs. The audit keeps all of it."""
         keys = ('status', 'reason', 'hint', 'frame_id', 'photo', 'heading_deg', 'after_action_id', 'range_m',
-                'bearing_deg', 'actual_yaw_delta_deg', 'actual_body_displacement_m', 'position_m', 'roi')
+                'bearing_deg', 'actual_yaw_delta_deg', 'actual_forward_m', 'position_m', 'roi')
 
         def rounded(value):
             if isinstance(value, float):
@@ -242,8 +243,6 @@ class ToolExecutor:
             reasons.update(dict.fromkeys(TRANSLATIONS, '操作者未允许移动。'))
         elif not state.translation_authorized:
             reasons.update(dict.fromkeys(TRANSLATIONS, '仿真机体未授权移动。'))
-        elif not in_startup_box(state.position_m, state.startup_box_m):
-            reasons.update(dict.fromkeys(TRANSLATIONS, '当前位置不在有效活动盒内。'))
         return reasons
 
     async def execute(self, session, call_id, name, args, *, run, emit, motion_allowed=False):
@@ -316,9 +315,7 @@ class ToolExecutor:
             raise Rejected(reason)
         move = name in TRANSLATIONS
         operation = 'move' if move else 'turn'
-        displacement = dict(front_m=args['distance_m'], up_m=0.) if move else {}
-        if move and not in_startup_box(move_target(s.position_m, s.heading_deg, **displacement), s.startup_box_m):
-            raise Rejected('move target is outside the startup box')
+        displacement = dict(front_m=args['distance_m']) if move else {}
         action = 'a' + call_id[1:]
         emit('action_requested', call_id=call_id, action_id=action, operation=name)
         receipt = await run(lambda: getattr(self.body, operation)(action_id=action, **(displacement or args)))
@@ -334,11 +331,7 @@ class ToolExecutor:
                 or abs(angle(receipt.heading_deg - receipt.target_heading_deg)) > 5.):
             raise UnverifiedMotion(f'PX4 did not confirm actual {name} completion')
         if move:
-            expected = move_target(receipt.start_position_m, receipt.start_heading_deg, **displacement)
-            target_matches = (math.dist(expected, receipt.target_position_m) <= .001
-                              and abs(angle(receipt.target_heading_deg - receipt.start_heading_deg)) <= .001
-                              and in_startup_box(receipt.position_m, s.startup_box_m)
-                              and in_startup_box(receipt.target_position_m, s.startup_box_m))
+            target_matches = forward_target_matches(receipt, **displacement)
         else:
             target_matches = (abs(angle(receipt.target_heading_deg - s.heading_deg - args['yaw_delta_deg'])) <= 5.
                               and math.dist(receipt.start_position_m, receipt.target_position_m) <= .25)
@@ -352,7 +345,7 @@ class ToolExecutor:
                       target_position_m=receipt.target_position_m, position_m=receipt.position_m,
                       metrics=deepcopy(receipt.metrics))
         if move:
-            result.update(requested_body_displacement_m=displacement, actual_body_displacement_m=body_displacement(
+            result.update(requested_forward_m=displacement['front_m'], actual_forward_m=forward_displacement(
                 receipt.start_position_m, receipt.position_m, receipt.start_heading_deg))
         else:
             result.update(requested_yaw_delta_deg=args['yaw_delta_deg'],

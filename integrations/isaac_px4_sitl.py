@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import argparse
 import inspect
-import math
 import os
 from pathlib import Path
 import sys
@@ -11,7 +10,6 @@ from time import monotonic_ns
 
 from sitl_color import ColorCamera
 from sitl_mailbox import SitlMailbox
-from sitl_motion import BOX_MARGIN_M
 
 
 LANDING_RESERVE_S = 8
@@ -191,14 +189,8 @@ def main():
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--gpu", type=int, required=True)
     parser.add_argument("--instance", type=int, required=True)
-    parser.add_argument("--enable-move-body", action="store_true", help="Enable bounded translation in SITL only")
-    parser.add_argument("--startup-box-m", type=float, nargs=6, metavar=("NORTH", "SOUTH", "WEST", "EAST", "DOWN", "UP"),
-                        help="Operator-verified clear extents from first PX4 hover, along fixed NED axes")
+    parser.add_argument("--enable-move-body", action="store_true", help="Enable forward movement in SITL only")
     args, kit = parser.parse_known_args()
-    if args.enable_move_body != (args.startup_box_m is not None):
-        parser.error("--enable-move-body and --startup-box-m must be supplied together")
-    if args.startup_box_m is not None and not all(math.isfinite(m) and BOX_MARGIN_M < m <= 1. for m in args.startup_box_m):
-        parser.error("--startup-box-m extents must be finite and in (0.15, 1.0] m")
     if not (45 <= args.seconds <= 900 and 10 <= args.instance <= 50 and 0 <= args.gpu < 8):
         parser.error("require --seconds 45–900, --instance 10–50 and --gpu 0–7")
     if args.wall_seconds is not None and args.wall_seconds <= 0:
@@ -227,7 +219,7 @@ def main():
         setattr(args, name, getattr(args, name).resolve(strict=True))
     sys.argv = [sys.argv[0], *kit]
     os.umask(0o077)
-    bridge = SitlMailbox(mailbox, box_extents=args.startup_box_m)
+    bridge = SitlMailbox(mailbox, move_enabled=args.enable_move_body)
     try:
         legacy.run = add_hooks(legacy, bridge, make_link(LocalPositionTest))
         legacy.parse = lambda: args
