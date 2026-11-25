@@ -18,7 +18,8 @@ from scipy.spatial.transform import Rotation
 
 from isaac_px4_sitl import add_hooks, landing_trigger
 from sitl_mailbox import Feedback, SECOND, SitlMailbox, atomic_json
-from sitl_motion import _path_mask, advance_move_setpoint, forward_clear
+from sitl_local_map import LocalMap
+from sitl_motion import advance_move_setpoint
 from sitl_rangefinder import AXIS_IN_BODY, MARGIN_M, ORIGIN_IN_BODY_M, Rangefinder, vertical_clear
 from sitl_yaw_link import make_link
 
@@ -347,122 +348,6 @@ class MotionTest(BridgeFixture, unittest.TestCase):
         self.assertEqual(self.status()['mode'], 'failsafe')
         self.assertIn('cruise height', self.status()['fault'])
 
-    def test_elevated_camera_fits_entire_band_without_ignoring_unknown_or_near_depth(self):
-        depth = np.full((720, 1280), 4., dtype='<f4')
-        transform = np.eye(4)
-        intrinsics = dict(fx=931., fy=931., cx=639.5, cy=359.5)
-        position, target = (0., .32, -.03), (0., .32, .3)
-
-        def check():
-            return forward_clear(depth, intrinsics, transform, position, target,
-                                 exposure_position=(0., .20, -.03))
-
-        clear, details = check()
-        self.assertTrue(clear)
-        self.assertGreater(details['scan_z_m'], 1.25)
-        x0, y0, x1, y1 = details['bounds_px']
-        self.assertLess(y1, 719)
-        # The original visible band must still include the clipped last row.
-        depth[337:720, 401:x0] = np.nan
-        missing = (720 - 337) * (x0 - 401)
-        clear, details = check()
-        self.assertFalse(clear)
-        self.assertEqual(details['band'], 'original_visible')
-        self.assertEqual(details['unknown_pixels'], missing)
-        original = details['bands']['original_visible']
-        self.assertEqual(original['bounds_px'], [401, 337, 878, 719])
-        self.assertEqual(original['total_pixels'], (878 - 401 + 1) * (719 - 337 + 1))
-        self.assertEqual(original['first_unknown_px'], [401, 337])
-        self.assertFalse(original['first_unknown_on_image_edge'])
-        self.assertTrue(original['first_unknown_on_band_edge'])
-        self.assertEqual(details['bands']['fit']['unknown_pixels'], 0)
-
-        # Keep separate counts for the whole frame and each potentially overlapping band.
-        depth[0, :] = np.nan
-        depth[y0:y0 + 10, x0:x1 + 1] = 0.
-        depth[y0 + 10:y0 + 20, x0:x1 + 1] = np.inf
-        in_fit = 20 * (x1 - x0 + 1)
-        clear, details = check()
-        self.assertFalse(clear)
-        self.assertEqual(details['band'], 'fit')
-        self.assertEqual(details['unknown_pixels'], in_fit)
-        self.assertEqual(details['image_unknown_pixels'], 1280 + missing + in_fit)
-        self.assertEqual(details['image_total_pixels'], depth.size)
-        self.assertEqual(details['bands']['original_visible']['unknown_pixels'], missing + in_fit)
-        fit = details['bands']['fit']
-        self.assertEqual(fit['total_pixels'], (x1 - x0 + 1) * (y1 - y0 + 1))
-        self.assertEqual(fit['first_unknown_px'], [x0, y0])
-        self.assertFalse(fit['first_unknown_on_image_edge'])
-        self.assertTrue(fit['first_unknown_on_band_edge'])
-
-        # Up to 0.1% of a band may be unknown, but a measured near return still counts.
-        depth.fill(4.)
-        depth[y0, x0:x0 + 100] = 0.
-        self.assertTrue(check()[0])
-        depth[y0 + 30, x0 + 30] = 1.
-        clear, details = check()
-        self.assertFalse(clear)
-        self.assertEqual((details['reason'], details['nearest_m']), ('near return in forward band', 1.))
-        depth.fill(4.)
-        depth[719, x0 - 10] = 1.
-        clear, details = check()
-        self.assertFalse(clear)
-        self.assertEqual(details['band'], 'original_visible')
-        self.assertEqual(details['reason'], 'near return in forward band')
-
-    def test_forward_limits_unknown_pixels_outside_both_bands_that_can_hide_near_return(self):
-        depth = np.full((720, 1280), 4., dtype='<f4')
-        intrinsics = dict(fx=931., fy=931., cx=639.5, cy=359.5)
-        position, target = (0., .32, -.03), (0., .32, .3)
-        transform = np.eye(4)
-
-        def check():
-            return forward_clear(depth, intrinsics, transform, position, target,
-                                 exposure_position=(0., .20, -.03))
-
-        # This near return lies outside both bands but inside the physical path.
-        depth[719, 250] = .55
-        clear, details = check()
-        self.assertFalse(clear)
-        self.assertEqual(details['reason'], 'near return intersects forward path')
-
-        # With the camera inside the path's cross-section, every ray can reach the path.
-        for value in (np.nan, 0., np.inf):
-            with self.subTest(value=value):
-                depth.fill(4.)
-                depth[:28] = value
-                clear, details = check()
-                self.assertTrue(clear)
-                depth[28] = value
-                clear, details = check()
-                self.assertFalse(clear)
-                self.assertEqual(details['reason'], 'unknown pixels intersect forward path')
-                self.assertEqual(details['outside'], dict(
-                    unknown_pixels=29 * 1280, total_pixels=depth.size - (878 - 401 + 1) * (719 - 337 + 1),
-                    first_unknown_px=[0, 0]))
-                self.assertTrue(all(band['unknown_pixels'] == 0 for band in details['bands'].values()))
-
-    def test_forward_only_counts_outside_unknown_pixels_that_can_reach_path(self):
-        depth = np.full((720, 1280), 4., dtype='<f4')
-        intrinsics = dict(fx=931., fy=931., cx=639.5, cy=359.5)
-        # Camera faces east and sits above and left of the body path.
-        transform = np.array([[-1., 0., 0., .10], [0., 0., 1., .20],
-                              [0., 1., 0., -.19], [0., 0., 0., 1.]])
-        position, target = (-.25, .17, .08), (-.25, .50, .08)
-        depth[390, 1279] = np.nan  # X and Y fit separately, but their Z intervals do not overlap.
-        depth[380, 670] = np.nan   # The ray reaches the path only past the scan distance.
-        depth[359, 1279] = np.nan  # The pixel footprint never reaches positive optical Y.
-        clear, details = forward_clear(depth, intrinsics, transform, position, target, exposure_position=position)
-        self.assertTrue(clear)
-        self.assertEqual(details['image_unknown_pixels'], 3)
-        self.assertNotIn('outside', details)
-        depth[420, 1279] = np.nan
-        clear, details = forward_clear(depth, intrinsics, transform, position, target, exposure_position=position)
-        self.assertTrue(clear)
-        self.assertEqual(details['outside']['first_unknown_px'], [1279, 420])
-        self.assertEqual(details['outside']['unknown_pixels'], 1)
-        self.assertLess(details['outside']['total_pixels'], depth.size / 2)
-
     def test_forward_requires_exact_timely_depth_and_brakes_when_stale(self):
         ident = self.move(.3)
         self.advance(1)
@@ -499,10 +384,10 @@ class MotionTest(BridgeFixture, unittest.TestCase):
             self.advance(20)
             return before, await asyncio.wait_for(pending, timeout=2.)
         before, receipt = asyncio.run(exercise())
-        self.assertIn('near return', receipt.stopped_reason)
+        self.assertIn('mapped obstacle', receipt.stopped_reason)
         self.assertTrue(receipt.commanded)
         self.assertAlmostEqual(math.dist(before, receipt.position_m), .25)
-        self.assertAlmostEqual(receipt.depth_check['nearest_m'], .6, places=5)
+        self.assertAlmostEqual(receipt.depth_check['nearest_m'], .85, delta=.11)  # From the last feedback, .25 m back.
 
     def test_client_reports_a_forward_that_was_never_commanded(self):
         async def exercise():
@@ -694,21 +579,70 @@ class RangefinderTest(unittest.TestCase):
                     self.assertEqual(vertical_clear(side, distance, upright, .5)[0], clear)
 
 
-class PathMaskTest(unittest.TestCase):
-    def test_path_mask_matches_the_per_pixel_definition(self):
-        random = np.random.default_rng(1)
-        for _ in range(30):
-            low = random.uniform(-.8, .5, 2)
-            high = low + random.uniform(.2, 1., 2)
-            focal, center, scan_z = (40., 41.), (31.5, 17.5), 1.5
-            mask = _path_mask((36, 64), focal, center, low, high, scan_z)
-            depth = np.linspace(1e-4, scan_z, 4000)
-            for v, u in ((0, 0), (35, 63), (18, 32), (5, 50), (30, 10), (17, 0)):
-                inside = np.ones(depth.size, dtype=bool)
-                for pixel, f, c, lo, hi in zip((u, v), focal, center, low, high):
-                    inside &= ((pixel - c - .5) / f * depth <= hi) & ((pixel - c + .5) / f * depth >= lo)
-                # Sampling can miss a sliver, so a sampled hit must be in the mask, not the reverse.
-                self.assertLessEqual(inside.any(), mask[v, u])
+class LocalMapTest(unittest.TestCase):
+    intrinsics = dict(fx=931., fy=931., cx=639.5, cy=359.5)
+    start, target = (0., 0., -1.9), (.5, 0., -1.9)
+
+    def look(self, north=0., east=0., depth=None):
+        """Camera facing north, .16 m above the body."""
+        if depth is None:
+            depth = np.full((720, 1280), 6., dtype='<f4')
+        pose = np.array([[0., 0., 1., north], [1., 0., 0., east], [0., 1., 0., -2.06], [0., 0., 0., 1.]])
+        self.map.integrate(depth, self.intrinsics, pose, (north, east, -1.9))
+
+    def post(self, north, east, camera_north):
+        """Depth of a thin vertical post, seen from a camera at `camera_north` looking north."""
+        depth = np.full((720, 1280), 6., dtype='<f4')
+        z = north - camera_north
+        left, right = (round(639.5 + 931. * (east + side) / z) for side in (-.03, .03))
+        depth[:, max(0, left):max(0, right)] = z
+        return depth
+
+    def setUp(self):
+        self.map = LocalMap()
+
+    def check(self, north=0.):
+        position = (north, 0., -1.9)
+        return self.map.forward_clear(position, position, (north + .5, 0., -1.9))
+
+    def test_needs_a_fresh_look(self):
+        self.assertFalse(self.map.forward_clear(self.start, self.start, self.target)[0])
+        self.look()
+        self.assertTrue(self.check()[0])
+        # Memory of free space does not stand in for a blind image.
+        self.look(depth=np.full((720, 1280), np.nan, dtype='<f4'))
+        clear, check = self.check()
+        self.assertFalse(clear)
+        self.assertIn('not confirmed', check['reason'])
+
+    def test_remembers_a_post_that_left_the_view(self):
+        self.look(depth=self.post(1.3, -.35, 0.))
+        self.look(.9, depth=self.post(1.3, -.35, .9))
+        clear, check = self.check(.9)
+        self.assertFalse(clear)
+        self.assertIn('left', check['reason'])
+        self.look(1.05)  # At .25 m the post is outside the 69 degree view.
+        clear, check = self.check(1.05)
+        self.assertFalse(clear)
+        self.assertAlmostEqual(check['nearest_m'], .25, delta=.1)
+
+    def test_forgets_an_obstacle_seen_to_be_gone(self):
+        self.look(depth=self.post(.9, 0., 0.))
+        self.assertFalse(self.check()[0])
+        for _ in range(5):
+            self.look()
+        self.assertTrue(self.check()[0])
+
+    def test_rolls_with_the_aircraft(self):
+        for north in np.arange(0., 8., .5):
+            self.look(north)
+            self.assertTrue(self.check(north)[0])
+        self.look(8., depth=self.post(8.8, .2, 8.))
+        self.assertIn('right', self.check(8.)[1]['reason'])
+
+    def test_direction_holds_past_the_target(self):
+        self.look(.6)
+        self.assertTrue(self.map.forward_clear((.52, 0., -1.9), self.start, self.target)[0])
 
 
 class LimitsTest(unittest.TestCase):

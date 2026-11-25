@@ -64,8 +64,8 @@ def add_hooks(legacy, bridge, motion_class):
          '                       "v_n_mps", "v_e_mps", "v_d_mps", "yaw_deg", "yaw_rate_deg_s", "mode", "request_id"])\n'
          '    bridge.check_log = csv.writer(cleanup.enter_context((root / "clearance-checks.csv").open("x", newline="", encoding="utf-8")))\n'
          '    bridge.check_log.writerow(["measured_ns", "stamp_ns", "request_id", "mode", "sensor", "clear", "reason", "nearest_m",\n'
-         '                               "x_n_m", "y_e_m", "z_d_m", "image_unknown", "band_unknown", "band_total",\n'
-         '                               "outside_unknown", "outside_total"])\n'
+         '                               "x_n_m", "y_e_m", "z_d_m", "occupied", "unconfirmed", "visible",\n'
+         '                               "unseen", "total"])\n'
          '    last_feedback_sample = None\n'
          '    ready_seen = False\n'
          '    landing_reason = landing_step = None\n')

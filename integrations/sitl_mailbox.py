@@ -17,9 +17,10 @@ import numpy as np
 from PIL import Image
 from scipy.spatial.transform import Rotation
 
+from sitl_local_map import LocalMap
 from sitl_motion import (DEPTH_MAX_AGE_NS, DEPTH_PERIOD_NS, DEPTH_WAIT_NS,
                          MAX_CROSS_TRACK_M, MAX_OVERSHOOT_M, MAX_SPEED_MPS, MAX_YAW_OVERSHOOT_DEG,
-                         MOVE_LIMIT_M, Motion, advance_move_setpoint, angle, forward_clear)
+                         MOVE_LIMIT_M, Motion, TURN_DEPTH_PERIOD_NS, advance_move_setpoint, angle)
 from sitl_rangefinder import RANGE_MAX_AGE_NS, RANGE_PERIOD_NS, vertical_clear
 
 
@@ -181,7 +182,8 @@ class SitlMailbox:
         self.last_tick_wall_ns = monotonic_ns()
         self.motion = self.interrupted_motion = self.motion_error = None
         self.stop_latched = False
-        self.depth_pending = self.range_pending = self.depth_stamp = None
+        self.depth_pending = self.range_pending = self.depth_stamp = self.mapped_stamp = None
+        self.local_map = LocalMap()
         self.depth_clear = False
         self.depth_check = None
         self.fault = None
@@ -382,7 +384,7 @@ class SitlMailbox:
         return RANGE_MAX_AGE_NS if self.motion.needs_range else DEPTH_MAX_AGE_NS
 
     def depth_error(self):
-        name = self.motion.needs_range + 'ward range' if self.motion.needs_range else 'forward depth'
+        name = self.motion.needs_range + 'ward range' if self.motion.needs_range else 'forward clearance'
         return name + ' check failed: ' + self.depth_check['reason']
 
     def begin_move(self):
@@ -543,6 +545,9 @@ class SitlMailbox:
         return position, self.yaw_setpoint
 
     def wants_depth(self, stamp):
+        if self.move_enabled and self.mode == 'turning':
+            return ((self.mapped_stamp is None or stamp - self.mapped_stamp >= TURN_DEPTH_PERIOD_NS)
+                    and (self.depth_pending is None or stamp - self.depth_pending[0] > DEPTH_MAX_AGE_NS))
         return (self.mode in ('checking_clearance', 'moving') and self.motion.needs_depth
                 and (self.depth_stamp is None or stamp - self.depth_stamp >= DEPTH_PERIOD_NS)
                 and (self.depth_pending is None or stamp - self.depth_pending[0] > DEPTH_MAX_AGE_NS))
@@ -558,20 +563,19 @@ class SitlMailbox:
     def record_check(self):
         if self.check_log is not None and self.current is not None:
             check = self.depth_check
-            outside = check.get('outside', {})
-            bands = check.get('bands', {})
             self.check_log.writerow([
                 check['stamp_ns'], self.stamp, self.current['id'], self.mode,
                 self.motion.needs_range + '_rangefinder' if self.motion.needs_range else 'depth', int(self.depth_clear), check['reason'],
-                check.get('nearest_m', ''), *self.feedback.position, check.get('image_unknown_pixels', ''),
-                sum(b['unknown_pixels'] for b in bands.values()), sum(b['total_pixels'] for b in bands.values()),
-                outside.get('unknown_pixels', 0), outside.get('total_pixels', '')])
+                check.get('nearest_m', ''), *self.feedback.position,
+                *(check.get(k, '') for k in ('occupied', 'unconfirmed', 'visible', 'unseen', 'total'))])
 
     def observe_depth(self, stamp, depth, intrinsics, body_from_camera):
         self.depth_pending = stamp, depth, intrinsics, body_from_camera
 
     def depth_unavailable(self, stamp):
         self.depth_pending = None
+        if self.motion is None or not self.motion.needs_depth:
+            return  # It was only for the map.
         self.depth_stamp, self.depth_clear = stamp, False
         self.depth_check = dict(stamp_ns=stamp, reason='depth buffer unavailable')
         self.record_check()
@@ -587,18 +591,22 @@ class SitlMailbox:
     def expose(self, stamp, rgb, depth, metadata, body_frd_from_color):
         self.exposure = stamp, rgb, depth, metadata, body_frd_from_color
 
+    def map_depth(self, stamp, depth, intrinsics, camera_in_vio):
+        self.mapped_stamp = stamp
+        self.local_map.integrate(depth, intrinsics, self.alignment.local_from_vio @ camera_in_vio, self.feedback.position)
+
     def observe_estimate(self, stamp, pos, quat):
         body_in_vio = self.alignment.observe(stamp, pos, quat)
         if self.depth_pending is not None and stamp == self.depth_pending[0] and self.motion is not None:
             _, depth, intrinsics, body_from_camera = self.depth_pending
             self.depth_pending = None
-            self.depth_stamp = stamp
-            aligned_body = self.alignment.local_from_vio @ body_in_vio
-            transform = aligned_body @ body_from_camera
-            self.depth_clear, check = forward_clear(depth, intrinsics, transform, self.feedback.position,
-                                                    self.motion.target_position, exposure_position=aligned_body[:3, 3])
-            self.depth_check = dict(check, stamp_ns=stamp)
-            self.record_check()
+            self.map_depth(stamp, depth, intrinsics, body_in_vio @ body_from_camera)
+            if self.motion.needs_depth:
+                self.depth_stamp = stamp
+                self.depth_clear, check = self.local_map.forward_clear(
+                    self.feedback.position, self.motion.start.position, self.motion.target_position)
+                self.depth_check = dict(check, stamp_ns=stamp)
+                self.record_check()
         if self.range_pending is not None and stamp == self.range_pending[0] and self.motion is not None:
             _, distance = self.range_pending
             self.range_pending = None
@@ -615,6 +623,8 @@ class SitlMailbox:
             return
         ident = self.current["id"]
         _, rgb, depth, metadata, body_frd_from_color = self.exposure
+        if self.move_enabled:
+            self.map_depth(stamp, depth, metadata, body_in_vio @ body_frd_from_color)
         # Only this exact Basalt exposure pose may become frame geometry.
         pose = self.alignment.local_from_vio @ body_in_vio @ body_frd_from_color
         self.writer_job = self.writer.submit(write_frame, self.root / "frames", ident, rgb, depth)
