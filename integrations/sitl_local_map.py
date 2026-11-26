@@ -20,6 +20,7 @@ HIT, MISS, TOP = 4, 1, 12  # Evidence per frame, and its limit.
 HALF_WIDTH_M, HALF_HEIGHT_M = .50, .30
 AHEAD_M = .60  # Beyond the target: rotor reach, overshoot, and a voxel.
 MAX_UNCONFIRMED = .05  # Of the path voxels in view.
+OBSTACLE_DEPTH_M = .30  # Occupied path voxels this far beyond the nearest one are reported as the obstacle.
 
 
 class LocalMap:
@@ -114,7 +115,11 @@ class LocalMap:
             nearest = float(along[occupied].min())
             side = float(np.median(right[occupied]))
             where = 'left' if side < -.15 else 'right' if side > .15 else 'center'
-            return False, dict(check, reason=f'mapped obstacle {nearest:.2f} m ahead, {where}', nearest_m=nearest, right_m=side)
+            # The nearest part only, so the box shows what blocked the move, not everything behind it.
+            cells = np.argwhere(occupied & (along <= nearest + OBSTACLE_DEPTH_M)) + self.corner
+            box = [(cells.min(axis=0) * VOXEL_M).tolist(), ((cells.max(axis=0) + 1) * VOXEL_M).tolist()]
+            return False, dict(check, reason=f'mapped obstacle {nearest:.2f} m ahead, {where}', nearest_m=nearest,
+                               right_m=side, obstacle_box_m=box)
         if not check['visible'] or unconfirmed > MAX_UNCONFIRMED * check['visible']:
             return False, dict(check, reason='path ahead not confirmed by depth')
         return True, dict(check, reason='clear')

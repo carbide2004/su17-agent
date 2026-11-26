@@ -4,7 +4,7 @@ import json
 import math
 import unittest
 
-from su17_agent.observation import Frame, MeasurementError, crop_jpeg, measure
+from su17_agent.observation import Frame, MeasurementError, crop_jpeg, mark_jpeg, measure, project_box
 
 
 # Map camera right/down/forward to local Y/Z/X with a translated origin.
@@ -163,3 +163,28 @@ class MeasureTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ObstacleBoxTests(unittest.TestCase):
+    # CAMERA_TO_LOCAL looks along local +X from (10, -4, 1); camera right is +Y, down is +Z.
+    def test_box_ahead_projects_around_its_center(self):
+        frame = make_frame([2.] * 10000, width=100, height=100, fx=50., fy=50., cx=49.5, cy=49.5)
+        roi = project_box(frame, [[12., -4.5, .5], [12.2, -3.5, 1.5]])
+        self.assertAlmostEqual((roi[0] + roi[2]) / 2, .5, places=2)
+        self.assertAlmostEqual((roi[1] + roi[3]) / 2, .5, places=2)
+        self.assertLess(roi[2] - roi[0], .5)
+
+    def test_box_reaching_behind_the_camera_keeps_the_front_part(self):
+        frame = make_frame([2.] * 10000, width=100, height=100, fx=50., fy=50., cx=49.5, cy=49.5)
+        roi = project_box(frame, [[9., -3.9, .9], [11., -3.5, 1.1]])
+        self.assertIsNotNone(roi)
+        self.assertGreater(roi[0], .5)  # The box is to the right.
+
+    def test_box_behind_or_beside_is_not_in_view(self):
+        frame = make_frame([2.] * 10000, width=100, height=100, fx=50., fy=50., cx=49.5, cy=49.5)
+        self.assertIsNone(project_box(frame, [[8., -4.5, .5], [9., -3.5, 1.5]]))
+        self.assertIsNone(project_box(frame, [[10.1, 0., .5], [10.2, 1., 1.5]]))
+
+    def test_marking_falls_back_to_the_plain_image(self):
+        frame = make_frame()
+        self.assertEqual(mark_jpeg(frame, [.1, .1, .5, .5]), frame.image_jpeg)

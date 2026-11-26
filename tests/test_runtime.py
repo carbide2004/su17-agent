@@ -171,6 +171,30 @@ class TestAgent(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(body.frames, int(commanded))
                 self.assertIn('nearest_m', report.getvalue())
 
+    async def test_blocked_forward_brings_a_photo_with_the_obstacle_marked(self):
+        # FakeBody's camera looks along local +X from (0, 0, 1) with a 16 px image and fx 16.
+        for box, roi in (([[2., -.5, .5], [2.2, .5, 1.5]], [.25, .25, .75, .75]), ([[-3., 0., 0.], [-2., 1., 1.]], None)):
+            with self.subTest(box=box):
+                body = FakeBody()
+                body.current = replace(body.current, translation_authorized=True)
+
+                async def move(*, action_id, front_m):
+                    old = body.current
+                    target = move_target(old.position_m, old.heading_deg, front_m)
+                    body.current = replace(old, stamp_ns=old.stamp_ns+10)
+                    return ActionReceipt(action_id, body.current.stamp_ns, old.heading_deg, True, old.position_m,
+                                         old.pose_epoch, 'move-request', 'move', old.position_m, target,
+                                         old.heading_deg, old.heading_deg, stopped_reason='mapped obstacle',
+                                         commanded=False, depth_check=dict(nearest_m=.6, obstacle_box_m=box))
+
+                body.move = move
+                m = ScriptedModel(call('forward', distance_m=.5), speech('被拦了。'))
+                await Agent(m, body, motion_allowed=True).run('往前')
+                self.assertEqual(body.frames, 1)
+                self.assertIn('"status":"rejected"', m.said(1))
+                self.assertIn('"frame_id":"f1"', m.said(1))
+                self.assertIn(f'"obstacle_roi":{json.dumps(roi, separators=(",", ":"))}', m.said(1))
+
     async def test_invalid_reply_is_explained_and_retried_but_not_forever(self):
         def truncated():
             raise BadReply('回复太长被截断')

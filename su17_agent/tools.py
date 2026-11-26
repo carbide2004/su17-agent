@@ -7,7 +7,7 @@ import math
 import re
 from typing import Protocol
 
-from .observation import Frame, MeasurementError, crop_jpeg, measure
+from .observation import Frame, MeasurementError, crop_jpeg, mark_jpeg, measure, project_box
 
 ID = {"type": "string", "minLength": 1, "maxLength": 96}
 BOX = {"type": "array", "minItems": 4, "maxItems": 4,
@@ -90,7 +90,8 @@ TOOLS = (
     _tool("turn", "原地转向，单位为度，右转为正，单次 ±170 以内。相机水平视野约 69 度。完成后自动拍新图。",
           {"yaw_delta_deg": {"type": "number", "minimum": -TURN_LIMIT_DEG, "maximum": TURN_LIMIT_DEG}},
           ("yaw_delta_deg",)),
-    _tool("forward", "沿当前航向水平前进，单位为米，单次 0.02–0.50。前方深度不明或有障碍时会被拒绝或中途刹停，实际走了多少看 actual_forward_m。动过就自动拍新图。",
+    _tool("forward", "沿当前航向水平前进，单位为米，单次 0.02–0.50。前方深度不明或有障碍时会被拒绝或中途刹停，实际走了多少看 actual_forward_m。"
+          "动过就自动拍新图；被障碍拦住时也拍新图，并用红框标出拦路的障碍（obstacle_roi），可以接着用 range 量它。",
           {"distance_m": {"type": "number", "minimum": MOVE_MIN_M, "maximum": MOVE_LIMIT_M}}, ("distance_m",)),
     _tool("climb", "原地垂直升降，单位为米，上升为正、下降为负，单次幅度 0.02–0.50。上下各由一个单点测距仪检查，旁边的物体看不到。"
           "没有读数或净空不够会被拒绝，也可能中途刹停，实际升降看 actual_up_m。动过就自动拍新图。",
@@ -197,6 +198,14 @@ def parse_call(call, allowed):
     return name, args
 
 
+def obstacle_roi(frame, box):
+    """Where a mapped obstacle box from the bridge falls in a frame; None if malformed or out of view."""
+    if not (isinstance(box, list) and len(box) == 2 and all(valid_position(corner) for corner in box)
+            and all(low < high for low, high in zip(*box))):
+        return None
+    return project_box(frame, box)
+
+
 def can_move_or_turn(state):
     return (state.simulation and state.action_authorized and state.pose_valid
             and state.position_hold_confirmed and state.mode == 'airborne_hold'
@@ -241,7 +250,7 @@ class ToolExecutor:
         """The part of a result the model needs. The audit keeps all of it."""
         keys = ('status', 'reason', 'hint', 'frame_id', 'photo', 'heading_deg', 'after_action_id', 'range_m',
                 'bearing_deg', 'actual_yaw_delta_deg', 'actual_forward_m', 'actual_up_m',
-                'position_m', 'roi')
+                'position_m', 'roi', 'obstacle_roi')
 
         def rounded(value):
             if isinstance(value, float):
@@ -297,13 +306,23 @@ class ToolExecutor:
                             hint='框住了不同远近的东西。改框目标上一小块平整的面，边长约为画面的 0.03–0.06。'), None
         if name in MOTIONS:
             result = await self._motion(session, call_id, name, args, run, emit, motion_allowed)
-            if result['status'] == 'rejected':
+            box = (result.get('depth_check') or {}).get('obstacle_box_m')
+            if result['status'] == 'rejected' and box is None:
                 return result, None  # Nothing moved, so the model already has this view.
             try:
                 photo, image = await self._look(session, call_id, run, emit)
             except Rejected as exc:
                 return dict(result, photo=f'未拍到新图：{exc}'), None
-            return dict(result, frame_id=photo['frame_id'], frame=photo['frame']), image
+            result = dict(result, frame_id=photo['frame_id'], frame=photo['frame'])
+            if box is not None:
+                frame = session.frames[photo['frame_id']]
+                roi = obstacle_roi(frame, box)
+                if roi is None:
+                    result.update(obstacle_roi=None, hint='拦路的障碍不在这张图里，在机身旁边或视野外。')
+                else:
+                    result.update(obstacle_roi=roi, hint='红框是拦路的障碍在这张图里的位置。')
+                    image = mark_jpeg(frame, roi)
+            return result, image
         if name == 'hover':
             try:
                 receipt = await run(self.body.stop)

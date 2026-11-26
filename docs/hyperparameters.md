@@ -85,6 +85,7 @@
 | `HALF_WIDTH_M`、`HALF_HEIGHT_M` | 0.50、0.30 m | 通道半宽、半高，按体素中心比较，含半格和位姿误差。0.40 起能拦住 p14 的擦碰。 |
 | `AHEAD_M` | 0.60 m | 终点外的余量。 |
 | `MAX_UNCONFIRMED` | 5% | 通道里相机看得到的体素，本帧没看穿的超过此比例就拒绝。 |
+| `OBSTACLE_DEPTH_M` | 0.30 m | 拒绝时只把最近占用体素往后这么深的部分算作拦路障碍，给出外框和图上的红框。 |
 | `DEPTH_PERIOD_NS` | 80 ms | 前进时取深度间隔。 |
 | `TURN_DEPTH_PERIOD_NS` | 160 ms | 转向时取深度，只填地图。 |
 | `DEPTH_MAX_AGE_NS` | 220 ms | 深度过期即刹停。 |

@@ -291,3 +291,49 @@ def measure(frame: Frame, roi: list[float] | tuple[float, ...]) -> dict[str, obj
     result = _measure_region(frame, coords, bounds, "roi")
     result.update(frame_id=frame.id, stamp_ns=frame.stamp_ns, pose_epoch=frame.pose_epoch)
     return result
+
+
+def project_box(frame: Frame, box: list[list[float]]) -> list[float] | None:
+    """Normalized image ROI covering the visible part of a local axis-aligned box, or None if none is in view.
+
+    The box is sampled on a grid instead of only at its corners, so a box that reaches behind the camera
+    still projects to the part in front of it.
+    """
+    (n0, e0, d0), (n1, e1, d1) = box
+    (a, b, c, tx), (d, e, f, ty), (g, h, i, tz), _ = frame.camera_to_local
+    steps = [k / 6 for k in range(7)]
+    us, vs = [], []
+    for sn in steps:
+        for se in steps:
+            for sd in steps:
+                p = (n0 + (n1 - n0) * sn - tx, e0 + (e1 - e0) * se - ty, d0 + (d1 - d0) * sd - tz)
+                # Camera coordinates are the transposed rotation applied to the offset.
+                x = a * p[0] + d * p[1] + g * p[2]
+                y = b * p[0] + e * p[1] + h * p[2]
+                z = c * p[0] + f * p[1] + i * p[2]
+                if z > .05:
+                    us.append((x / z * frame.fx + frame.cx + .5) / frame.width)
+                    vs.append((y / z * frame.fy + frame.cy + .5) / frame.height)
+    if not us:
+        return None
+    roi = [max(0., min(us)), max(0., min(vs)), min(1., max(us)), min(1., max(vs))]
+    if roi[2] - roi[0] < .01 or roi[3] - roi[1] < .01:
+        return None
+    return [round(v, 3) for v in roi]
+
+
+def mark_jpeg(frame: Frame, roi: list[float]) -> bytes:
+    """The frame's JPEG with a red box drawn on it, for the model only. Falls back to the plain JPEG."""
+    try:
+        from PIL import Image, ImageDraw
+        with Image.open(BytesIO(frame.image_jpeg), formats=['JPEG']) as source:
+            image = source.convert('RGB')
+        width, height = image.size
+        line = max(2, round(width / 320))
+        box = [roi[0] * width, roi[1] * height, roi[2] * width - 1, roi[3] * height - 1]
+        ImageDraw.Draw(image).rectangle(box, outline=(255, 0, 0), width=line)
+        output = BytesIO()
+        image.save(output, format='JPEG', quality=90)
+        return output.getvalue()
+    except Exception:
+        return frame.image_jpeg

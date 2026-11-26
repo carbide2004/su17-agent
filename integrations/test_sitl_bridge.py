@@ -626,6 +626,15 @@ class LocalMapTest(unittest.TestCase):
         self.assertFalse(clear)
         self.assertAlmostEqual(check['nearest_m'], .25, delta=.1)
 
+    def test_reports_the_box_of_the_nearest_obstacle(self):
+        self.look(depth=self.post(.9, .1, 0.))
+        clear, check = self.check()
+        self.assertFalse(clear)
+        (n0, e0, d0), (n1, e1, d1) = check['obstacle_box_m']
+        self.assertTrue(n0 <= .9 <= n1 and n1 - n0 <= .5)
+        self.assertTrue(e0 <= .1 <= e1)
+        self.assertTrue(d0 < -1.9 < d1)
+
     def test_forgets_an_obstacle_seen_to_be_gone(self):
         self.look(depth=self.post(.9, 0., 0.))
         self.assertFalse(self.check()[0])
