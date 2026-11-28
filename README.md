@@ -36,7 +36,7 @@ python -B -m su17_agent \
 - [Qwen 推理服务部署与联跑验收](integrations/QWEN_5090.md)
 - [全部超参数与成对约束](docs/hyperparameters.md)
 - [历次踩坑与经验教训](docs/lessons.md)
-- [12 月 Demo 计划与 W1 采血清单](docs/demo-plan.md)
+- [12 月 Demo 计划与 W1 采血清单](docs/demo-plan.md) · [本地进度看板](docs/progress.html)
 
 ## 本地 CPU 测试
 

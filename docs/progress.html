@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SU17 Demo 进度（现场 + 远程）</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f2f4f6,#141719);--card:light-dark(#fff,#1d2124);--ink:light-dark(#111416,#eef1f3);--mute:light-dark(#5b6670,#97a2ab);--rule:light-dark(#dce1e5,#30363b);--red:light-dark(#cf1d12,#ff5a4e);--soft:light-dark(#eceff2,#272c30);--mid:light-dark(#66727e,#7f8b96);--onsite-bg:light-dark(#fff1e6,#3b2416);--onsite-fg:light-dark(#a84300,#ff9f5a);--remote-bg:light-dark(#eaf3fb,#1a2c3b);--remote-fg:light-dark(#145c9e,#6eb6ff)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--red);outline-offset:1px}
+header{background:#111416;color:#eef1f3;padding:12px max(3vw,14px);display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center}
+header h1{font-size:18px;margin:0;font-weight:600}
+header .cd{color:#b5bec6}header .cd b{color:#fff;font-size:21px}
+header .sp{flex:1}
+header .st{font-size:13px;color:#98a3ac}
+header .hb{background:#262b30;border:1px solid #3a4148;color:#eef1f3;border-radius:6px;padding:6px 11px;min-height:36px;font-size:13.5px}
+header .hb:hover:not(:disabled){background:#32383e}
+header .hb:disabled{opacity:.4;cursor:default}
+header .hb.pri{background:#eef1f3;color:#111416;border-color:#eef1f3;font-weight:600}
+main{max-width:1160px;margin:0 auto;padding:18px max(3vw,14px) 64px}
+h2{font-size:17px;margin:26px 0 8px;font-weight:600;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+h2 small{font-weight:400;color:var(--mute);font-size:13px}
+.mute{color:var(--mute)}.tiny{font-size:13px}.red{color:var(--red)}
+.ms{display:flex;flex-wrap:wrap;gap:8px}
+.mc{background:var(--card);border:1px solid var(--rule);border-radius:8px;padding:9px 12px;flex:1 1 180px}
+.mc b{display:block;font-weight:600}
+.mc.ok{background:var(--ink);color:var(--card);border-color:var(--ink)}.mc.ok .mute{color:inherit;opacity:.75}
+.mc.bad{border-color:var(--red)}
+.tb{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 6px}
+select,input,textarea{background:var(--card);border:1px solid var(--rule);border-radius:6px;padding:6px 8px;min-height:36px}
+textarea{width:100%;min-height:64px;resize:vertical}
+.btn{border:1px solid var(--ink);background:var(--card);border-radius:6px;padding:6px 13px;min-height:36px;font-weight:500;font-size:14px}
+.btn.pri{background:var(--ink);color:var(--card)}.btn.warn{border-color:var(--red);color:var(--red)}
+.btn.sm{min-height:30px;padding:3px 10px;font-size:13px}
+.box{background:var(--card);border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.row{display:grid;grid-template-columns:44px minmax(0,1fr) 116px 62px 102px 52px;gap:8px;align-items:center;padding:7px 12px;border-top:1px solid var(--rule)}
+.row:first-child{border-top:0}
+.row.done .t{color:var(--mute);text-decoration:line-through}
+.row .id{font-weight:700}
+.row .t{text-align:left;background:none;border:0;padding:4px 0;min-height:32px}
+.row .t:hover{text-decoration:underline}
+.row select{min-height:32px;padding:3px 6px;width:100%;font-size:13.5px}
+.flag{display:inline-block;font-size:12px;padding:0 6px;border-radius:99px;border:1px solid var(--rule);color:var(--mute);margin-left:6px;white-space:nowrap;vertical-align:1px}
+.flag.r{border-color:var(--red);color:var(--red)}
+.flag.onsite{background:var(--onsite-bg);color:var(--onsite-fg);border-color:transparent;font-weight:600}
+.flag.remote{background:var(--remote-bg);color:var(--remote-fg);border-color:transparent}
+.s-doing{box-shadow:inset 3px 0 var(--mid)}.s-review{box-shadow:inset 3px 0 var(--red)}.s-done{box-shadow:inset 3px 0 var(--ink)}
+.det{padding:6px 14px 14px 64px;border-top:1px dashed var(--rule);background:var(--soft)}
+.det p{margin:8px 0}
+.ck{display:flex;gap:8px;align-items:flex-start;padding:3px 0}
+.ck input{width:18px;height:18px;min-height:0;margin-top:2px;accent-color:var(--ink);flex:none}
+.ck.on span{text-decoration:line-through;color:var(--mute)}
+.f{display:grid;gap:3px;margin-top:8px}.f label{font-size:12.5px;color:var(--mute)}
+.fr{display:flex;flex-wrap:wrap;gap:8px}.fr>.f{flex:1 1 130px}
+details summary{cursor:pointer;margin-top:10px;font-size:13.5px;color:var(--mute)}
+.mem{display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:10px}
+.mm{background:var(--card);border:1px solid var(--rule);border-radius:8px;padding:10px 12px;display:grid;gap:4px}
+.mm.due{border-color:var(--red)}
+.mm .b{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.ci{background:var(--card);border:2px solid var(--ink);border-radius:8px;padding:12px 14px;margin-top:12px}
+.ci .tr{display:grid;grid-template-columns:44px minmax(0,1fr) 104px auto;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--rule)}
+.ci .tr .n{grid-column:2/-1}
+.hist{list-style:none;margin:0;padding:0}
+.hist li{background:var(--card);border:1px solid var(--rule);border-radius:8px;padding:9px 12px;margin-top:8px}
+.warn-bar{background:var(--red);color:#fff;padding:8px max(3vw,14px);font-size:14px}
+.pill-bar{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
+.pill{border:1px solid var(--rule);background:var(--card);border-radius:99px;padding:4px 12px;font-size:13px;min-height:30px}
+.pill.on{background:var(--ink);color:var(--card);border-color:var(--ink)}
+@media(max-width:740px){.row{grid-template-columns:40px minmax(0,1fr) 96px;row-gap:2px}.row .w,.row .k{display:none}.row .who{grid-column:2}.row .ss{grid-column:3;grid-row:1}.det{padding-left:14px}.ci .tr{grid-template-columns:40px minmax(0,1fr)}.ci .tr select,.ci .tr label{grid-column:2}}
+</style>
+</head>
+<body>
+<header>
+  <h1>SU17 Demo 进度</h1>
+  <span class="cd" id="cd"></span>
+  <span class="sp"></span>
+  <span class="st" id="st"></span>
+  <button class="hb pri" id="copy-all" title="复制 Markdown 进展摘要到剪贴板">复制周报</button>
+  <button class="hb" id="undo" disabled title="Ctrl+Z">撤销</button>
+  <button class="hb" id="exp">导出备份</button>
+  <label class="hb" style="display:inline-flex;align-items:center">导入<input type="file" id="imp" accept=".json,application/json" hidden></label>
+  <button class="hb" id="reset" title="清空当前缓存并恢复为修订版默认模板">重置模板</button>
+</header>
+<div id="warn"></div>
+<main id="app"></main>
+<script type="application/json" id="seed">{
+  "meta": {
+    "title": "SU17 Agent Demo（现场 Lead + 远程协作）",
+    "start": "2026-11-30",
+    "review": "2026-12-26",
+    "reviewTbd": true,
+    "rule": "仿真用局部滚动地图保主线冲 ≥80%；W2 末真机若未过泡沫板刹停/断线接管，立刻降级为仅转向拍照问答或播录像。",
+    "lines": {
+      "E": "Agent 能力（主线）",
+      "A": "仿真场景与三层评测",
+      "B": "真机安全闸门（机载）",
+      "C": "真机相机、推理与联调",
+      "D": "一键启停与演示工程"
+    }
+  },
+  "members": [
+    {"id": "m_lead", "name": "我（现场Lead）", "line": "E"}
+  ],
+  "tasks": [
+    {
+      "id": "E1", "line": "E", "mode": "remote", "who": "m_lead",
+      "short": "L1 离线图集 + 已知痛点修补",
+      "title": "收集 p12–p18 历史机载图建 L1 离线评测集；拆分 stopped_early 的「遇障刹停」与「未停稳」语义，回执补充累计位移",
+      "deps": [], "w": [1, 1], "status": "todo", "blocked": false, "why": "", "note": "", "upd": 0,
+      "checks": [
+        {"t": "L1 离线图集整理完毕，可分钟级跑视觉识别与测距回归", "done": false},
+        {"t": "回执区分「遇障刹停」与「target did not settle」，不再误导模型", "done": false},
+        {"t": "回执附带累计位移，减少模型自己累加距离出错", "done": false},
+        {"t": "本地 CPU 单元测试全部通过", "done": false}
+      ]
+    },
+    {
+      "id": "E2", "line": "E", "mode": "remote", "who": "m_lead",
+      "short": "L3 基线报表与失败归因",
+      "title": "在局部滚动地图仿真 + 新场景上跑通全题库基线，按失败类型拆解归因",
+      "deps": ["A3", "A4"], "w": [2, 2], "status": "todo", "blocked": false, "why": "", "note": "", "upd": 0,
+      "checks": [
+        {"t": "拿到第一份完整 L3 基线报表（每题 ≥5 次）", "done": false},
+        {"t": "按找不到/数错层/漏报/材质过满/测距偏/动作错完成归因统计", "done": false}
+      ]
+    },
+    {
+      "id": "E3", "line": "E", "mode": "remote", "who": "m_lead",
+      "short": "Agent 能力迭代冲 ≥80%",
+      "title": "用 L1 离线 + L2 冒烟（≤30 分钟）高频调优工具描述、回执与提示词（不加逐层列举类提示词），每次只改一处留对比",
+      "deps": ["E1", "E2"], "w": [2, 3], "status": "todo", "blocked": false, "why": "", "note": "", "upd": 0,
+      "checks": [
+        {"t": "每次改动有前后对比报表", "done": false},
+        {"t": "W3 末全题库（每题 ≥5 次）正确率 ≥ 80%", "done": false},
+        {"t": "全程零碰撞、100% 正常降落", "done": false}
+      ]
+    },
+    {
+      "id": "E4", "line": "E", "mode": "remote", "who": "m_lead",
+      "short": "真机题目与模型定型",
+      "title": "结合 C1 笔记本压测结果对比 27B 与 9B，定死真机演示 3–5 题（含前进靠近）",
+      "deps": ["C1", "E3"], "w": [3, 3], "status": "todo", "blocked": false, "why": "", "note": "", "upd": 0,
+      "checks": [
+        {"t": "确定真机最终推理模型与参数配置", "done": false},
+        {"t": "定稿 3–5 道真机道具题目与验收标准", "done": false}
+      ]
+    },
+
+    {
+      "id": "A1", "line": "A", "mode": "remote", "who": "",
+      "short": "场景布置清单 v1",
+      "title": "用 JSON 列出货架货物与通道障碍（资产、位姿、类别、颜色、层号），仿真启动时自动生成带碰撞体，不改 tools/（不依赖 D1）",
+      "deps": [], "w": [1, 1], "status": "todo", "blocked": false, "why": "", "note": "", "upd": 0,
+      "checks": [
+        {"t": "至少 30 件不同种类/颜色货物、至少 3 个障碍场景", "done": false},
+        {"t": "起飞后 look 能清晰看到新增货物", "done": false},
+        {"t": "自动导出真值 JSON（类别、位置、层号、包围盒）", "done": false},
+        {"t": "不修改 tools/ 和原场景文件", "done": false}
+      ]
+    },
+    {
+      "id": "A2", "line": "A", "mode": "remote", "who": "",
+      "short": "碰撞判定脚本",
+      "title": "基于 poses.csv 和物体网格/包围盒计算全航程最近距离，判定是否发生擦碰",
+      "deps": [], "w": [1, 1], "status": "todo", "blocked": false, "why": "", "note": "", "upd": 0,
+      "checks": [
+        {"t": "能准确判出 p14 那次擦碰", "done": false},
+        {"t": "p12 判为无碰撞", "done": false},
+        {"t": "输出最小距离及对应时间戳/物体", "done": false}
+      ]
+    },
+    {
+      "id": "A3", "line": "A", "mode": "remote", "who": "",
+      "short": "12–15 题库与判分规范",
+      "title": "设计覆盖找东西、数层、测距、靠近、升高看、遇障碍的题库；数值/碰撞走硬规则，开放问答走 LLM-as-a-Judge 对照真值 + 20% 人工抽检",
+      "deps": ["A1"], "w": [2, 2], "status": "todo", "blocked": false, "why": "", "note": "", "upd": 0,
+      "checks": [
+        {"t": "12–15 题覆盖全部核心能力且题目写明数层方向", "done": false},
+        {"t": "标准答案全部从真值 JSON 导出", "done": false},
+        {"t": "题库与判分规则经 Lead 审核通过", "done": false}
+      ]
+    },
+    {
+      "id": "A4", "line": "A", "mode": "remote", "who": "",
+      "short": "三层自动评测流水线",
+      "title": "一条命令无人值守运行 L1 离线 / L2 冒烟（3–5 题 ≤30 分钟）/ L3 全量 5 次回归，自动判答案、判碰撞并输出归因报表",
+      "deps": ["A2", "A3", "D1"], "w": [2, 2], "status": "todo", "blocked": false, "why": "", "note": "", "upd": 0,
+      "checks": [
+        {"t": "L2 快速冒烟 30 分钟内跑完出结果", "done": false},
+        {"t": "L3 全题库可无人值守跑完并输出每题成功率与归因", "done": false},
+        {"t": "自动汇总碰撞判定与正常降落状态", "done": false}
+      ]
+    },
+    {
+      "id": "A5", "line": "A", "mode": "remote", "who": "",
+      "short": "仿真安全边界补测",
+      "title": "在线验证当前尚未触发过的两项仿真安全保护：前进途中遇障刹停、朝下测距仪拦截下降",
+      "deps": ["A1", "A2"], "w": [3, 3], "status": "todo", "blocked": false, "why": "", "note": "", "upd": 0,
+      "checks": [
+        {"t": "前进途中遇障刹停在线成功 3/3，零碰撞", "done": false},
+        {"t": "朝下测距仪拦截下降在线成功 3/3，零碰撞", "done": false}
+      ]
+    },
+    {
+      "id": "A6", "line": "A", "mode": "remote", "who": "",
+      "short": "[P1 支线] 仿真接 EGO-Planner",
+      "title": "并行探索在 5000pro 用 RoboStack/Docker 跑 ROS Noetic + Prometheus EGO-Planner；不阻塞主线，卡壳即止损",
+      "deps": ["A1"], "w": [3, 3], "status": "todo", "blocked": false, "why": "", "note": "P1 选做，绝不阻塞 E 线冲 80%", "upd": 0,
+      "checks": [
+        {"t": "评估环境可行性（若 2 天内卡死直接止损）", "done": false},
+        {"t": "障碍场景绕行或报规划失败，零碰撞", "done": false}
+      ]
+    },
+
+    {
+      "id": "B1", "line": "B", "mode": "onsite", "who": "m_lead",
+      "short": "W1 现场采血：摸底 + 录 5 段 rosbag",
+      "title": "核对 x86(.88) 与 Orin NX(.11) 厂商栈接口、光流测高可读性、云台锁角复现性；一次性录 5 段标准 rosbag 传给远程开发",
+      "deps": [], "w": [1, 1], "status": "todo", "blocked": false, "why": "", "note": "详见 demo-plan.md 附录 A", "upd": 0,
+      "checks": [
+        {"t": "整理一页接口清单（Mid360/FAST-LIO/云台/双目/MAVROS/光流/电量）", "done": false},
+        {"t": "确认机底光流测高能否稳定读数 + 云台锁角断电可复现", "done": false},
+        {"t": "录齐 5 段 rosbag：悬停 / 平移 / 靠泡沫板 / 1-3m 标定 / 异常样本", "done": false},
+        {"t": "数据包已上传服务器供远程 Junior 拉取", "done": false}
+      ]
+    },
+    {
+      "id": "B2", "line": "B", "mode": "onsite", "who": "m_lead",
+      "short": "机身包络与安全盒实测",
+      "title": "实测 SU17 含保护罩和 Mid360 的外形尺寸与防护网内部尺寸，定离网 ≥0.8 m 安全盒与最小安全距离表",
+      "deps": [], "w": [1, 1], "status": "todo", "blocked": false, "why": "", "note": "", "upd": 0,
+      "checks": [
+        {"t": "实测含保护罩与 Mid360 的长×宽×高并拍照留档", "done": false},
+        {"t": "实测防护网可用空间，内缩 ≥0.8 m 划出安全盒坐标", "done": false},
+        {"t": "参数表确认定稿并同步给远程", "done": false}
+      ]
+    },
+    {
+      "id": "B3", "line": "B", "mode": "remote", "who": "",
+      "short": "机载安全闸门节点（离线绿灯）",
+      "title": "串联在控制流与 uav_control 之间作唯一出口闸门：电子围栏、直读 Mid360 最近点急停、7 项故障状态机（取消盲目自动后退）；上机前必须回放全绿",
+      "deps": ["B1", "B2"], "w": [1, 2], "status": "todo", "blocked": false, "why": "", "note": "严禁与 EGO 并列抢权；先过回放+单测再交现场", "upd": 0,
+      "checks": [
+        {"t": "串联闸门架构：拦截出盒目标、越界立即悬停锁外飞", "done": false},
+        {"t": "用 Bag 3（泡沫板）回放：近障 100% 触发急停，空通道 0 误刹", "done": false},
+        {"t": "用 Bag 5 回放：心跳/定位/传感超时/低电/接管 7 项故障状态机单测全绿", "done": false},
+        {"t": "i5 单核 CPU 占用 < 30%", "done": false}
+      ]
+    },
+    {
+      "id": "B4", "line": "B", "mode": "onsite", "who": "m_lead",
+      "short": "卸桨台架 7 项故障验收",
+      "title": "把离线全绿的 B3 部署到真机，卸桨逐项触发围栏拒收、手推出盒急停及 7 项故障保护",
+      "deps": ["B3"], "w": [2, 2], "status": "todo", "blocked": false, "why": "", "note": "", "upd": 0,
+      "checks": [
+        {"t": "卸桨验证：出盒目标被拒、手推出盒立即悬停锁外飞", "done": false},
+        {"t": "逐项验证断心跳(>1s停/>30s降)、定位异常、传感超时、低电(<30%)、遥控接管不抢权", "done": false}
+      ]
+    },
+    {
+      "id": "B5", "line": "B", "mode": "onsite", "who": "m_lead",
+      "short": "网内无模型前进与泡沫板刹停（卡点）",
+      "title": "不接大模型，在防护网内用脚本验证小步前进（0.3–0.5 m）、飞向泡沫板急停及空中断线/遥控接管（必须先过此关再接 Agent）",
+      "deps": ["B4"], "w": [2, 2], "status": "todo", "blocked": false, "why": "", "note": "W2 末核心卡点：安全员在场、人全在网外", "upd": 0,
+      "checks": [
+        {"t": "飞向泡沫板连续 5/5 稳停在板前，记录刹停距离定余量", "done": false},
+        {"t": "网内实飞验证地面站断线悬停/降落", "done": false},
+        {"t": "网内实飞验证安全员切出 Offboard 接管不抢权", "done": false}
+      ]
+    },
+
+    {
+      "id": "C1", "line": "C", "mode": "onsite", "who": "m_lead",
+      "short": "Day 1–2 笔记本 27B 与网络排雷",
+      "title": "在 5090 笔记本（24 GB，Ubuntu 20.04）实测 27B-NVFP4（试 8k/12k 上下文 + 3–4 张图），同步测现场直连 5000pro 延迟，12/2 前拍板方案",
+      "deps": [], "w": [1, 1], "status": "todo", "blocked": false, "why": "", "note": "Day 1–2 最高优先级阻塞排雷", "upd": 0,
+      "checks": [
+        {"t": "记录 24 GB 笔记本跑 27B 的显存峰值与单步耗时（目标 ≤5 s）", "done": false},
+        {"t": "实测现场网络直连 5000pro 推理服务的往返延迟", "done": false},
+        {"t": "拍板真机推理方案（本地 27B / 远程 27B / 本地 9B）并留启动脚本", "done": false}
+      ]
+    },
+    {
+      "id": "C2", "line": "C", "mode": "remote", "who": "",
+      "short": "云台彩图 + 双目深度静态标定脚本",
+      "title": "基于 Bag 4 标定锁角后的云台主摄（1080p）与机身前向双目（/SU17CAM/depthF）外参，实现悬停稳态采帧对齐",
+      "deps": ["B1"], "w": [1, 2], "status": "todo", "blocked": false, "why": "", "note": "只在悬停静止后采帧测距，不做复杂动态同步", "upd": 0,
+      "checks": [
+        {"t": "用 Bag 4 完成云台彩图到双目深度的静态外参标定", "done": false},
+        {"t": "Bag 4 回放测 1m/2m/3m 标定箱，range 误差 < 5%", "done": false}
+      ]
+    },
+    {
+      "id": "C3", "line": "C", "mode": "onsite", "who": "m_lead",
+      "short": "真机静态测距现场核对",
+      "title": "把 C2 标定代码拉上真机，锁云台悬停稳态实测 1 m / 2 m / 3 m 纸箱距离",
+      "deps": ["C2"], "w": [2, 2], "status": "todo", "blocked": false, "why": "", "note": "", "upd": 0,
+      "checks": [
+        {"t": "实测 1–3 m 纸箱 range 误差全部 < 5%", "done": false}
+      ]
+    },
+    {
+      "id": "C4", "line": "C", "mode": "remote", "who": "",
+      "short": "笔记本端真机 Body 适配器（离线绿灯）",
+      "title": "实现 state/observe/turn/move/climb/stop，经局域网调用 B3 机载安全闸门，回执格式与仿真统一并复用 tools.py 校验",
+      "deps": ["B3", "C2"], "w": [2, 2], "status": "todo", "blocked": false, "why": "", "note": "", "upd": 0,
+      "checks": [
+        {"t": "不改 tools.py 校验逻辑即可通过全套单元测试", "done": false},
+        {"t": "Mock / rosbag 回放验证 look、turn、forward、stop 回执完整", "done": false}
+      ]
+    },
+    {
+      "id": "C5", "line": "C", "mode": "onsite", "who": "m_lead",
+      "short": "真机接 Agent 网内首飞",
+      "title": "在 B5 泡沫板刹停通过后，连上笔记本大模型完成网内首飞：转向找目标 + 拍照回答 + 小步前进 0.3–0.5 m + 正常降落",
+      "deps": ["B5", "C3", "C4", "E4"], "w": [3, 3], "status": "todo", "blocked": false, "why": "", "note": "安全员全程握遥控器，人全在网外", "upd": 0,
+      "checks": [
+        {"t": "卸桨手持先跑通一轮完整问答与回执", "done": false},
+        {"t": "网内实飞完成转向 + 拍照回答 + 小步前进 0.3–0.5 m", "done": false},
+        {"t": "正常降落上锁、零人工接管", "done": false}
+      ]
+    },
+    {
+      "id": "C6", "line": "C", "mode": "onsite", "who": "m_lead",
+      "short": "真机道具彩排与兜底录像",
+      "title": "网内摆好道具按 E4 定稿的 3–5 题连续彩排，同步录制高清真机兜底视频",
+      "deps": ["C5"], "w": [3, 4], "status": "todo", "blocked": false, "why": "", "note": "注意多备电池（单块约 16 分钟）", "upd": 0,
+      "checks": [
+        {"t": "彩排连续 3/3 成功，零碰网、零人工接管", "done": false},
+        {"t": "录齐完整真机兜底视频并备份", "done": false}
+      ]
+    },
+
+    {
+      "id": "D1", "line": "D", "mode": "remote", "who": "",
+      "short": "一键启停脚本进仓库",
+      "title": "把临时 fly.sh / say.sh 收编进仓库，一条命令选空卡启动 Qwen+仿真+界面，一条命令降落、停服务、还卡",
+      "deps": [], "w": [1, 1], "status": "todo", "blocked": false, "why": "", "note": "", "upd": 0,
+      "checks": [
+        {"t": "一条命令启动（含空卡校验、防重复启动）", "done": false},
+        {"t": "一条命令收尾（确认降落上锁、停服务、还卡）", "done": false},
+        {"t": "远程同学只看 README 独立跑通一次", "done": false}
+      ]
+    },
+    {
+      "id": "D2", "line": "D", "mode": "remote", "who": "",
+      "short": "浏览器界面骨架",
+      "title": "先用 p18 日志回放调通，再接在线仿真：提问输入框、对话与每步思考/动作流、机载图（含红框）、高度航向",
+      "deps": [], "w": [1, 2], "status": "todo", "blocked": false, "why": "", "note": "", "upd": 0,
+      "checks": [
+        {"t": "用 p18 日志回放显示完整正确", "done": false},
+        {"t": "接入在线仿真可连续提问", "done": false},
+        {"t": "界面更新延迟 ≤ 模型耗时 + 1 秒", "done": false}
+      ]
+    },
+    {
+      "id": "D3", "line": "D", "mode": "remote", "who": "",
+      "short": "俯视轨迹图与真机适配",
+      "title": "在界面增加俯视图（轨迹、障碍、安全盒），支持仿真与真机共用同一界面",
+      "deps": ["D2"], "w": [2, 3], "status": "todo", "blocked": false, "why": "", "note": "", "upd": 0,
+      "checks": [
+        {"t": "仿真模式下正常显示轨迹与障碍", "done": false},
+        {"t": "真机模式下正常显示轨迹、安全盒与告警", "done": false}
+      ]
+    },
+    {
+      "id": "D4", "line": "D", "mode": "remote", "who": "",
+      "short": "模型预热与编译缓存",
+      "title": "缓存 CUDA Graph 编译结果或提前常驻，压缩现场冷启动等待时间",
+      "deps": ["D1"], "w": [3, 3], "status": "todo", "blocked": false, "why": "", "note": "", "upd": 0,
+      "checks": [
+        {"t": "开机到可提问总耗时 ≤ 5 分钟", "done": false}
+      ]
+    },
+    {
+      "id": "D5", "line": "D", "mode": "remote", "who": "",
+      "short": "最终演示包与交接文档",
+      "title": "合成仿真重渲染兜底视频、汇总冻结版最终报表、整理现场操作清单与交接文档",
+      "deps": ["E3", "C6", "D3"], "w": [4, 4], "status": "todo", "blocked": false, "why": "", "note": "", "upd": 0,
+      "checks": [
+        {"t": "仿真飞后重渲染兜底视频 + 真机兜底视频齐备", "done": false},
+        {"t": "冻结版全题库最终报表（含 20% 人工抽检记录）", "done": false},
+        {"t": "现场操作与应急切换清单（含备用 5090 方案）", "done": false}
+      ]
+    }
+  ],
+  "ms": [
+    {"id": "m1", "name": "基础就绪", "date": "2026-12-06", "cond": "笔记本 27B 定案；5 段 rosbag 交付；新场景可飞；一键启停与 L1 离线集就绪", "tasks": ["C1", "B1", "B2", "A1", "D1", "E1"], "fallback": ""},
+    {"id": "m2", "name": "仿真基线 + 真机安全卡点", "date": "2026-12-13", "cond": "L3 基线报表出炉；测距 <5%；网内泡沫板刹停 5/5 与断线/接管实测通过", "tasks": ["A4", "E2", "B5", "C3"], "fallback": "真机未过泡沫板刹停/接管 → 立即降级为「仅转向拍照问答」或「播真机录像」"},
+    {"id": "m3", "name": "题库 ≥80% + 真机首飞", "date": "2026-12-20", "cond": "仿真全题库 ≥80% 且零碰撞；真机接 Agent 带前进首飞成功；预热 ≤5 分钟", "tasks": ["E3", "A5", "C5", "D4"], "fallback": "仿真聚焦高频错因收口；真机前进不稳则切回保底方案"},
+    {"id": "m4", "name": "代码冻结", "date": "2026-12-22", "cond": "之后只修阻断级 bug，专心彩排", "tasks": [], "fallback": ""},
+    {"id": "m5", "name": "现场评审", "date": "2026-12-26", "cond": "约 12/26（待定）。仿真现场跑题库 + 真机网内一段 + 双份兜底视频", "tasks": ["C6", "D5"], "fallback": "现场满卡/断网切 5090 备用服或播兜底视频"}
+  ]
+}</script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY='su17-demo-pm-v2';
+const SEED=JSON.parse($('#seed').textContent);
+const ST={todo:'未开始',doing:'进行中',review:'待验收',done:'已完成'};
+const MD={onsite:'现场',remote:'远程'};
+const LS=()=>Object.keys(S.meta.lines||{});
+const openD=new Set();
+const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const DUE=4;
+let S,undo=[],open=null,ci=null,ciLog=[],arm=null,flt={line:'',who:'',mode:'',week:'',undone:false};
+
+const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const P=s=>{const [y,m,d]=String(s).split('-').map(Number);return new Date(y,(m||1)-1,d||1)};
+const dd=(a,b)=>Math.round((P(b)-P(a))/864e5);
+const md=s=>{const d=P(s);return `${d.getMonth()+1}/${d.getDate()}`};
+const today=()=>ymd(new Date());
+const curWeek=()=>{const n=dd(S.meta.start,today());return n<0?1:Math.min(4,Math.floor(n/7)+1)};
+const wS=w=>ymd(new Date(P(S.meta.start).getTime()+(w-1)*7*864e5));
+const wE=w=>ymd(new Date(P(S.meta.start).getTime()+((w-1)*7+6)*864e5));
+const T=id=>S.tasks.find(t=>t.id===id);
+const M=id=>S.members.find(m=>m.id===id);
+const wk=t=>t.w[0]===t.w[1]?`W${t.w[0]}`:`W${t.w[0]}–${t.w[1]}`;
+const late=t=>t.status!=='done'&&today()>wE(t.w[1]);
+const waits=t=>(t.deps||[]).filter(d=>T(d)&&T(d).status!=='done');
+const lastAsk=m=>S.checkins.filter(c=>c.member===m.id).map(c=>c.date).sort().pop();
+const ago=d=>{const n=dd(d,today());return n<=0?'今天':n===1?'昨天':n+' 天前'};
+
+function fresh(){
+  const d=JSON.parse(JSON.stringify(SEED));
+  return {...d,members:d.members||[],checkins:[],savedAt:0,exportedAt:0};
+}
+function norm(d){
+  const f=fresh();
+  for(const k of ['meta','tasks','ms','members','checkins'])if(d[k])f[k]=d[k];
+  f.tasks.forEach(t=>{if(!t.mode)t.mode='remote'});
+  f.exportedAt=d.exportedAt||0;
+  return f;
+}
+let store=true;
+try{const r=localStorage.getItem(KEY);S=r?norm(JSON.parse(r)):fresh()}catch(e){store=false;S=fresh()}
+function persist(){S.savedAt=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S));store=true}catch(e){store=false}}
+function edit(fn,quiet){undo.push(JSON.stringify(S));if(undo.length>50)undo.shift();fn();persist();quiet?head():render()}
+function touch(t,msg){t.upd=Date.now();if(ci&&msg)ciLog.push(`${t.id} ${msg}`)}
+
+async function copyText(text,label){
+  try{
+    await navigator.clipboard.writeText(text);
+    alertBar(`已复制${label}，可直接粘贴发微信/飞书`,true);
+  }catch(e){
+    const ta=document.createElement('textarea');
+    ta.value=text;ta.style.position='fixed';ta.style.opacity='0';
+    document.body.appendChild(ta);ta.select();document.execCommand('copy');ta.remove();
+    alertBar(`已复制${label}，可直接粘贴发微信/飞书`,true);
+  }
+}
+
+function buildAllSummary(){
+  const left=Math.max(dd(today(),S.meta.review),0),w=curWeek();
+  const dn=S.tasks.filter(t=>t.status==='done').length,tot=S.tasks.length;
+  const out=[`# SU17 Demo 进度摘要（${today()} · W${w} · 距评审 ${left} 天）`,''];
+  out.push(`总进度：${dn}/${tot} 完成`);
+  out.push('');
+  out.push('## 里程碑');
+  S.ms.forEach(m=>{
+    const ts=(m.tasks||[]).map(T).filter(Boolean),d=ts.filter(t=>t.status==='done').length;
+    const tag=ts.length?(d===ts.length?'✅':`${d}/${ts.length}`):'📌';
+    out.push(`- ${tag} **${m.name}**（${md(m.date)}）${m.fallback&&d<ts.length?`｜保底：${m.fallback}`:''}`);
+  });
+  const alerts=S.tasks.filter(t=>t.status!=='done'&&(t.blocked||late(t)));
+  if(alerts.length){
+    out.push('','## 逾期 / 受阻');
+    alerts.forEach(t=>out.push(`- **${t.id} ${t.short}**（${M(t.who)?.name||'未分配'}，${wk(t)}）${t.blocked?`｜受阻：${t.why||'未填写'}`:''}${late(t)?'｜已逾期':''}`));
+  }
+  out.push('',`## 当前未完成任务（重点看 W${w}）`);
+  LS().forEach(L=>{
+    const ts=S.tasks.filter(t=>t.line===L&&t.status!=='done');
+    if(!ts.length)return;
+    out.push(`### ${L} · ${S.meta.lines[L]}`);
+    ts.forEach(t=>{
+      const ck=t.checks||[],c=ck.filter(x=>x.done).length;
+      out.push(`- [${ST[t.status]}] **${t.id}** [${MD[t.mode||'remote']}] ${t.short}（${M(t.who)?.name||'未分配'} · ${wk(t)} · 验收 ${c}/${ck.length}）`);
+    });
+  });
+  return out.join('\n');
+}
+
+function buildMemberBrief(m){
+  const ts=S.tasks.filter(t=>t.who===m.id&&t.status!=='done');
+  const out=[`【SU17 任务同步 · ${m.name} · ${md(today())}】`];
+  if(!ts.length){out.push('当前没有待办任务。');return out.join('\n')}
+  ts.forEach(t=>{
+    const w=waits(t);
+    out.push('',`▶ ${t.id} ${t.short}（${wk(t)} · ${ST[t.status]} · ${MD[t.mode||'remote']}）`);
+    if(t.title)out.push(`  目标：${t.title}`);
+    if(w.length)out.push(`  前置依赖：等 ${w.join('、')}`);
+    const todoCk=(t.checks||[]).filter(c=>!c.done);
+    if(todoCk.length){
+      out.push('  待验收：');
+      todoCk.forEach(c=>out.push(`  - [ ] ${c.t}`));
+    }
+    if(t.note)out.push(`  备注：${t.note}`);
+  });
+  return out.join('\n');
+}
+
+/* ---------- render ---------- */
+function head(){
+  const left=dd(today(),S.meta.review),n=dd(S.meta.start,today()),w=n<0?0:Math.floor(n/7)+1;
+  $('#cd').innerHTML=`距评审 <b>${Math.max(left,0)}</b> 天 · ${w===0?`W1 从 ${md(S.meta.start)} 开始`:w>4?'计划周期已过':`第 ${w} 周（${md(wS(w))}–${md(wE(w))}）`}`;
+  const t=S.savedAt?new Date(S.savedAt):null,ex=S.exportedAt?dd(ymd(new Date(S.exportedAt)),today()):null;
+  $('#st').textContent=(store?(t?`已保存 ${t.getHours()}:${String(t.getMinutes()).padStart(2,'0')}`:'自动保存在本浏览器'):'无法本地保存')+(ex===null?' · 未导出':ex>=3?` · ${ex} 天未导出`:'');
+  $('#undo').disabled=!undo.length;
+  $('#reset').textContent=arm==='reset'?'确认重置':'重置模板';
+  $('#warn').innerHTML=store?'':'<div class="warn-bar">这个浏览器不允许本地保存，关掉页面会丢失改动。请用「导出备份」保存。</div>';
+}
+function render(){head();$('#app').innerHTML=vMs()+vTasks()+vMembers();}
+
+function vMs(){
+  return `<h2>里程碑 <small>关联任务全部完成才算达成</small></h2><div class="ms">${S.ms.map(m=>{
+    const ts=(m.tasks||[]).map(T).filter(Boolean),d=ts.filter(t=>t.status==='done').length,left=dd(today(),m.date);
+    const ok=ts.length&&d===ts.length,bad=!ok&&ts.length&&left<0;
+    return `<div class="mc${ok?' ok':bad?' bad':''}"><b>${esc(m.name)}</b><span class="tiny mute">${md(m.date)} · ${left>=0?left+' 天后':'已过'}${ts.length?` · ${d}/${ts.length}`:''}</span>${bad?'<span class="tiny red"> 未达成</span>':''}${m.fallback&&!ok?`<div class="tiny mute">没过：${esc(m.fallback)}</div>`:''}</div>`}).join('')}</div>
+  <details data-keep="ms"${openD.has('ms')?' open':''}><summary>编辑里程碑</summary>${S.ms.map((m,i)=>`<div class="fr" style="margin-top:6px">
+    <div class="f"><label>名称</label><input data-ms="${i}" data-k="name" value="${esc(m.name)}"></div>
+    <div class="f" style="flex:0 1 150px"><label>日期</label><input type="date" data-ms="${i}" data-k="date" value="${esc(m.date)}"></div>
+    <div class="f"><label>关联任务（逗号分隔）</label><input data-ms="${i}" data-k="tasks" value="${esc((m.tasks||[]).join(', '))}"></div>
+    <div class="f"><label>没达成怎么办</label><input data-ms="${i}" data-k="fallback" value="${esc(m.fallback)}"></div>
+    <button class="btn warn" data-a="msdel" data-i="${i}" style="align-self:end">${arm==='ms'+i?'确认删除':'删除'}</button></div>`).join('')}
+    <button class="btn" data-a="msadd" style="margin-top:8px">添加里程碑</button></details>`;
+}
+
+function vTasks(){
+  const opt=(v,l,c)=>`<option value="${esc(v)}"${String(c)===String(v)?' selected':''}>${esc(l)}</option>`;
+  let all=S.tasks;
+  if(flt.who)all=all.filter(t=>flt.who==='_'?!t.who:t.who===flt.who);
+  if(flt.mode)all=all.filter(t=>(t.mode||'remote')===flt.mode);
+  if(flt.week){const w=+flt.week;all=all.filter(t=>t.w[0]<=w&&t.w[1]>=w)}
+  if(flt.undone)all=all.filter(t=>t.status!=='done');
+  const tot=S.tasks.length,dn=S.tasks.filter(t=>t.status==='done').length,al=S.tasks.filter(t=>late(t)||t.blocked).length;
+  const onsiteTodo=S.tasks.filter(t=>t.mode==='onsite'&&t.status!=='done').length;
+  const remoteTodo=S.tasks.filter(t=>(t.mode||'remote')==='remote'&&t.status!=='done').length;
+  const cw=curWeek();
+  return `<h2>任务 <small>${dn}/${tot} 完成 · 现场待办 ${onsiteTodo} · 远程待办 ${remoteTodo}${al?` · <span class="red">${al} 个逾期或受阻</span>`:''}</small></h2>
+  <div class="pill-bar">
+    <button class="pill${flt.mode===''&&flt.week===''?' on':''}" data-a="quick" data-mode="" data-week="">全部</button>
+    <button class="pill${flt.mode==='onsite'?' on':''}" data-a="quick" data-mode="onsite" data-week="">只看现场（须摸真机）</button>
+    <button class="pill${flt.mode==='remote'?' on':''}" data-a="quick" data-mode="remote" data-week="">只看远程（纯软件/仿真）</button>
+    <button class="pill${flt.week===String(cw)?' on':''}" data-a="quick" data-mode="" data-week="${cw}">聚焦本周（W${cw}）</button>
+  </div>
+  <div class="tb">
+    <select data-flt="line" aria-label="工作线">${opt('','全部工作线',flt.line)}${LS().map(L=>opt(L,L+' '+S.meta.lines[L],flt.line)).join('')}</select>
+    <select data-flt="who" aria-label="负责人">${opt('','全部成员',flt.who)}${S.members.map(m=>opt(m.id,m.name,flt.who)).join('')}${opt('_','未分配',flt.who)}</select>
+    <select data-flt="week" aria-label="周次">${opt('','全部周次',flt.week)}${[1,2,3,4].map(w=>opt(w,`W${w}（${md(wS(w))}–${md(wE(w))}）`,flt.week)).join('')}</select>
+    <label class="tiny"><input type="checkbox" data-flt="undone"${flt.undone?' checked':''} style="min-height:0;vertical-align:-2px"> 只看未完成</label>
+    <span style="flex:1"></span><button class="btn" data-a="add">新任务</button>
+  </div>
+  <details data-keep="ln"${openD.has('ln')?' open':''}><summary>管理工作线</summary>
+    ${LS().map(L=>{const n=S.tasks.filter(t=>t.line===L).length;return `<div class="fr" style="margin-top:6px;align-items:end">
+      <div class="f" style="flex:0 0 44px"><label>代号</label><b style="padding:7px 0">${esc(L)}</b></div>
+      <div class="f"><label>名称</label><input data-ln="${esc(L)}" value="${esc(S.meta.lines[L])}"></div>
+      <span class="tiny mute" style="flex:0 0 auto;padding-bottom:8px">${n} 个任务</span>
+      <button class="btn warn" data-a="ldel" data-id="${esc(L)}" style="flex:0 0 auto">${arm==='l'+L?(n?`确认删除（含 ${n} 个任务）`:'确认删除'):'删除'}</button></div>`}).join('')}
+    <div class="fr" style="margin-top:10px;align-items:end"><div class="f"><label for="ln-new">新工作线名称</label><input id="ln-new" placeholder="例如：数据采集"></div>
+      <button class="btn" data-a="ladd" style="flex:0 0 auto">增加工作线</button></div>
+  </details>
+  ${LS().filter(L=>!flt.line||flt.line===L).map(L=>{const ts=all.filter(t=>t.line===L),a=S.tasks.filter(t=>t.line===L);
+    return `<h2 style="margin-top:16px">${L} · ${esc(S.meta.lines[L])} <small>${a.filter(t=>t.status==='done').length}/${a.length}</small></h2>
+    <div class="box">${ts.map(row).join('')||'<div class="row"><span></span><span class="mute tiny">没有符合条件的任务</span></div>'}</div>`}).join('')}`;
+}
+function row(t){
+  const ck=t.checks||[],n=ck.filter(c=>c.done).length,w=waits(t),m=t.mode||'remote';
+  const fl=`<span class="flag ${m}">${MD[m]}</span>`+(t.blocked?'<span class="flag r">受阻</span>':'')+(late(t)?'<span class="flag r">逾期</span>':'')+(w.length&&t.status==='todo'?`<span class="flag">等 ${esc(w.join('、'))}</span>`:'');
+  return `<div class="row s-${t.status}${t.status==='done'?' done':''}">
+    <span class="id">${esc(t.id)}</span>
+    <span><button class="t" data-a="open" data-id="${esc(t.id)}" aria-expanded="${open===t.id}">${esc(t.short)}</button>${fl}</span>
+    <select class="who" data-tf="who" data-id="${esc(t.id)}" aria-label="负责人"><option value="">未分配</option>${S.members.map(x=>`<option value="${esc(x.id)}"${t.who===x.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select>
+    <span class="w tiny mute">${wk(t)}</span>
+    <select class="ss" data-tf="status" data-id="${esc(t.id)}" aria-label="状态">${Object.entries(ST).map(([k,l])=>`<option value="${k}"${t.status===k?' selected':''}>${l}</option>`).join('')}</select>
+    <span class="k tiny mute" title="验收">${n}/${ck.length}</span>
+  </div>${open===t.id?det(t):''}`;
+}
+function det(t){
+  const ck=t.checks||[],id=esc(t.id),m=t.mode||'remote';
+  return `<div class="det">
+    <p>${esc(t.title)} <span class="tiny mute">· ${MD[m]} · ${wk(t)}（${md(wS(t.w[0]))}–${md(wE(t.w[1]))}）${t.upd?' · 更新于 '+ago(ymd(new Date(t.upd))):''}</span></p>
+    ${(t.deps||[]).length?`<p class="tiny">依赖：${t.deps.map(d=>{const x=T(d);return x?`${esc(d)}（${ST[x.status]}）`:esc(d)+'（不存在）'}).join('、')}</p>`:''}
+    <div>${ck.map((c,i)=>`<label class="ck${c.done?' on':''}"><input type="checkbox" data-ck="${i}" data-id="${id}"${c.done?' checked':''}><span>${esc(c.t)}</span></label>`).join('')}</div>
+    <div class="fr"><div class="f"><label>备注</label><textarea data-tq="note" data-id="${id}">${esc(t.note)}</textarea></div></div>
+    <label class="ck" style="margin-top:6px"><input type="checkbox" data-blk data-id="${id}"${t.blocked?' checked':''}><span>受阻</span></label>
+    ${t.blocked?`<div class="f"><label>卡在哪</label><input data-tq="why" data-id="${id}" value="${esc(t.why)}"></div>`:''}
+    <details><summary>编辑任务</summary>
+      <div class="fr">
+        <div class="f" style="flex:0 1 84px"><label>编号</label><input id="e-id" value="${id}"></div>
+        <div class="f"><label>简称</label><input id="e-s" value="${esc(t.short)}"></div>
+        <div class="f" style="flex:0 1 110px"><label>地点</label><select id="e-m"><option value="onsite"${m==='onsite'?' selected':''}>现场（摸真机）</option><option value="remote"${m==='remote'?' selected':''}>远程（纯软件）</option></select></div>
+        <div class="f" style="flex:0 1 170px"><label>工作线</label><select id="e-l">${LS().map(L=>`<option value="${esc(L)}"${t.line===L?' selected':''}>${esc(L+' '+S.meta.lines[L])}</option>`).join('')}</select></div>
+        <div class="f" style="flex:0 1 76px"><label>开始周</label><select id="e-w1">${[1,2,3,4].map(x=>`<option${t.w[0]===x?' selected':''}>${x}</option>`).join('')}</select></div>
+        <div class="f" style="flex:0 1 76px"><label>结束周</label><select id="e-w2">${[1,2,3,4].map(x=>`<option${t.w[1]===x?' selected':''}>${x}</option>`).join('')}</select></div>
+      </div>
+      <div class="f"><label>说明</label><input id="e-t" value="${esc(t.title)}"></div>
+      <div class="f"><label>依赖（逗号分隔）</label><input id="e-d" value="${esc((t.deps||[]).join(', '))}"></div>
+      <div class="f"><label>验收条目（每行一条）</label><textarea id="e-c">${esc(ck.map(c=>c.t).join('\n'))}</textarea></div>
+      <div style="display:flex;gap:8px;margin-top:8px"><button class="btn pri" data-a="save" data-id="${id}">保存</button><button class="btn warn" data-a="del" data-id="${id}">${arm==='t'+t.id?'确认删除':'删除任务'}</button></div>
+    </details></div>`;
+}
+
+function vMembers(){
+  const ms=S.members;
+  return `<h2>成员与跟进 <small>每半周问一次，超过 ${DUE} 天没问会标红；点「复制派活」可直接发微信/飞书</small></h2>
+  ${ms.length?`<div class="mem">${ms.map(m=>{const la=lastAsk(m),due=!la||dd(la,today())>=DUE,ts=S.tasks.filter(t=>t.who===m.id),d=ts.filter(t=>t.status==='done').length,bl=ts.filter(t=>t.blocked||late(t)).length;
+    return `<div class="mm${due?' due':''}"><b>${esc(m.name)} <span class="tiny mute" style="font-weight:400">${m.line?esc(m.line+' 线'):''}</span></b>
+      <span class="tiny ${due?'red':'mute'}">${la?'上次询问 '+ago(la):'还没问过'}</span>
+      <span class="tiny mute">任务 ${d}/${ts.length} 完成${bl?` · <span class="red">${bl} 个报警</span>`:''}</span>
+      <div class="b">
+        <button class="btn sm${due?' pri':''}" data-a="ask" data-id="${esc(m.id)}">询问进度</button>
+        <button class="btn sm" data-a="mbrief" data-id="${esc(m.id)}">复制派活</button>
+        <button class="btn sm warn" data-a="mdel" data-id="${esc(m.id)}">${arm==='m'+m.id?'确认删除':'删除'}</button>
+      </div></div>`}).join('')}</div>`:'<p class="mute tiny">还没有成员，先在下面添加。</p>'}
+  <form id="mf" class="fr" style="margin-top:10px"><div class="f"><label for="mf-n">添加远程成员</label><input id="mf-n" placeholder="姓名（如：小王）" required></div>
+    <div class="f" style="flex:0 1 180px"><label for="mf-l">主责工作线</label><select id="mf-l"><option value="">不限定</option>${LS().map(L=>`<option value="${L}">${L} ${esc(S.meta.lines[L])}</option>`).join('')}</select></div>
+    <button class="btn" type="submit" style="align-self:end">添加</button></form>
+  ${ci?vAsk():''}
+  <h2>询问记录</h2>${S.checkins.length?`<ul class="hist">${S.checkins.slice(0,20).map(c=>`<li><b>${esc(M(c.member)?.name||'已删除成员')}</b> <span class="tiny mute">${md(c.date)}</span>
+    ${c.text?`<div>${esc(c.text)}</div>`:''}${c.blocker?`<div class="red tiny">卡点：${esc(c.blocker)}</div>`:''}${(c.changes||[]).length?`<div class="tiny mute">${esc(c.changes.join('；'))}</div>`:''}</li>`).join('')}</ul>`:'<p class="mute tiny">还没有记录。</p>'}`;
+}
+function vAsk(){
+  const m=M(ci);if(!m)return '';
+  const ts=S.tasks.filter(t=>t.who===m.id).sort((a,b)=>(a.status==='done')-(b.status==='done'));
+  const free=S.tasks.filter(t=>!t.who&&t.status!=='done'&&(!m.line||t.line===m.line));
+  return `<div class="ci" id="ci"><b>询问 ${esc(m.name)} · ${md(today())}</b>
+    <p class="tiny mute" style="margin:4px 0 0">边聊边改，这里的改动会自动记进本次记录。</p>
+    ${ts.map(t=>`<div class="tr"><b>${esc(t.id)}</b><span>${esc(t.short)}${late(t)?'<span class="flag r">逾期</span>':''}</span>
+      <select data-tf="status" data-id="${esc(t.id)}" aria-label="状态">${Object.entries(ST).map(([k,l])=>`<option value="${k}"${t.status===k?' selected':''}>${l}</option>`).join('')}</select>
+      <label class="tiny"><input type="checkbox" data-blk data-id="${esc(t.id)}"${t.blocked?' checked':''} style="min-height:0;vertical-align:-2px"> 受阻</label>
+      ${t.status!=='done'?`<span class="n" style="display:flex;flex-wrap:wrap;gap:2px 12px">${(t.checks||[]).map((c,i)=>`<label class="ck tiny${c.done?' on':''}"><input type="checkbox" data-ck="${i}" data-id="${esc(t.id)}"${c.done?' checked':''}><span>${esc(c.t)}</span></label>`).join('')}</span>`:''}</div>`).join('')||'<p class="tiny mute">TA 还没有任务。</p>'}
+    ${free.length?`<div class="fr" style="margin-top:8px"><select id="ci-add" aria-label="分配任务"><option value="">给 TA 分配任务…</option>${free.map(t=>`<option value="${esc(t.id)}">${esc(t.id+' '+t.short)}</option>`).join('')}</select></div>`:''}
+    <div class="f"><label for="ci-t">这次聊了什么、进展</label><textarea id="ci-t"></textarea></div>
+    <div class="f"><label for="ci-b">卡点（没有就空着）</label><input id="ci-b"></div>
+    ${ciLog.length?`<p class="tiny mute">本次改动：${esc(ciLog.join('；'))}</p>`:''}
+    <div style="display:flex;gap:8px;margin-top:10px"><button class="btn pri" data-a="cisave">保存记录</button><button class="btn" data-a="cicancel">关闭</button></div></div>`;
+}
+
+/* ---------- events ---------- */
+let ciDraft={t:'',b:''};
+function keepDraft(){const a=$('#ci-t'),b=$('#ci-b');if(a)ciDraft={t:a.value,b:b.value}}
+function restoreDraft(){const a=$('#ci-t'),b=$('#ci-b');if(a){a.value=ciDraft.t;b.value=ciDraft.b}}
+const R=()=>{keepDraft();render();restoreDraft()};
+const ER=(fn)=>{keepDraft();edit(fn);restoreDraft()};
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-a]');if(!b)return;
+  const a=b.dataset.a,id=b.dataset.id,t=T(id);
+  if(a==='quick'){flt.mode=b.dataset.mode||'';flt.week=b.dataset.week||'';return R()}
+  if(a==='open'){open=open===id?null:id;arm=null;return R()}
+  if(a==='save'&&t){
+    const nid=$('#e-id').value.trim().toUpperCase()||t.id;
+    if(nid!==t.id&&T(nid)){alertBar(`编号 ${nid} 已存在`);return}
+    const w1=+$('#e-w1').value,w2=Math.max(w1,+$('#e-w2').value),old=t.checks||[];
+    const checks=$('#e-c').value.split('\n').map(s=>s.trim()).filter(Boolean).map(s=>({t:s,done:!!old.find(c=>c.t===s&&c.done)}));
+    const deps=$('#e-d').value.split(/[,，\s]+/).map(s=>s.trim().toUpperCase()).filter(s=>s&&s!==nid);
+    ER(()=>{if(nid!==t.id){S.tasks.forEach(x=>x.deps=(x.deps||[]).map(d=>d===t.id?nid:d));S.ms.forEach(m=>m.tasks=(m.tasks||[]).map(d=>d===t.id?nid:d));open=nid}
+      Object.assign(t,{id:nid,short:$('#e-s').value.trim()||t.short,mode:$('#e-m').value,title:$('#e-t').value.trim(),line:$('#e-l').value,w:[w1,w2],deps,checks});touch(t)});return}
+  if(a==='del'&&t){if(arm!=='t'+t.id){arm='t'+t.id;return R()}arm=null;open=null;ER(()=>{S.tasks=S.tasks.filter(x=>x!==t)});return}
+  if(a==='add'){const L=flt.line||LS()[0];if(!L){alertBar('先增加一条工作线');return}const n=S.tasks.filter(x=>x.line===L).map(x=>parseInt(x.id.slice(1))||0),nid=L+((n.length?Math.max(...n):0)+1),w=curWeek();
+    ER(()=>{S.tasks.push({id:nid,line:L,mode:flt.mode||'remote',short:'新任务',title:'',deps:[],w:[w,w],status:'todo',who:'',blocked:false,why:'',note:'',checks:[],upd:Date.now()});open=nid});
+    setTimeout(()=>{const d=document.querySelector('.det details');if(d){d.open=true;$('#e-s').select()}},0);return}
+  if(a==='ladd'){const nm=$('#ln-new').value.trim();if(!nm){$('#ln-new').focus();return}
+    const code=[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].find(c=>!(c in S.meta.lines));if(!code){alertBar('工作线已满 26 条');return}
+    ER(()=>{S.meta.lines[code]=nm});return}
+  if(a==='ldel'){const L=id;if(arm!=='l'+L){arm='l'+L;return R()}arm=null;
+    ER(()=>{delete S.meta.lines[L];const gone=S.tasks.filter(t=>t.line===L).map(t=>t.id);S.tasks=S.tasks.filter(t=>t.line!==L);
+      S.tasks.forEach(t=>t.deps=(t.deps||[]).filter(d=>!gone.includes(d)));S.ms.forEach(m=>m.tasks=(m.tasks||[]).filter(d=>!gone.includes(d)));
+      S.members.forEach(m=>{if(m.line===L)m.line=''});if(flt.line===L)flt.line='';if(open&&gone.includes(open))open=null});return}
+  if(a==='msadd'){ER(()=>S.ms.push({id:uid('m'),name:'新里程碑',date:today(),cond:'',fallback:'',tasks:[]}));return}
+  if(a==='msdel'){const i=+b.dataset.i;if(arm!=='ms'+i){arm='ms'+i;R();return}arm=null;ER(()=>S.ms.splice(i,1));return}
+  if(a==='ask'){ci=id;ciLog=[];ciDraft={t:'',b:''};render();const c=$('#ci');if(c)c.scrollIntoView({behavior:'smooth',block:'start'});return}
+  if(a==='mbrief'){const m=M(id);if(m)copyText(buildMemberBrief(m),`${m.name} 的派活清单`);return}
+  if(a==='cicancel'){ci=null;ciLog=[];return render()}
+  if(a==='cisave'){const tx=$('#ci-t').value.trim(),bl=$('#ci-b').value.trim(),mid=ci,ch=ciLog.slice();
+    edit(()=>S.checkins.unshift({id:uid('c'),date:today(),member:mid,text:tx,blocker:bl,changes:ch}));ci=null;ciLog=[];render();return}
+  if(a==='mdel'){if(arm!=='m'+id){arm='m'+id;return R()}arm=null;ER(()=>{S.members=S.members.filter(m=>m.id!==id);S.tasks.forEach(t=>{if(t.who===id)t.who=''});if(ci===id)ci=null});return}
+});
+document.addEventListener('change',e=>{
+  const el=e.target,id=el.dataset.id,t=T(id);
+  if(el.dataset.flt){flt[el.dataset.flt]=el.type==='checkbox'?el.checked:el.value;return R()}
+  if(el.dataset.tf&&t){const k=el.dataset.tf,v=el.value;ER(()=>{const o=t[k];t[k]=v;touch(t,k==='status'?`${ST[o]}→${ST[v]}`:`负责人→${M(v)?.name||'未分配'}`)});return}
+  if(el.dataset.tq&&t){edit(()=>{t[el.dataset.tq]=el.value.trim();touch(t)},true);return}
+  if(el.dataset.ck!==undefined&&t){const i=+el.dataset.ck;ER(()=>{t.checks[i].done=el.checked;touch(t,`${el.checked?'完成':'取消'}「${t.checks[i].t}」`)});return}
+  if(el.hasAttribute('data-blk')&&t){ER(()=>{t.blocked=el.checked;touch(t,el.checked?'受阻':'解除受阻')});return}
+  if(el.dataset.ln){const L=el.dataset.ln,v=el.value.trim();if(v&&v!==S.meta.lines[L])ER(()=>{S.meta.lines[L]=v});return}
+  if(el.dataset.ms!==undefined){const m=S.ms[+el.dataset.ms],k=el.dataset.k;edit(()=>{m[k]=k==='tasks'?el.value.split(/[,，\s]+/).map(s=>s.trim().toUpperCase()).filter(Boolean):el.value.trim()});return}
+  if(el.id==='ci-add'&&el.value){const x=T(el.value);ER(()=>{x.who=ci;touch(x,'分配给 '+M(ci).name)});return}
+  if(el.id==='imp'){const f=el.files[0];if(!f)return;f.text().then(s=>{const d=JSON.parse(s);if(!Array.isArray(d.tasks))throw 0;edit(()=>{S=norm(d)});open=null;ci=null;alertBar('已导入：'+f.name,true)}).catch(()=>alertBar('导入失败：不是这个工具导出的文件'));el.value='';return}
+});
+document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='mf'){const n=$('#mf-n').value.trim();if(!n)return;ER(()=>S.members.push({id:uid('m'),name:n,line:$('#mf-l').value}))}});
+document.addEventListener('toggle',e=>{const k=e.target.dataset&&e.target.dataset.keep;if(k){e.target.open?openD.add(k):openD.delete(k)}},true);
+$('#copy-all').addEventListener('click',()=>copyText(buildAllSummary(),'全盘周报摘要'));
+$('#undo').addEventListener('click',doUndo);
+$('#reset').addEventListener('click',()=>{
+  if(arm!=='reset'){arm='reset';head();return}
+  arm=null;open=null;ci=null;
+  edit(()=>{S=fresh()});
+  alertBar('已重置为最新修订版默认模板',true);
+});
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!e.target.matches('input,textarea')){e.preventDefault();doUndo()}});
+function doUndo(){if(!undo.length)return;S=JSON.parse(undo.pop());persist();R()}
+$('#exp').addEventListener('click',()=>{
+  S.exportedAt=Date.now();persist();
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));
+  a.download=`su17进度-${today()}.json`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);head()});
+function alertBar(msg,ok){$('#warn').innerHTML=`<div class="warn-bar" style="${ok?'background:#111416':''}">${esc(msg)}</div>`;setTimeout(head,3500)}
+render();
+}
+</script>
+</body>
+</html>
