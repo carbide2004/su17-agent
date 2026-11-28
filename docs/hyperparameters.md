@@ -1,137 +1,105 @@
-# 超参数
+# 超参数速查表
 
-数值以代码为准，本表对应 2026-11-24 的工作区。「仿真秒」按仿真时钟，「墙钟秒」按主机时钟；5090 上测过约 0.337 倍实时，两者不能混用。改之前看「成对约束」。
+> 所有数值以代码为准。注意区分**仿真秒**与**墙钟秒**（5090 实测约 0.337 倍实时，两者不可混用）。修改参数前先核对文末的**成对约束**。
 
-## 最常调的
+## 1. 最常调整的参数
 
-| 参数 | 值 | 位置 | 作用 |
+| 参数 | 当前值 | 位置 | 说明 |
 | --- | --- | --- | --- |
-| `TAKEOFF_ALT_M` | 2.0 m | `integrations/sitl_yaw_link.py` | PX4 起飞高度参数。1.2 m 时实测悬停 1.01–1.04 m；2.0 m 时 1.86 m。 |
-| `MOVE_LIMIT_M` | 0.50 m | `tools.py`、`sitl_motion.py` | 单次前进上限。 |
-| `TURN_LIMIT_DEG` | 170° | `tools.py` | 单次转向上限。 |
-| `MAX_IMAGES` | 6 | `qwen.py` | 发给模型的最近图片数。服务端 `--limit-mm-per-prompt` 也是 6。 |
-| `model_calls` | 36 | `runtime.py` `Limits` | 每轮模型请求数（上限 50），最后一次只能说话。 |
-| `task_seconds` | 900 墙钟秒 | 同上 | 每轮总时限。 |
-| `SYSTEM_PROMPT` | — | `qwen.py` | 系统提示词。 |
+| `TAKEOFF_ALT_M` | `2.0 m` | `integrations/sitl_yaw_link.py` | PX4 起飞高度参数（1.2 m 实测悬停 1.01–1.04 m；2.0 m 实测 1.86 m） |
+| `MOVE_LIMIT_M` | `0.50 m` | `tools.py`、`sitl_motion.py` | 单次前进 / 升降上限（下限 `MOVE_MIN_M` 为 `0.02 m`） |
+| `TURN_LIMIT_DEG` | `170°` | `tools.py` | 单次转向上限（桥接 `YAW_LIMIT_DEG` 为 `172°`） |
+| `MAX_IMAGES` | `6` | `qwen.py` | 每次传给模型的最近图片数（需与服务端 `--limit-mm-per-prompt` 一致） |
+| `model_calls` | `36` | `runtime.py` (`Limits`) | 每轮最多模型请求数（上限 50；最后一步只能说话） |
+| `task_seconds` | `900 s` | `runtime.py` (`Limits`) | 每轮墙钟总时限 |
+| `SYSTEM_PROMPT` | — | `qwen.py` | 系统提示词 |
 
-## 模型与对话
+## 2. 模型、对话与超时
 
 | 参数 | 值 | 位置 | 说明 |
 | --- | --- | --- | --- |
-| `temperature` | 0 | `qwen.py` | |
-| `enable_thinking` | False | `qwen.py` | 用 JSON 里的 `thought` 代替。 |
-| `_OUTPUT_TOKENS` | 1000 | `qwen.py` | 单次输出上限。 |
-| `_PROMPT_TOKENS` / `_IMAGE_TOKENS` | 2000 / 1000 | `qwen.py` | 估算上下文用的预留，不是测量值。 |
-| `_DEFAULT_MAX_RESPONSE_BYTES` | 1 MiB | `qwen.py` | 响应体上限。 |
-| `--context-tokens` | 32768 | CLI | 要与服务端相同。 |
-| `BAD_REPLY_LIMIT` | 3 | `runtime.py` | 连续无效回复到第 3 次，本轮失败。 |
-| `KEPT_FRAMES` | 12 | `runtime.py` | 可供 `zoom`、`range` 的原图数。 |
-| `_text` | 1–2000 字符 | `runtime.py` | 用户单条消息长度。 |
-| 输入队列 / 待处理 | 16 / 32 行 | `__main__.py` | |
-| `model_seconds` | 120 墙钟秒 | `Limits` | |
-| `body_seconds` | 20 墙钟秒 | `Limits` | 读状态、拍照。 |
-| `action_seconds` | 60 墙钟秒 | `Limits` | 一次动作或停止。 |
+| `temperature` / `enable_thinking` | `0` / `False` | `qwen.py` | 用 JSON `thought` 替代内置思考 |
+| `_OUTPUT_TOKENS` / `_PROMPT_TOKENS` / `_IMAGE_TOKENS` | `1000` / `2000` / `1000` | `qwen.py` | 单次输出上限与上下文预留估算 |
+| `_DEFAULT_MAX_RESPONSE_BYTES` | `1 MiB` | `qwen.py` | HTTP 响应体上限 |
+| `--context-tokens` | `32768` | CLI | 须与 vLLM 服务端一致 |
+| `BAD_REPLY_LIMIT` / `KEPT_FRAMES` | `3` / `12` | `runtime.py` | 连续无效回复上限 / 本地缓存供 `zoom`/`range` 的原图数 |
+| `_text` / 输入队列 / 待处理 | `1–2000 字符` / `16` / `32 行` | `runtime.py`、`__main__.py` | 用户输入长度与队列上限 |
+| `model_seconds` / `body_seconds` / `action_seconds` | `120` / `20` / `60 墙钟秒` | `runtime.py` (`Limits`) | 单次模型请求 / 读状态拍照 / 动作或停止时限 |
 
-服务端（`serve_5090_qwen.sh`）：`--max-num-seqs 1`；`gpu-memory-utilization` 5090 为 0.92、5000pro 为 0.45；启动要求利用率 0%、剩余 ≥ 30720 MiB；2700 墙钟秒后停止。
+> **服务端（`serve_5090_qwen.sh`）**：`--max-num-seqs 1`；`gpu-memory-utilization` 5090 为 `0.92`、5000pro 为 `0.45`；启动要求利用率 `0%` 且剩余显存 ≥ `30720 MiB`；运行 `2700` 墙钟秒后自动停止。
 
-## 裁图与测距（`observation.py`）
+## 3. 裁图与深度测距（`observation.py`）
 
 | 参数 | 值 | 说明 |
 | --- | --- | --- |
-| 裁图放大 | 长边至 640 px，最多 4 倍 | JPEG 质量 90。 |
-| `_MIN_DEPTH_SAMPLES` | 4 | 最少有效深度数。 |
-| 有效深度比例 | ≥ 50% | |
-| 分层间隔 | max(5 cm, 较近 Z 的 3%) | |
-| 最近层支持 | ≥ 4 个且 ≥ 10% | 少于此当孤立点跳过。 |
-| 前景占比 | ≥ 60% | 否则拒绝为有歧义。 |
-| 前景窗口 | 中位 Z ± max(5 cm, 5%) | 窗口内须占有效点 60% 以上，只用窗口内的点；只能测最新一张图。 |
-| `_MAX_SIDE` / `_MAX_PIXELS` / `_MAX_JPEG_BYTES` | 4096 / 1920×1080 / 16 MiB | 输入大小上限。 |
-| `_RIGID_TOL` | 1e-6 | 位姿矩阵校验。 |
+| 裁图放大 | 长边至 `640 px`，最多 `4×` | JPEG 质量 90 |
+| `_MIN_DEPTH_SAMPLES` / 有效比例 | `4` / `≥ 50%` | 有效深度门槛 |
+| 分层间隔 / 最近层支持 | `max(5 cm, 近 Z 的 3%)` / `≥ 4 点且 ≥ 10%` | 少于支持门槛视作孤立点跳过 |
+| 前景窗口与占比 | `中位 Z ± max(5 cm, 5%)`，占比 `≥ 60%` | 否则拒判为有歧义；**仅允许测最新一张图** |
+| 输入图像限制 / `_RIGID_TOL` | 边长 `4096` / `1920×1080` / `16 MiB` / `1e-6` | 尺寸上限与位姿矩阵正交校验容差 |
 
-## 前进与转向（`sitl_motion.py`、`sitl_mailbox.py`）
+## 4. 运动控制与判稳（`sitl_motion.py`、`sitl_mailbox.py`）
 
+### 限速与保护
 | 参数 | 值 | 说明 |
 | --- | --- | --- |
-| 最小前进 | 0.02 m | `tools.py` 为 `MOVE_MIN_M`，桥接里是字面值。 |
-| `SETPOINT_SPEED_MPS` | 0.25 m/仿真秒 | 位置目标推进速度。 |
-| `SETPOINT_LEAD_M` | 0.16 m | 目标最多领先实测。 |
-| `SETPOINT_DECEL_MPS2` | 0.14 | 接近终点减速。 |
-| 转向目标速度 | 45°/仿真秒 | `setpoint()` 字面值。 |
-| `YAW_LIMIT_DEG` | 172° | 比工具上限多 2° 采样余量。 |
-| `MAX_SPEED_MPS` | 0.42 | 超过刹停。 |
-| `MAX_OVERSHOOT_M` / `MAX_CROSS_TRACK_M` | 0.15 / 0.16 m | 超过刹停。 |
-| `MAX_YAW_OVERSHOOT_DEG` | 7° | 超过刹停。 |
-| `HOLD_DRIFT_LIMIT_M` | 0.35 m | 悬停、转向、查深度时漂移超过，撤权并降落。 |
-| `HEIGHT_LIMIT_M` | 0.35 m | 偏离首次悬停高度，撤权并降落。 |
+| `SETPOINT_SPEED_MPS` / `SETPOINT_LEAD_M` / `SETPOINT_DECEL_MPS2` | `0.25 m/仿真秒` / `0.16 m` / `0.14` | 目标推进速度、最大领先量、终点减速 |
+| 转向速度 / `YAW_LIMIT_DEG` | `45°/仿真秒` / `172°` | 比工具上限多 2° 采样余量 |
+| `MAX_SPEED_MPS` / `MAX_OVERSHOOT_M` / `MAX_CROSS_TRACK_M` / `MAX_YAW_OVERSHOOT_DEG` | `0.42` / `0.15 m` / `0.16 m` / `7°` | 任意超限立即刹停 |
+| `HOLD_DRIFT_LIMIT_M` / `HEIGHT_LIMIT_M` | `0.35 m` / `0.35 m` | 悬停漂移或偏离目标高度超限，撤权并降落 |
 
-### 到位与停稳
-
-| 场景 | 位置 | 速度 | 航向 / 角速度 | 持续（仿真） |
+### 到位判稳窗口（按仿真时间）
+| 阶段 | 位置误差 | 线速度 | 航向 / 角速度 | 持续时间 |
 | --- | --- | --- | --- | --- |
-| 悬停、转向 | `POSITION_TOL_M` 0.20 m | `SPEED_TOL_MPS` 0.18 | 3° / 5°/s | 350 ms |
-| 前进 | `MOVE_POSITION_TOL_M` 0.04 m（极短动作不超过行程一半） | `MOVE_SETTLE_SPEED_MPS` 0.035 | 3° / 5°/s | 500 ms |
-| 刹车阶段 | — | `MOTION_SPEED_TOL_MPS` 0.07 | — / 5°/s | 160 ms |
-| 刹住后 | `STOP_POSITION_TOL_M` 0.08 m | 0.07 | 3° / 5°/s | 350 ms |
+| 悬停 / 转向 | `0.20 m` | `0.18 m/s` | `3°` / `5°/s` | `350 ms` |
+| 前进 / 升降 | `0.04 m`（极短动作 ≤ 行程一半） | `0.035 m/s` | `3°` / `5°/s` | `500 ms` |
+| 刹车阶段 | — | `0.07 m/s` | — / `5°/s` | `160 ms` |
+| 刹住后确认 | `0.08 m` | `0.07 m/s` | `3°` / `5°/s` | `350 ms` |
 
-开始前进还要求速度 ≤ 0.07 m/s、距悬停目标 ≤ 0.08 m。
+> 开始前进前还要求：当前速度 ≤ `0.07 m/s` 且距悬停目标 ≤ `0.08 m`。
 
-## 前进检查：局部滚动地图（`sitl_local_map.py`）
+## 5. 避障检查
 
+### 前进：局部滚动地图（`sitl_local_map.py`）
 | 参数 | 值 | 说明 |
 | --- | --- | --- |
-| `VOXEL_M`、`SHAPE` | 0.10 m，7.2×7.2×4.4 m | 随飞机滚动，离中心超过 `SHIFT_M` 0.8 m 才移。 |
-| `RANGE_M`、`STRIDE` | 4.5 m，每 4 像素取一个 | |
-| `HIT`、`MISS`、`TOP` | 4、1、12 | 看到表面立即算占用；连续看穿 4–12 帧才清除。 |
-| `HALF_WIDTH_M`、`HALF_HEIGHT_M` | 0.50、0.30 m | 通道半宽、半高，按体素中心比较，含半格和位姿误差。0.40 起能拦住 p14 的擦碰。 |
-| `AHEAD_M` | 0.60 m | 终点外的余量。 |
-| `MAX_UNCONFIRMED` | 5% | 通道里相机看得到的体素，本帧没看穿的超过此比例就拒绝。 |
-| `OBSTACLE_DEPTH_M` | 0.30 m | 拒绝时只把最近占用体素往后这么深的部分算作拦路障碍，给出外框和图上的红框。 |
-| `DEPTH_PERIOD_NS` | 80 ms | 前进时取深度间隔。 |
-| `TURN_DEPTH_PERIOD_NS` | 160 ms | 转向时取深度，只填地图。 |
-| `DEPTH_MAX_AGE_NS` | 220 ms | 深度过期即刹停。 |
-| `DEPTH_WAIT_NS` | 750 ms | 首张深度等待。 |
+| `VOXEL_M` / `SHAPE` / `SHIFT_M` | `0.10 m` / `7.2×7.2×4.4 m` / `0.8 m` | 分辨率、地图尺寸、偏离中心触发滚动距离 |
+| `RANGE_M` / `STRIDE` | `4.5 m` / 每 `4` 像素采样 1 点 | 有效写入深度范围与下采样步长 |
+| `HIT` / `MISS` / `TOP` | `4` / `1` / `12` | 见表面即判占用；连续看穿 4–12 帧才清除 |
+| `HALF_WIDTH_M` / `HALF_HEIGHT_M` / `AHEAD_M` | `0.50 m` / `0.30 m` / `0.60 m` | 通道半宽、半高及终点外前探余量 |
+| `MAX_UNCONFIRMED` / `OBSTACLE_DEPTH_M` | `5%` / `0.30 m` | 可见通道未看穿比例上限；红框取最近障碍往后深度 |
+| 深度采样与过期 | 前进 `80 ms`、转向 `160 ms`、过期 `220 ms`、首帧等待 `750 ms` | 深度过期即刹停 |
 
-旧的带内 0.1%、带外 5% 未知像素门槛已随前方深度检查一起删除。
-
-## 升降与上下测距仪（`sitl_mailbox.py`、`sitl_rangefinder.py`）
-
+### 升降：上下单点测距仪（`sitl_mailbox.py`、`sitl_rangefinder.py`）
 | 参数 | 值 | 说明 |
 | --- | --- | --- |
-| 单次升降 | 0.02–0.50 m | 与前进共用 `MOVE_LIMIT_M`、`MOVE_MIN_M`。 |
-| `MAX_HEIGHT_M` | 4.5 m | 离起飞点的机体高度上限。 |
-| `RANGE_PERIOD_NS` / `RANGE_MAX_AGE_NS` | 80 / 220 ms | 测距间隔；过期即刹停。 |
-| `MARGIN_M` | 上 0.50、下 0.60 m | 净空要超过剩余行程加此值。 |
-| 量程 / 噪声 | 0.1–12 m / 3 cm | 名义值，没有对应具体型号。 |
-| `ORIGIN_IN_BODY_M` | 上 (−0.05, 0, 0.215)、下 (0, 0, −0.10) m | 假设的安装位置。 |
+| `MAX_HEIGHT_M` | `4.5 m` | 离起飞点最高高度 |
+| `MARGIN_M` | 上 `0.50 m` / 下 `0.60 m` | 净空须大于剩余行程 + 余量 |
+| `RANGE_PERIOD_NS` / `RANGE_MAX_AGE_NS` | `80 ms` / `220 ms` | 采样间隔与过期刹停阈值 |
+| 量程 / 噪声 / 名义安装位置（FLU） | `0.1–12 m` / `3 cm` / 上 `(-0.05, 0, 0.215)`、下 `(0, 0, -0.10) m` | 名义参数，非实机标定 |
 
-## 反馈、时限与就绪
+## 6. 链路健康、时限与仿真频率
 
-| 参数 | 值 | 位置 | 说明 |
-| --- | --- | --- | --- |
-| `FEEDBACK_NS` | 220 ms | `sitl_mailbox.py` | PX4 位置、姿态有效期。 |
-| `VIO_NS` | 250 ms | 同上 | Basalt 位姿有效期。 |
-| 心跳 / 估计器与空中状态 | 1.8 / 0.8 s | `sitl_yaw_link.py` | |
-| 位姿对齐 | 0.40 m；建立 5°，静止 10°，运动 18° | `VisionAlignment` | 建立需 500 ms。 |
-| 首次悬停判稳 | 400 ms | `sitl_yaw_link.py` | |
-| Offboard 预发 | 1.5 仿真秒 | `isaac_px4_sitl.py` | |
-| `STATUS_NS` | 40 ms | `sitl_mailbox.py` | 状态与请求轮询。 |
-| `WALL_STALL_NS` | 5 墙钟秒 | 同上 | 仿真停滞即撤权。 |
-| 桥接动作限期 | 拍照 4、前进和升降 9、转向 4 + 角度/30、停止 5 | 同上 | 仿真秒；超时后刹停再给 5。 |
-| `_SIM_TIMEOUT_NS` | 拍照 5、转向 16、前进和升降 16、停止 6 | `sitl.py` | 客户端仿真秒限期。 |
-| `poll` / `stale` / `stall` | 0.035 / 3 / 5 墙钟秒 | `sitl.py` | 轮询、状态过期、时钟停滞。 |
-| 回执起点/状态一致 | 0.25 m、5° | `tools.py` | 回执与独立读数对照。 |
-| 起飞 / 接管 / 就绪期限 | 6 / 17 / 30 仿真秒 | 外部工具、`isaac_px4_sitl.py` | |
-| `LANDING_RESERVE_S` / `LANDING_GRACE_S` | 8 / 30 仿真秒 | `isaac_px4_sitl.py` | |
-| 仿真 / 墙钟上限 | 45–900 仿真秒；1740 墙钟秒，外层 1920 | `run_5090_sitl.sh` | 谁先到谁生效。 |
-| 仿真启动显存 | 空卡 24576 MiB；共享 8704 MiB、均载 < 75% | 同上 | |
+| 参数 | 值 | 位置 |
+| --- | --- | --- |
+| `FEEDBACK_NS` / `VIO_NS` / `STATUS_NS` | `220 ms` / `250 ms` / `40 ms` | `sitl_mailbox.py` |
+| 心跳 / 估计器与空中状态 / 首次悬停判稳 | `1.8 s` / `0.8 s` / `400 ms` | `sitl_yaw_link.py` |
+| 位姿对齐（`VisionAlignment`） | `0.40 m`；建立 `5°`（500 ms）、静止 `10°`、运动 `18°` | `sitl_yaw_link.py` |
+| Offboard 预发 / 起飞 / 接管 / 就绪期限 | `1.5` / `6` / `17` / `30 仿真秒` | `isaac_px4_sitl.py`、外部工具 |
+| 桥接动作限期（超时后另给 5 s 刹停） | 拍照 `4`、前进/升降 `9`、转向 `4 + 角度/30`、停止 `5`（仿真秒） | `sitl_mailbox.py` |
+| 客户端仿真限期（`_SIM_TIMEOUT_NS`） | 拍照 `5`、转向 `16`、前进/升降 `16`、停止 `6`（仿真秒） | `sitl.py` |
+| 客户端轮询 / 状态过期 / 仿真停滞（墙钟） | `0.035 s` / `3 s` / `5 s`（桥接停滞同为 `5 s`） | `sitl.py`、`sitl_mailbox.py` |
+| 回执起点一致容差 | `0.25 m`、`5°` | `tools.py` |
+| 降落预留 / 上锁宽限 | `8` / `30 仿真秒` | `isaac_px4_sitl.py` |
+| 仿真总上限 / 墙钟上限 / 外层看门狗 | `45–900 仿真秒` / `1740 s` / `1920 s` | `run_5090_sitl.sh` |
+| 仿真启动显存门槛 | 空卡 `24576 MiB`；共享 `8704 MiB` 且均载 `< 75%` | `run_5090_sitl.sh` |
+| 底层仿真频率（`tools/vio_sitl_static.py`） | 物理 `250 Hz`、双目 `30 Hz`（848×480）、Offboard `25 Hz` | 外部共享脚本 |
 
-频率（`tools/vio_sitl_static.py`，共享，不在本仓库）：物理 250 Hz、双目 30 Hz、Offboard 25 Hz、双目 848×480。
+## 7. 成对约束（改动必查）
 
-## 成对约束
-
-- `tools.py` 与桥接的前进上限、高度限值、前进和停止到位容差必须相同；桥接转向上限要大于工具上限。由 `test_agent_and_bridge_limits_agree` 检查。
-- 客户端仿真限期要大于「桥接限期 + 5 秒刹停」：前进和升降 16 > 14，转向 16 > 14.7，停止 6 > 5。改桥接限期要一起改。
-- `action_seconds` 要大于最坏动作的墙钟时间：0.337 倍实时下，170° 转向最坏 14.7 仿真秒，约 43.6 墙钟秒。
-- `MAX_IMAGES` 要与服务端图片上限相同；`--context-tokens` 要与服务端上下文相同。
-- 改起飞高度要重新看深度检查、落地时间和就绪期限；`HEIGHT_LIMIT_M` 相对首次悬停高度，不用跟着改。
-- 800 仿真秒在 0.337 倍实时下约需 2374 墙钟秒，会先碰到 1740 墙钟秒上限；按此倍率启动时填约 580 仿真秒。
+1. **工具与桥接一致**：`tools.py` 和桥接层的前进/升降上限、高度限值、到位容差必须一致；桥接转向上限（`172°`）须略大于工具上限（`170°`），由 `test_agent_and_bridge_limits_agree` 自动检查。
+2. **客户端限期 > 桥接限期 + 5 s 刹停**：当前前进/升降 `16 > 9+5`，转向 `16 > 14.7`，停止 `6 > 5`；改桥接限期时必须同步调大客户端限期。
+3. **墙钟动作限期要覆盖最慢动作**：按 0.337 倍实时算，170° 转向最坏 14.7 仿真秒 ≈ 43.6 墙钟秒，因此 `action_seconds`（60 s）必须大于该值。
+4. **模型侧两端对齐**：`MAX_IMAGES` 须与服务端图片上限相同；`--context-tokens` 须与服务端一致。
+5. **起飞高度联动**：修改 `TAKEOFF_ALT_M` 需复查避障、落地时间和就绪期限；`HEIGHT_LIMIT_M` 相对首次悬停高度计算，无需跟着改。
+6. **仿真时长与墙钟匹配**：800 仿真秒在 0.337 倍实时下约需 2374 墙钟秒，会先撞上 1740 s 墙钟上限；按此倍率启动建议填约 `580` 仿真秒。
