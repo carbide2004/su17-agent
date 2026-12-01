@@ -148,6 +148,28 @@ details summary{cursor:pointer;margin-top:10px;font-size:13.5px;color:var(--mute
         {"t": "定好 3–5 道真机考题和及格标准", "done": false}
       ]
     },
+    {
+      "id": "E5", "line": "E", "mode": "remote", "who": "m_lead",
+      "short": "加上轻量场景记忆（护城河雏形）",
+      "title": "自动记下飞机看过哪些方向和位置、在什么地方看到了什么东西（带照片编号），整理成简短记忆喂给模型，减少漏报和原地乱转，并顺手测小模型加记忆后的变化",
+      "deps": ["E1"], "w": [2, 2], "status": "todo", "blocked": false, "why": "", "note": "既是 12 月提分手段，也是 1 月做端侧小模型蒸馏的基础", "upd": 0,
+      "checks": [
+        {"t": "自动记录已看过的空间方向/位置以及已发现物体的位置和图号", "done": false},
+        {"t": "每步把这份简短场景记忆发给模型，不浪费上下文", "done": false},
+        {"t": "对比开启前后的题库成绩（顺手看 9B 小模型有没有明显变强）", "done": false}
+      ]
+    },
+    {
+      "id": "E6", "line": "E", "mode": "remote", "who": "m_lead",
+      "short": "打通「带着画面上下文」的主动追问演示",
+      "title": "在题库里专门留 1–2 道故意没说清的题（比如只说「查第二层」），让飞机先飞过去看清货架有几层、各放了啥，再结合画面内容精准反问用户确认，而不是傻问或瞎猜",
+      "deps": ["A3", "E5"], "w": [2, 3], "status": "todo", "blocked": false, "why": "", "note": "评审重点展示「具身多轮消歧」能力", "upd": 0,
+      "checks": [
+        {"t": "题库包含 1–2 道有意留歧义的演示题", "done": false},
+        {"t": "飞机能先观察场景，再结合看到的内容精准反问用户", "done": false},
+        {"t": "用户回复后能顺着对话完成剩余检查并准确汇报", "done": false}
+      ]
+    },
 
     {
       "id": "A1", "line": "A", "mode": "remote", "who": "",
@@ -175,19 +197,19 @@ details summary{cursor:pointer;margin-top:10px;font-size:13.5px;color:var(--mute
     {
       "id": "A3", "line": "A", "mode": "remote", "who": "",
       "short": "出 12–15 道固定考题和判分规则",
-      "title": "覆盖找东西、数第几层、测距离、飞近看、升高看、遇障停下；数字题和碰撞按硬规则判，语言问答交裁判模型对照标准答案打分再人工抽查 20%",
-      "deps": ["A1"], "w": [2, 2], "status": "todo", "blocked": false, "why": "", "note": "", "upd": 0,
+      "title": "覆盖找东西、数第几层、测距离、飞近看、升高看、遇障停下，并专设 1–2 道故意留歧义的追问演示题；数字和碰撞按硬规则判，语言问答直接用强 API 裁判打分再人工抽查 20%",
+      "deps": ["A1"], "w": [2, 2], "status": "todo", "blocked": false, "why": "", "note": "导师已批 AI/API 费用报销", "upd": 0,
       "checks": [
-        {"t": "12–15 道题覆盖全部能力，且每题写明从下往上数第几层", "done": false},
+        {"t": "12–15 道题覆盖全部能力（含 1–2 道主动追问演示题）", "done": false},
         {"t": "每题参考答案都直接从场景真实清单导出", "done": false},
         {"t": "题目和判分标准经过确认", "done": false}
       ]
     },
     {
       "id": "A4", "line": "A", "mode": "remote", "who": "",
-      "short": "搭建自动考试系统",
-      "title": "支持三档速度——几分钟看图快测、30 分钟在线小考（3–5 题）、全题库大考（每题 5 次），一条命令跑完自动出成绩单和错因",
-      "deps": ["A2", "A3", "D1"], "w": [2, 2], "status": "todo", "blocked": false, "why": "", "note": "", "upd": 0,
+      "short": "搭建自动考试系统（支持多卡并行）",
+      "title": "支持三档速度——几分钟看图快测、30 分钟在线小考（3–5 题）、全题库大考（每题 5 次，可用组内多卡并行加速），一条命令跑完自动出成绩单和错因",
+      "deps": ["A2", "A3", "D1"], "w": [2, 2], "status": "todo", "blocked": false, "why": "", "note": "组里 GPU 卡随便用，全量回归可多卡提速", "upd": 0,
       "checks": [
         {"t": "30 分钟内能跑完一轮小考看改动方向", "done": false},
         {"t": "全题库大考可以无人值守跑完，自动出每题正确率和错因", "done": false},
@@ -390,7 +412,7 @@ details summary{cursor:pointer;margin-top:10px;font-size:13.5px;color:var(--mute
   "ms": [
     {"id": "m1", "name": "基础打通", "date": "2026-12-06", "cond": "笔记本跑大模型定案；真机 5 段数据录完；仿真新仓库摆好；一键启动和离线测试集就绪", "tasks": ["C1", "B1", "B2", "A1", "D1", "E1"], "fallback": ""},
     {"id": "m2", "name": "仿真出成绩 + 真机安全过关", "date": "2026-12-13", "cond": "仿真出第一份完整成绩单；真机测距误差 <5%；泡沫板连停 5 次和断线接管全通过", "tasks": ["A4", "E2", "B5", "C3"], "fallback": "真机安全没过关 → 直接降级为「只悬停转向拍照回答」或「播真机录像」"},
-    {"id": "m3", "name": "仿真 ≥80% + 真机首飞", "date": "2026-12-20", "cond": "仿真全题库考到 80 分以上、零碰撞；真机接大模型完成带前进首飞；开机等待 ≤5 分钟", "tasks": ["E3", "A5", "C5", "D4"], "fallback": "仿真集中修高频错题；真机前进不稳就切回保底方案"},
+    {"id": "m3", "name": "仿真 ≥80% + 记忆消歧 + 真机首飞", "date": "2026-12-20", "cond": "仿真全题库考到 80 分以上、零碰撞；轻量场景记忆与主动追问跑通；真机接大模型完成带前进首飞；开机等待 ≤5 分钟", "tasks": ["E3", "E5", "E6", "A5", "C5", "D4"], "fallback": "仿真集中修高频错题；真机前进不稳就切回保底方案"},
     {"id": "m4", "name": "冻结代码", "date": "2026-12-22", "cond": "之后只修致命问题，不再加新功能，专心彩排", "tasks": [], "fallback": ""},
     {"id": "m5", "name": "正式评审", "date": "2026-12-26", "cond": "约 12/26（待定）。现场跑仿真题库 + 真机网内演示一段 + 备好双份兜底视频", "tasks": ["C6", "D5"], "fallback": "现场卡满或断网时，切备用服务器或直接播兜底视频"}
   ]
@@ -399,7 +421,7 @@ details summary{cursor:pointer;margin-top:10px;font-size:13.5px;color:var(--mute
 {
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const KEY='su17-demo-pm-v3';
+const KEY='su17-demo-pm-v4';
 const SEED=JSON.parse($('#seed').textContent);
 const ST={todo:'未开始',doing:'进行中',review:'待验收',done:'已完成'};
 const MD={onsite:'现场',remote:'远程'};
