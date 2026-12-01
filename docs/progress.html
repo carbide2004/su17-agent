@@ -407,7 +407,7 @@ const LS=()=>Object.keys(S.meta.lines||{});
 const openD=new Set();
 const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const DUE=4;
-let S,undo=[],open=null,ci=null,ciLog=[],arm=null,flt={line:'',who:'',mode:'',week:'',undone:false};
+let S,undo=[],open=null,editOpen=null,adding=null,ci=null,ciLog=[],arm=null,flt={line:'',who:'',mode:'',week:'',undone:false};
 
 const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const P=s=>{const [y,m,d]=String(s).split('-').map(Number);return new Date(y,(m||1)-1,d||1)};
@@ -419,6 +419,7 @@ const wS=w=>ymd(new Date(P(S.meta.start).getTime()+(w-1)*7*864e5));
 const wE=w=>ymd(new Date(P(S.meta.start).getTime()+((w-1)*7+6)*864e5));
 const T=id=>S.tasks.find(t=>t.id===id);
 const M=id=>S.members.find(m=>m.id===id);
+const nextId=L=>{const nums=S.tasks.filter(x=>x.line===L&&x.id.startsWith(L)).map(x=>parseInt(x.id.slice(L.length),10)||0);let k=(nums.length?Math.max(...nums):0)+1;while(T(L+k))k++;return L+k};
 const wk=t=>t.w[0]===t.w[1]?`W${t.w[0]}`:`W${t.w[0]}–${t.w[1]}`;
 const late=t=>t.status!=='done'&&today()>wE(t.w[1]);
 const waits=t=>(t.deps||[]).filter(d=>T(d)&&T(d).status!=='done');
@@ -552,8 +553,9 @@ function vTasks(){
     <select data-flt="who" aria-label="负责人">${opt('','全部成员',flt.who)}${S.members.map(m=>opt(m.id,m.name,flt.who)).join('')}${opt('_','未分配',flt.who)}</select>
     <select data-flt="week" aria-label="周次">${opt('','全部周次',flt.week)}${[1,2,3,4].map(w=>opt(w,`W${w}（${md(wS(w))}–${md(wE(w))}）`,flt.week)).join('')}</select>
     <label class="tiny"><input type="checkbox" data-flt="undone"${flt.undone?' checked':''} style="min-height:0;vertical-align:-2px"> 只看未完成</label>
-    <span style="flex:1"></span><button class="btn" data-a="add">新任务</button>
+    <span style="flex:1"></span><button class="btn pri" data-a="add">+ 新任务</button>
   </div>
+  ${adding?vAdd():''}
   <details data-keep="ln"${openD.has('ln')?' open':''}><summary>管理工作线</summary>
     ${LS().map(L=>{const n=S.tasks.filter(t=>t.line===L).length;return `<div class="fr" style="margin-top:6px;align-items:end">
       <div class="f" style="flex:0 0 44px"><label>代号</label><b style="padding:7px 0">${esc(L)}</b></div>
@@ -564,13 +566,34 @@ function vTasks(){
       <button class="btn" data-a="ladd" style="flex:0 0 auto">增加工作线</button></div>
   </details>
   ${LS().filter(L=>!flt.line||flt.line===L).map(L=>{const ts=all.filter(t=>t.line===L),a=S.tasks.filter(t=>t.line===L);
-    return `<h2 style="margin-top:16px">${L} · ${esc(S.meta.lines[L])} <small>${a.filter(t=>t.status==='done').length}/${a.length}</small></h2>
+    return `<h2 style="margin-top:16px">${L} · ${esc(S.meta.lines[L])} <small>${a.filter(t=>t.status==='done').length}/${a.length}</small><span style="flex:1"></span><button class="btn sm" data-a="add" data-line="${esc(L)}">+ 加任务</button></h2>
     <div class="box">${ts.map(row).join('')||'<div class="row"><span></span><span class="mute tiny">没有符合条件的任务</span></div>'}</div>`}).join('')}`;
+}
+function vAdd(){
+  const L=adding.line&&S.meta.lines[adding.line]?adding.line:LS()[0];
+  const nid=nextId(L);
+  return `<form id="new-task-form" class="ci" style="margin:10px 0 12px">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b>新建任务</b><span class="tiny mute">自动编号：<b id="n-id-preview">${esc(nid)}</b></span></div>
+    <div class="fr">
+      <div class="f" style="flex:2 1 220px"><label for="n-s">任务名称（必填）</label><input id="n-s" placeholder="一句话说明要干什么" required></div>
+      <div class="f" style="flex:1 1 170px"><label for="n-l">工作线</label><select id="n-l">${LS().map(x=>`<option value="${esc(x)}"${x===L?' selected':''}>${esc(x+' '+S.meta.lines[x])}</option>`).join('')}</select></div>
+      <div class="f" style="flex:0 1 120px"><label for="n-m">地点</label><select id="n-m"><option value="remote"${adding.mode==='remote'?' selected':''}>远程（纯软件）</option><option value="onsite"${adding.mode==='onsite'?' selected':''}>现场（摸真机）</option></select></div>
+      <div class="f" style="flex:0 1 130px"><label for="n-who">负责人</label><select id="n-who"><option value="">未分配</option>${S.members.map(m=>`<option value="${esc(m.id)}"${adding.who===m.id?' selected':''}>${esc(m.name)}</option>`).join('')}</select></div>
+      <div class="f" style="flex:0 1 76px"><label for="n-w1">开始周</label><select id="n-w1">${[1,2,3,4].map(x=>`<option${adding.w1===x?' selected':''}>${x}</option>`).join('')}</select></div>
+      <div class="f" style="flex:0 1 76px"><label for="n-w2">结束周</label><select id="n-w2">${[1,2,3,4].map(x=>`<option${adding.w2===x?' selected':''}>${x}</option>`).join('')}</select></div>
+    </div>
+    <div class="f"><label for="n-t">详细说明（可选）</label><input id="n-t" placeholder="具体怎么做、有哪些边界"></div>
+    <div class="fr">
+      <div class="f" style="flex:2 1 260px"><label for="n-c">验收条目（可选，每行一条）</label><textarea id="n-c" placeholder="例如：\n跑通 3 次零碰撞\n输出成绩单"></textarea></div>
+      <div class="f" style="flex:1 1 160px"><label for="n-d">前置依赖（可选，逗号分隔）</label><input id="n-d" placeholder="例如：A1, B2"></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:10px"><button class="btn pri" type="submit">创建任务</button><button class="btn" type="button" data-a="addcancel">取消</button></div>
+  </form>`;
 }
 function row(t){
   const ck=t.checks||[],n=ck.filter(c=>c.done).length,w=waits(t),m=t.mode||'remote';
   const fl=`<span class="flag ${m}">${MD[m]}</span>`+(t.blocked?'<span class="flag r">受阻</span>':'')+(late(t)?'<span class="flag r">逾期</span>':'')+(w.length&&t.status==='todo'?`<span class="flag">等 ${esc(w.join('、'))}</span>`:'');
-  return `<div class="row s-${t.status}${t.status==='done'?' done':''}">
+  return `<div class="row s-${t.status}${t.status==='done'?' done':''}" id="task-${esc(t.id)}">
     <span class="id">${esc(t.id)}</span>
     <span><button class="t" data-a="open" data-id="${esc(t.id)}" aria-expanded="${open===t.id}">${esc(t.short)}</button>${fl}</span>
     <select class="who" data-tf="who" data-id="${esc(t.id)}" aria-label="负责人"><option value="">未分配</option>${S.members.map(x=>`<option value="${esc(x.id)}"${t.who===x.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select>
@@ -588,7 +611,7 @@ function det(t){
     <div class="fr"><div class="f"><label>备注</label><textarea data-tq="note" data-id="${id}">${esc(t.note)}</textarea></div></div>
     <label class="ck" style="margin-top:6px"><input type="checkbox" data-blk data-id="${id}"${t.blocked?' checked':''}><span>受阻</span></label>
     ${t.blocked?`<div class="f"><label>卡在哪</label><input data-tq="why" data-id="${id}" value="${esc(t.why)}"></div>`:''}
-    <details><summary>编辑任务</summary>
+    <details data-edit="${id}"${editOpen===t.id?' open':''}><summary>编辑任务</summary>
       <div class="fr">
         <div class="f" style="flex:0 1 84px"><label>编号</label><input id="e-id" value="${id}"></div>
         <div class="f"><label>简称</label><input id="e-s" value="${esc(t.short)}"></div>
@@ -641,9 +664,21 @@ function vAsk(){
 }
 
 /* ---------- events ---------- */
-let ciDraft={t:'',b:''};
-function keepDraft(){const a=$('#ci-t'),b=$('#ci-b');if(a)ciDraft={t:a.value,b:b.value}}
-function restoreDraft(){const a=$('#ci-t'),b=$('#ci-b');if(a){a.value=ciDraft.t;b.value=ciDraft.b}}
+let ciDraft={t:'',b:''},addDraft=null;
+function keepDraft(){
+  const a=$('#ci-t'),b=$('#ci-b');if(a)ciDraft={t:a.value,b:b.value};
+  const f=$('#new-task-form');
+  if(f)addDraft={s:$('#n-s').value,l:$('#n-l').value,m:$('#n-m').value,who:$('#n-who').value,w1:$('#n-w1').value,w2:$('#n-w2').value,t:$('#n-t').value,c:$('#n-c').value,d:$('#n-d').value};
+}
+function restoreDraft(){
+  const a=$('#ci-t'),b=$('#ci-b');if(a){a.value=ciDraft.t;b.value=ciDraft.b}
+  const f=$('#new-task-form');
+  if(f&&addDraft){
+    $('#n-s').value=addDraft.s;$('#n-l').value=addDraft.l;$('#n-m').value=addDraft.m;$('#n-who').value=addDraft.who;
+    $('#n-w1').value=addDraft.w1;$('#n-w2').value=addDraft.w2;$('#n-t').value=addDraft.t;$('#n-c').value=addDraft.c;$('#n-d').value=addDraft.d;
+    const p=$('#n-id-preview');if(p)p.textContent=nextId(addDraft.l);
+  }
+}
 const R=()=>{keepDraft();render();restoreDraft()};
 const ER=(fn)=>{keepDraft();edit(fn);restoreDraft()};
 
@@ -651,19 +686,26 @@ document.addEventListener('click',e=>{
   const b=e.target.closest('[data-a]');if(!b)return;
   const a=b.dataset.a,id=b.dataset.id,t=T(id);
   if(a==='quick'){flt.mode=b.dataset.mode||'';flt.week=b.dataset.week||'';return R()}
-  if(a==='open'){open=open===id?null:id;arm=null;return R()}
+  if(a==='open'){open=open===id?null:id;if(open!==editOpen)editOpen=null;arm=null;return R()}
   if(a==='save'&&t){
-    const nid=$('#e-id').value.trim().toUpperCase()||t.id;
+    const newLine=$('#e-l').value;
+    let nid=$('#e-id').value.trim().toUpperCase()||t.id;
+    if(nid===t.id&&newLine!==t.line&&t.id.startsWith(t.line))nid=nextId(newLine);
     if(nid!==t.id&&T(nid)){alertBar(`编号 ${nid} 已存在`);return}
     const w1=+$('#e-w1').value,w2=Math.max(w1,+$('#e-w2').value),old=t.checks||[];
     const checks=$('#e-c').value.split('\n').map(s=>s.trim()).filter(Boolean).map(s=>({t:s,done:!!old.find(c=>c.t===s&&c.done)}));
     const deps=$('#e-d').value.split(/[,，\s]+/).map(s=>s.trim().toUpperCase()).filter(s=>s&&s!==nid);
+    editOpen=null;
     ER(()=>{if(nid!==t.id){S.tasks.forEach(x=>x.deps=(x.deps||[]).map(d=>d===t.id?nid:d));S.ms.forEach(m=>m.tasks=(m.tasks||[]).map(d=>d===t.id?nid:d));open=nid}
-      Object.assign(t,{id:nid,short:$('#e-s').value.trim()||t.short,mode:$('#e-m').value,title:$('#e-t').value.trim(),line:$('#e-l').value,w:[w1,w2],deps,checks});touch(t)});return}
-  if(a==='del'&&t){if(arm!=='t'+t.id){arm='t'+t.id;return R()}arm=null;open=null;ER(()=>{S.tasks=S.tasks.filter(x=>x!==t)});return}
-  if(a==='add'){const L=flt.line||LS()[0];if(!L){alertBar('先增加一条工作线');return}const n=S.tasks.filter(x=>x.line===L).map(x=>parseInt(x.id.slice(1))||0),nid=L+((n.length?Math.max(...n):0)+1),w=curWeek();
-    ER(()=>{S.tasks.push({id:nid,line:L,mode:flt.mode||'remote',short:'新任务',title:'',deps:[],w:[w,w],status:'todo',who:'',blocked:false,why:'',note:'',checks:[],upd:Date.now()});open=nid});
-    setTimeout(()=>{const d=document.querySelector('.det details');if(d){d.open=true;$('#e-s').select()}},0);return}
+      Object.assign(t,{id:nid,short:$('#e-s').value.trim()||t.short,mode:$('#e-m').value,title:$('#e-t').value.trim(),line:newLine,w:[w1,w2],deps,checks});touch(t)});return}
+  if(a==='del'&&t){if(arm!=='t'+t.id){arm='t'+t.id;editOpen=t.id;return R()}arm=null;open=null;editOpen=null;
+    ER(()=>{const delId=t.id;S.tasks=S.tasks.filter(x=>x!==t);S.tasks.forEach(x=>x.deps=(x.deps||[]).filter(d=>d!==delId));S.ms.forEach(m=>m.tasks=(m.tasks||[]).filter(d=>d!==delId))});return}
+  if(a==='add'){const L=b.dataset.line||flt.line||LS()[0];if(!L){alertBar('先增加一条工作线');return}
+    const w=flt.week?+flt.week:curWeek();
+    addDraft=null;
+    adding={line:L,mode:flt.mode||'remote',who:(flt.who&&flt.who!=='_')?flt.who:'',w1:w,w2:w};
+    render();const f=$('#new-task-form');if(f){f.scrollIntoView({behavior:'smooth',block:'nearest'});const inp=$('#n-s');if(inp)inp.focus()}return}
+  if(a==='addcancel'){adding=null;addDraft=null;return R()}
   if(a==='ladd'){const nm=$('#ln-new').value.trim();if(!nm){$('#ln-new').focus();return}
     const code=[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].find(c=>!(c in S.meta.lines));if(!code){alertBar('工作线已满 26 条');return}
     ER(()=>{S.meta.lines[code]=nm});return}
@@ -689,20 +731,47 @@ document.addEventListener('change',e=>{
   if(el.hasAttribute('data-blk')&&t){ER(()=>{t.blocked=el.checked;touch(t,el.checked?'受阻':'解除受阻')});return}
   if(el.dataset.ln){const L=el.dataset.ln,v=el.value.trim();if(v&&v!==S.meta.lines[L])ER(()=>{S.meta.lines[L]=v});return}
   if(el.dataset.ms!==undefined){const m=S.ms[+el.dataset.ms],k=el.dataset.k;edit(()=>{m[k]=k==='tasks'?el.value.split(/[,，\s]+/).map(s=>s.trim().toUpperCase()).filter(Boolean):el.value.trim()});return}
+  if(el.id==='n-l'){const p=$('#n-id-preview');if(p)p.textContent=nextId(el.value);return}
+  if(el.id==='n-w1'){const w2=$('#n-w2');if(w2&&+w2.value<+el.value)w2.value=el.value;return}
   if(el.id==='ci-add'&&el.value){const x=T(el.value);ER(()=>{x.who=ci;touch(x,'分配给 '+M(ci).name)});return}
-  if(el.id==='imp'){const f=el.files[0];if(!f)return;f.text().then(s=>{const d=JSON.parse(s);if(!Array.isArray(d.tasks))throw 0;edit(()=>{S=norm(d)});open=null;ci=null;alertBar('已导入：'+f.name,true)}).catch(()=>alertBar('导入失败：不是这个工具导出的文件'));el.value='';return}
+  if(el.id==='imp'){const f=el.files[0];if(!f)return;f.text().then(s=>{const d=JSON.parse(s);if(!Array.isArray(d.tasks))throw 0;edit(()=>{S=norm(d)});open=null;editOpen=null;adding=null;addDraft=null;ci=null;alertBar('已导入：'+f.name,true)}).catch(()=>alertBar('导入失败：不是这个工具导出的文件'));el.value='';return}
 });
-document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='mf'){const n=$('#mf-n').value.trim();if(!n)return;ER(()=>S.members.push({id:uid('m'),name:n,line:$('#mf-l').value}))}});
-document.addEventListener('toggle',e=>{const k=e.target.dataset&&e.target.dataset.keep;if(k){e.target.open?openD.add(k):openD.delete(k)}},true);
+document.addEventListener('submit',e=>{
+  e.preventDefault();
+  if(e.target.id==='mf'){const n=$('#mf-n').value.trim();if(!n)return;ER(()=>S.members.push({id:uid('m'),name:n,line:$('#mf-l').value}));return}
+  if(e.target.id==='new-task-form'){
+    const short=$('#n-s').value.trim();if(!short){$('#n-s').focus();return}
+    const line=$('#n-l').value,nid=nextId(line),mode=$('#n-m').value,who=$('#n-who').value;
+    const w1=+$('#n-w1').value,w2=Math.max(w1,+$('#n-w2').value);
+    const title=$('#n-t').value.trim();
+    const checks=$('#n-c').value.split('\n').map(s=>s.trim()).filter(Boolean).map(t=>({t,done:false}));
+    const deps=$('#n-d').value.split(/[,，\s]+/).map(s=>s.trim().toUpperCase()).filter(s=>s&&s!==nid);
+    adding=null;addDraft=null;
+    if(flt.line&&flt.line!==line)flt.line='';
+    if(flt.mode&&flt.mode!==mode)flt.mode='';
+    if(flt.who&&(flt.who==='_'?!!who:flt.who!==who))flt.who='';
+    if(flt.week&&(+flt.week<w1||+flt.week>w2))flt.week='';
+    ER(()=>{S.tasks.push({id:nid,line,mode,who,short,title,deps,w:[w1,w2],status:'todo',blocked:false,why:'',note:'',checks,upd:Date.now()});open=nid;editOpen=null});
+    const el=$('#task-'+nid);if(el)el.scrollIntoView({behavior:'smooth',block:'center'});
+    alertBar(`已创建任务 ${nid}：${short}`,true);
+  }
+});
+document.addEventListener('toggle',e=>{
+  const k=e.target.dataset&&e.target.dataset.keep;if(k){e.target.open?openD.add(k):openD.delete(k)}
+  const ed=e.target.dataset&&e.target.dataset.edit;if(ed){if(e.target.open)editOpen=ed;else if(editOpen===ed)editOpen=null}
+},true);
 $('#copy-all').addEventListener('click',()=>copyText(buildAllSummary(),'全盘周报摘要'));
 $('#undo').addEventListener('click',doUndo);
 $('#reset').addEventListener('click',()=>{
   if(arm!=='reset'){arm='reset';head();return}
-  arm=null;open=null;ci=null;
+  arm=null;open=null;editOpen=null;adding=null;addDraft=null;ci=null;
   edit(()=>{S=fresh()});
   alertBar('已重置为最新修订版默认模板',true);
 });
-document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!e.target.matches('input,textarea')){e.preventDefault();doUndo()}});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&adding){adding=null;addDraft=null;R();return}
+  if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!e.target.matches('input,textarea')){e.preventDefault();doUndo()}
+});
 function doUndo(){if(!undo.length)return;S=JSON.parse(undo.pop());persist();R()}
 $('#exp').addEventListener('click',()=>{
   S.exportedAt=Date.now();persist();
