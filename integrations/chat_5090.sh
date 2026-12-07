@@ -9,6 +9,7 @@ fi
 case $(hostname) in
     ubuntu-SYS-522GA-NRT) base=/data3/haowen/px4-pegasus/runs; model="$base/iris-model-cu129-SCitvO" ;;
     pro-5000) base=/data2/haowen/px4-pegasus/runs; model="$base/su17-model-cu129" ;;
+    ubun) base=/nvme3/haowen/px4-pegasus/runs; model="$base/su17-model-a800" ;;
     *) exit 2 ;;
 esac
 run=$1

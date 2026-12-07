@@ -28,6 +28,10 @@ case $(hostname) in
         root=/data2/haowen/px4-pegasus
         model="$root/models/qwen38-27b-nvfp4/model"
         fraction=0.45 ;;  # 72 GB cards: leave room for the simulator on the same card.
+    ubun)
+        root=/nvme3/haowen/px4-pegasus
+        model="$root/models/qwen38-27b-gptq-int4/model"
+        fraction=0.60 ;;  # 80 GB A800: leaves headroom for co-located Isaac Sim (~5 GB).
     *) exit 2 ;;
 esac
 cd -- "$1"
@@ -60,32 +64,44 @@ mkdir "$cache_run/model-$port-home"
 # vLLM includes a UUID in Unix socket paths, which must fit in 107 bytes.
 export HOME="$cache_run/model-$port-home" TMPDIR="$cache_run"
 export PATH="$run/venv/bin:$PATH"
-# Triton 3.7 bundles a CUDA 13.1 Blackwell assembler; R570 cannot load its cubins.
-ptxas="$run/venv/lib/python3.12/site-packages/nvidia/cuda_nvcc/bin/ptxas"
-[[ -x $ptxas && -O $ptxas ]]
-export TRITON_PTXAS_BLACKWELL_PATH="$ptxas" VLLM_USE_DEEP_GEMM=0 VLLM_USE_FLASHINFER_SAMPLER=0
-export TRITON_CACHE_DIR="$cache_run/cache/triton-cu129"
-headers="$run/python-headers/Python-3.12.15"
-if [[ -f $headers/Include/Python.h && -f $headers/pyconfig.h ]]; then
-    export CPATH="$headers/Include:$headers${CPATH:+:$CPATH}"
+expected_cap="(12, 0)"
+backend_args=(
+    --kv-cache-dtype fp8
+    --attention-backend TRITON_ATTN
+    --mm-encoder-attn-backend TORCH_SDPA
+    --kernel-config '{"linear_backend_per_quant":{"nvfp4_w4a4":"cutlass"}}'
+)
+if [[ $(hostname) == ubun ]]; then
+    expected_cap="(8, 0)"
+    backend_args=()
+    export TRITON_CACHE_DIR="$cache_run/cache/triton"
+else
+    # Triton 3.7 bundles a CUDA 13.1 Blackwell assembler; R570 cannot load its cubins.
+    ptxas="$run/venv/lib/python3.12/site-packages/nvidia/cuda_nvcc/bin/ptxas"
+    [[ -x $ptxas && -O $ptxas ]]
+    export TRITON_PTXAS_BLACKWELL_PATH="$ptxas" VLLM_USE_DEEP_GEMM=0 VLLM_USE_FLASHINFER_SAMPLER=0
+    export TRITON_CACHE_DIR="$cache_run/cache/triton-cu129"
+    headers="$run/python-headers/Python-3.12.15"
+    if [[ -f $headers/Include/Python.h && -f $headers/pyconfig.h ]]; then
+        export CPATH="$headers/Include:$headers${CPATH:+:$CPATH}"
+    fi
 fi
 ulimit -c 0
 printf 'Run %s; Qwen GPU %s; endpoint http://127.0.0.1:%s/v1\n' "$run" "$gpu" "$port"
-"$run/venv/bin/python" - <<'PY'
-import torch
+"$run/venv/bin/python" - "$expected_cap" <<'PY'
+import ast, sys, torch
+expected = ast.literal_eval(sys.argv[1])
 assert torch.cuda.device_count() == 1
-assert torch.cuda.get_device_capability() == (12, 0)
+assert torch.cuda.get_device_capability() == expected, torch.cuda.get_device_capability()
 a = torch.arange(32, dtype=torch.float32, device='cuda')
 assert float(a.sum().item()) == 496.0
-print('torch', torch.__version__, 'runtime CUDA', torch.version.cuda, 'basic CUDA operation passed', flush=True)
+print('torch', torch.__version__, 'runtime CUDA', torch.version.cuda, 'cap', expected, 'basic CUDA operation passed', flush=True)
 PY
 set -o noclobber
 exec "${affinity[@]}" timeout --signal=INT --kill-after=15s 2700s "$run/venv/bin/vllm" serve "$model" \
     --served-model-name su17-qwen --host 127.0.0.1 --port "$port" \
     --tensor-parallel-size 1 "${execution[@]}" --gpu-memory-utilization "$fraction" \
-    --max-model-len "$context" --max-num-seqs 1 --kv-cache-dtype fp8 \
-    --attention-backend TRITON_ATTN --mm-encoder-attn-backend TORCH_SDPA \
-    --kernel-config '{"linear_backend_per_quant":{"nvfp4_w4a4":"cutlass"}}' \
+    --max-model-len "$context" --max-num-seqs 1 "${backend_args[@]}" \
     --limit-mm-per-prompt '{"image":6,"video":0}' \
     --chat-template "$model/chat_template.jinja" \
     --enable-auto-tool-choice --tool-call-parser qwen3_coder --reasoning-parser qwen3 \
