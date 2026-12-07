@@ -14,6 +14,7 @@ fi
 case $(hostname) in
     ubuntu-SYS-522GA-NRT) root=/data3/haowen/px4-pegasus ;;
     pro-5000) root=/data2/haowen/px4-pegasus ;;
+    ubun) root=/nvme3/haowen/px4-pegasus ;;
     *) exit 2 ;;
 esac
 cd -- "$1"
@@ -69,11 +70,16 @@ if [[ $(hostname) == pro-5000 ]]; then
     export PATH="/data2/haowen/isaac-stack/py311/bin:$PATH" CUDA_DEVICE_ORDER=PCI_BUS_ID
     export OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 LD_LIBRARY_PATH="$release/lib"
     vulkan="$root/nvidia_icd.json"
+elif [[ $(hostname) == ubun ]]; then
+    # A800 server: self-contained py311 and NVIDIA Vulkan ICD in /etc/vulkan/icd.d.
+    export PATH="/nvme3/haowen/isaac-stack/py311/bin:$PATH" CUDA_DEVICE_ORDER=PCI_BUS_ID
+    export OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 LD_LIBRARY_PATH="$release/lib"
+    vulkan=/etc/vulkan/icd.d/nvidia_icd.json
 else
     source /data3/haowen/isaac-stack/bin/isaac-env.sh
 fi
 export PYTHONPATH="$root/isaac-python-overlay:$root/src/PegasusSimulator/extensions/pegasus.simulator"
-export CUDA_VISIBLE_DEVICES="$uuid" VK_DRIVER_FILES="$vulkan" MAVLINK20=1
+export CUDA_VISIBLE_DEVICES="$uuid" VK_DRIVER_FILES="$vulkan" VK_ICD_FILENAMES="$vulkan" MAVLINK20=1
 export PYTHONNOUSERSITE=1 PYTHONUNBUFFERED=1 OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y
 umask 077
 # Keep Kit and all writable caches out of previous runs and shared state.

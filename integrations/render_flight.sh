@@ -2,8 +2,18 @@
 # Render footage of a finished flight: render_flight.sh PRIVATE_RUN GPU NEW_OUTPUT_NAME [render_flight.py options]
 set -e -o pipefail
 [[ $# -ge 3 ]] || { printf 'Usage: %s PRIVATE_RUN GPU NEW_OUTPUT_NAME [options]\n' "$0" >&2; exit 2; }
-[[ $(id -un) == haowen && $(hostname) == pro-5000 ]]
-root=/data2/haowen/px4-pegasus
+[[ $(id -un) == haowen ]]
+case $(hostname) in
+    pro-5000)
+        root=/data2/haowen/px4-pegasus
+        isaac_bin=/data2/haowen/isaac-stack/py311/bin
+        vulkan="$root/nvidia_icd.json" ;;
+    ubun)
+        root=/nvme3/haowen/px4-pegasus
+        isaac_bin=/nvme3/haowen/isaac-stack/py311/bin
+        vulkan=/etc/vulkan/icd.d/nvidia_icd.json ;;
+    *) exit 2 ;;
+esac
 cd -- "$1"
 run=$(pwd -P)
 [[ $run == "$root"/runs/su17-agent-* && -O . && $(stat -c '%a' .) == 700 ]]
@@ -14,8 +24,8 @@ shift 3
 IFS=, read -r uuid free < <(nvidia-smi -i "$gpu" --query-gpu=uuid,memory.free --format=csv,noheader,nounits)
 uuid=${uuid// /}; free=${free// /}
 [[ $uuid == GPU-* && $free -ge 8704 ]]
-export PATH="/data2/haowen/isaac-stack/py311/bin:$PATH" CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES="$uuid"
-export OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 VK_DRIVER_FILES="$root/nvidia_icd.json" MAVLINK20=1
+export PATH="$isaac_bin:$PATH" CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES="$uuid"
+export OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 VK_DRIVER_FILES="$vulkan" VK_ICD_FILENAMES="$vulkan" MAVLINK20=1
 export PYTHONPATH="$root/isaac-python-overlay:$root/src/PegasusSimulator/extensions/pegasus.simulator"
 export PYTHONNOUSERSITE=1 PYTHONUNBUFFERED=1 OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y
 umask 077
