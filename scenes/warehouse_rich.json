@@ -1,6 +1,6 @@
 {
-  "name": "warehouse_rich_v1",
-  "description": "3-sided enriched SU17 warehouse: existing West rack (W1-W4) stocked across tiers 1-4, new South 2-bay 3-tier rack (S1-S2) + South-East pallet island (SE), new East 2-bay 3-tier rack (E1-E2), aisle landmarks, plus 4 switchable obstacle presets.",
+  "name": "warehouse_rich_photoreal_v2",
+  "description": "Photorealistic 3-sided SU17 warehouse using 100% native NVIDIA Isaac 5.0 4K PBR assets (zero flat color overrides): stocked West rack (W1-W4), new 2-bay 3-tier South rack (S1-S2) + South-East staging zone (SE), new 2-bay 3-tier East rack (E1-E2), realistic aisle safety props (traffic cones, wet-floor sign, emergency board, loaded pushcart), and 4 switchable obstacle presets.",
   "spawn_enu": [-3.0, -5.0, 0.14],
   "racks": [
     {
@@ -9,7 +9,8 @@
       "yaw_deg": 0.0,
       "bays": 2,
       "shelf_top_z": [1.33, 2.83],
-      "ground_pallets": true
+      "ground_pallets": true,
+      "shelf_pallets": true
     },
     {
       "id": "E",
@@ -17,476 +18,604 @@
       "yaw_deg": 90.0,
       "bays": 2,
       "shelf_top_z": [1.33, 2.83],
-      "ground_pallets": true
+      "ground_pallets": true,
+      "shelf_pallets": true
     }
   ],
   "items": [
     {
-      "id": "w1_t1_red_barrel",
-      "role": "cargo", "category": "barrel", "color": "red", "material_hint": "plastic",
-      "label_zh": "西排1跨一层红桶", "rack": "W", "bay": 1, "tier": 1,
-      "asset": "Environments/Simple_Warehouse/Props/SM_BarelPlastic_A_01.usd",
-      "pos_xyz": [-9.30, -1.60, 0.21], "yaw_deg": 0, "tint_rgb": [0.55, 0.02, 0.02]
+      "id": "w1_t1_barrel_b1",
+      "role": "cargo", "category": "barrel", "color": "blue", "material_hint": "plastic",
+      "label_zh": "西排1跨一层塑料桶", "rack": "W", "bay": 1, "tier": 1,
+      "asset": "Environments/Simple_Warehouse/Props/SM_BarelPlastic_B_01.usd",
+      "pos_xyz": [-9.30, -1.65, 0.21], "yaw_deg": 18
     },
     {
-      "id": "w1_t1_green_box",
-      "role": "cargo", "category": "storage_box", "color": "green", "material_hint": "plastic",
-      "label_zh": "西排1跨一层绿箱", "rack": "W", "bay": 1, "tier": 1,
-      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxC_01.usd",
-      "pos_xyz": [-9.25, -0.50, 0.21], "yaw_deg": 15, "scale": [1.2, 1.2, 1.6], "tint_rgb": [0.02, 0.30, 0.04]
+      "id": "w1_t1_crate_a1",
+      "role": "cargo", "category": "plastic_crate", "color": "native", "material_hint": "plastic",
+      "label_zh": "西排1跨一层周转箱", "rack": "W", "bay": 1, "tier": 1,
+      "asset": "Environments/Simple_Warehouse/Props/SM_CratePlastic_A_01.usd",
+      "pos_xyz": [-9.25, -0.55, 0.21], "yaw_deg": 86
+    },
+    {
+      "id": "w1_t1_crate_a2_top",
+      "role": "cargo", "category": "plastic_crate", "color": "native", "material_hint": "plastic",
+      "label_zh": "西排1跨一层叠放周转箱", "rack": "W", "bay": 1, "tier": 1,
+      "asset": "Environments/Simple_Warehouse/Props/SM_CratePlastic_A_02.usd",
+      "pos_xyz": [-9.25, -0.55, 0.65], "yaw_deg": 92
     },
     {
       "id": "w1_t2_extinguisher",
       "role": "cargo", "category": "fire_extinguisher", "color": "red", "material_hint": "metal",
-      "label_zh": "西排1跨二层红色灭火器", "rack": "W", "bay": 1, "tier": 2,
+      "label_zh": "西排1跨二层灭火器", "rack": "W", "bay": 1, "tier": 2,
       "asset": "Environments/Simple_Warehouse/Props/SM_FireExtinguisher_02.usd",
-      "pos_xyz": [-9.10, -2.85, 1.50], "yaw_deg": 90, "scale": [1.35, 1.35, 1.35]
+      "pos_xyz": [-9.12, -2.80, 1.50], "yaw_deg": 85
     },
     {
-      "id": "w1_t2_yellow_box",
-      "role": "cargo", "category": "storage_box", "color": "yellow", "material_hint": "plastic",
-      "label_zh": "西排1跨二层黄箱", "rack": "W", "bay": 1, "tier": 2,
-      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxA_02.usd",
-      "pos_xyz": [-9.28, -1.75, 1.33], "yaw_deg": 90, "scale": [0.95, 0.95, 1.1], "tint_rgb": [0.76, 0.52, 0.01]
-    },
-    {
-      "id": "w1_t2_green_barrel",
-      "role": "cargo", "category": "barrel", "color": "green", "material_hint": "plastic",
-      "label_zh": "西排1跨二层绿桶", "rack": "W", "bay": 1, "tier": 2,
-      "asset": "Environments/Simple_Warehouse/Props/SM_BarelPlastic_A_03.usd",
-      "pos_xyz": [-9.25, -0.55, 1.33], "yaw_deg": 0, "tint_rgb": [0.02, 0.30, 0.05]
-    },
-    {
-      "id": "w1_t3_orange_barrel",
-      "role": "cargo", "category": "barrel", "color": "orange", "material_hint": "plastic",
-      "label_zh": "西排1跨三层橙桶", "rack": "W", "bay": 1, "tier": 3,
-      "asset": "Environments/Simple_Warehouse/Props/SM_BarelPlastic_A_01.usd",
-      "pos_xyz": [-9.28, -2.50, 2.83], "yaw_deg": 0, "tint_rgb": [0.78, 0.16, 0.01]
-    },
-    {
-      "id": "w1_t3_cardbox_big",
+      "id": "w1_t2_cardbox_a1",
       "role": "cargo", "category": "cardboard_box", "color": "brown", "material_hint": "cardboard",
-      "label_zh": "西排1跨三层大纸箱", "rack": "W", "bay": 1, "tier": 3,
-      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxA_02.usd",
-      "pos_xyz": [-9.25, -1.00, 2.83], "yaw_deg": 90
+      "label_zh": "西排1跨二层大纸箱", "rack": "W", "bay": 1, "tier": 2,
+      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxA_01.usd",
+      "pos_xyz": [-9.28, -1.65, 1.33], "yaw_deg": 93
+    },
+    {
+      "id": "w1_t2_cardbox_d3_top",
+      "role": "cargo", "category": "cardboard_box", "color": "brown", "material_hint": "cardboard",
+      "label_zh": "西排1跨二层叠放小纸箱", "rack": "W", "bay": 1, "tier": 2,
+      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxD_03.usd",
+      "pos_xyz": [-9.22, -1.60, 1.83], "yaw_deg": 78
+    },
+    {
+      "id": "w1_t2_crate_c1",
+      "role": "cargo", "category": "plastic_crate", "color": "native", "material_hint": "plastic",
+      "label_zh": "西排1跨二层工业周转箱", "rack": "W", "bay": 1, "tier": 2,
+      "asset": "Environments/Simple_Warehouse/Props/SM_CratePlastic_C_01.usd",
+      "pos_xyz": [-9.25, -0.55, 1.33], "yaw_deg": 4
+    },
+    {
+      "id": "w1_t3_barrel_a2",
+      "role": "cargo", "category": "barrel", "color": "native", "material_hint": "plastic",
+      "label_zh": "西排1跨三层大塑料桶", "rack": "W", "bay": 1, "tier": 3,
+      "asset": "Environments/Simple_Warehouse/Props/SM_BarelPlastic_A_02.usd",
+      "pos_xyz": [-9.28, -2.55, 2.83], "yaw_deg": 12
+    },
+    {
+      "id": "w1_t3_rackpile_04",
+      "role": "cargo", "category": "cargo_pile", "color": "mixed", "material_hint": "cardboard_and_plastic",
+      "label_zh": "西排1跨三层打包货堆", "rack": "W", "bay": 1, "tier": 3,
+      "asset": "Environments/Simple_Warehouse/Props/SM_RackPile_04.usd",
+      "pos_xyz": [-9.28, -1.00, 2.83], "yaw_deg": 90
     },
 
     {
-      "id": "w2_t1_blue_crate",
-      "role": "cargo", "category": "storage_box", "color": "blue", "material_hint": "plastic",
-      "label_zh": "西排2跨一层蓝箱", "rack": "W", "bay": 2, "tier": 1,
-      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxA_02.usd",
-      "pos_xyz": [-9.28, 1.05, 0.21], "yaw_deg": 90, "tint_rgb": [0.02, 0.10, 0.58]
-    },
-    {
-      "id": "w2_t1_yellow_barrel",
-      "role": "cargo", "category": "barrel", "color": "yellow", "material_hint": "plastic",
-      "label_zh": "西排2跨一层黄桶", "rack": "W", "bay": 2, "tier": 1,
-      "asset": "Environments/Simple_Warehouse/Props/SM_BarelPlastic_A_03.usd",
-      "pos_xyz": [-9.25, 2.30, 0.21], "yaw_deg": 0, "tint_rgb": [0.76, 0.52, 0.01]
-    },
-    {
-      "id": "w2_t1_cardbox_stack",
+      "id": "w2_t1_cardbox_a2",
       "role": "cargo", "category": "cardboard_box", "color": "brown", "material_hint": "cardboard",
       "label_zh": "西排2跨一层大纸箱", "rack": "W", "bay": 2, "tier": 1,
       "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxA_02.usd",
-      "pos_xyz": [-9.25, 3.55, 0.21], "yaw_deg": 90, "scale": [1.0, 1.0, 1.25]
+      "pos_xyz": [-9.28, 1.00, 0.21], "yaw_deg": 88
     },
     {
-      "id": "w2_t2_red_barrel",
-      "role": "cargo", "category": "barrel", "color": "red", "material_hint": "plastic",
-      "label_zh": "西排2跨二层红桶", "rack": "W", "bay": 2, "tier": 2,
-      "asset": "Environments/Simple_Warehouse/Props/SM_BarelPlastic_A_01.usd",
-      "pos_xyz": [-9.22, 0.95, 1.51], "yaw_deg": 0, "tint_rgb": [0.55, 0.02, 0.02]
-    },
-    {
-      "id": "w2_t2_klt_blue_1",
-      "role": "cargo", "category": "klt_bin", "color": "blue", "material_hint": "plastic",
-      "label_zh": "西排2跨二层蓝KLT料箱", "rack": "W", "bay": 2, "tier": 2,
-      "asset": "Props/KLT_Bin/small_KLT_visual_collision.usd",
-      "pos_xyz": [-9.18, 1.85, 1.51], "yaw_deg": 0, "scale": [2.2, 2.2, 2.2], "tint_rgb": [0.02, 0.12, 0.62]
-    },
-    {
-      "id": "w2_t2_klt_green_1",
-      "role": "cargo", "category": "klt_bin", "color": "green", "material_hint": "plastic",
-      "label_zh": "西排2跨二层绿KLT料箱", "rack": "W", "bay": 2, "tier": 2,
-      "asset": "Props/KLT_Bin/small_KLT_visual_collision.usd",
-      "pos_xyz": [-9.18, 2.55, 1.51], "yaw_deg": 0, "scale": [2.2, 2.2, 2.2], "tint_rgb": [0.02, 0.34, 0.05]
-    },
-    {
-      "id": "w2_t2_cardbox_mid",
+      "id": "w2_t1_cardbox_c2_top",
       "role": "cargo", "category": "cardboard_box", "color": "brown", "material_hint": "cardboard",
-      "label_zh": "西排2跨二层中纸箱", "rack": "W", "bay": 2, "tier": 2,
-      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxC_01.usd",
-      "pos_xyz": [-9.20, 3.35, 1.51], "yaw_deg": 5, "scale": [1.15, 1.15, 1.4]
+      "label_zh": "西排2跨一层叠放纸箱", "rack": "W", "bay": 2, "tier": 1,
+      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxC_02.usd",
+      "pos_xyz": [-9.24, 1.05, 0.71], "yaw_deg": 95
     },
     {
-      "id": "w2_t2_extinguisher",
-      "role": "cargo", "category": "fire_extinguisher", "color": "red", "material_hint": "metal",
-      "label_zh": "西排2跨二层红色灭火器", "rack": "W", "bay": 2, "tier": 2,
-      "asset": "Environments/Simple_Warehouse/Props/SM_FireExtinguisher_02.usd",
-      "pos_xyz": [-9.05, 3.92, 1.51], "yaw_deg": 90, "scale": [1.3, 1.3, 1.3]
+      "id": "w2_t1_barrel_b2",
+      "role": "cargo", "category": "barrel", "color": "native", "material_hint": "plastic",
+      "label_zh": "西排2跨一层塑料桶", "rack": "W", "bay": 2, "tier": 1,
+      "asset": "Environments/Simple_Warehouse/Props/SM_BarelPlastic_B_02.usd",
+      "pos_xyz": [-9.25, 2.20, 0.21], "yaw_deg": 24
     },
     {
-      "id": "w2_t3_purple_box",
-      "role": "cargo", "category": "storage_box", "color": "purple", "material_hint": "plastic",
-      "label_zh": "西排2跨三层紫箱", "rack": "W", "bay": 2, "tier": 3,
-      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxA_02.usd",
-      "pos_xyz": [-9.25, 0.95, 3.01], "yaw_deg": 90, "tint_rgb": [0.22, 0.02, 0.42]
+      "id": "w2_t1_bucket_b",
+      "role": "cargo", "category": "bucket", "color": "native", "material_hint": "plastic",
+      "label_zh": "西排2跨一层提手塑料桶", "rack": "W", "bay": 2, "tier": 1,
+      "asset": "Environments/Simple_Warehouse/Props/SM_BucketPlastic_B.usd",
+      "pos_xyz": [-9.25, 3.45, 0.21], "yaw_deg": -15
     },
     {
-      "id": "w2_t3_white_barrel",
+      "id": "w2_t2_crate_note_a1",
+      "role": "cargo", "category": "plastic_crate", "color": "native", "material_hint": "plastic",
+      "label_zh": "西排2跨二层带标签周转箱", "rack": "W", "bay": 2, "tier": 2,
+      "asset": "Environments/Simple_Warehouse/Props/SM_CratePlasticNote_A_01.usd",
+      "pos_xyz": [-9.22, 0.90, 1.51], "yaw_deg": 92
+    },
+    {
+      "id": "w2_t2_crate_a3_top",
+      "role": "cargo", "category": "plastic_crate", "color": "native", "material_hint": "plastic",
+      "label_zh": "西排2跨二层叠放小周转箱", "rack": "W", "bay": 2, "tier": 2,
+      "asset": "Environments/Simple_Warehouse/Props/SM_CratePlastic_A_03.usd",
+      "pos_xyz": [-9.20, 0.92, 1.95], "yaw_deg": 86
+    },
+    {
+      "id": "w2_t2_barrel_c1",
+      "role": "cargo", "category": "barrel", "color": "native", "material_hint": "plastic",
+      "label_zh": "西排2跨二层中号塑料桶", "rack": "W", "bay": 2, "tier": 2,
+      "asset": "Environments/Simple_Warehouse/Props/SM_BarelPlastic_C_01.usd",
+      "pos_xyz": [-9.22, 1.85, 1.51], "yaw_deg": 10
+    },
+    {
+      "id": "w2_t2_barrel_c2",
+      "role": "cargo", "category": "barrel", "color": "native", "material_hint": "plastic",
+      "label_zh": "西排2跨二层旁侧塑料桶", "rack": "W", "bay": 2, "tier": 2,
+      "asset": "Environments/Simple_Warehouse/Props/SM_BarelPlastic_C_02.usd",
+      "pos_xyz": [-9.22, 2.40, 1.51], "yaw_deg": -20
+    },
+    {
+      "id": "w2_t2_cardbox_b1",
+      "role": "cargo", "category": "cardboard_box", "color": "brown", "material_hint": "cardboard",
+      "label_zh": "西排2跨二层方纸箱", "rack": "W", "bay": 2, "tier": 2,
+      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxB_01.usd",
+      "pos_xyz": [-9.22, 3.30, 1.51], "yaw_deg": 6
+    },
+    {
+      "id": "w2_t2_bottle_a1",
+      "role": "cargo", "category": "bottle", "color": "native", "material_hint": "plastic",
+      "label_zh": "西排2跨二层工业油壶A", "rack": "W", "bay": 2, "tier": 2,
+      "asset": "Environments/Simple_Warehouse/Props/SM_BottlePlasticA_01.usd",
+      "pos_xyz": [-9.02, 3.82, 1.51], "yaw_deg": 35
+    },
+    {
+      "id": "w2_t2_bottle_e1",
+      "role": "cargo", "category": "bottle", "color": "native", "material_hint": "plastic",
+      "label_zh": "西排2跨二层工业油壶E", "rack": "W", "bay": 2, "tier": 2,
+      "asset": "Environments/Simple_Warehouse/Props/SM_BottlePlasticE_01.usd",
+      "pos_xyz": [-9.02, 4.02, 1.51], "yaw_deg": -15
+    },
+    {
+      "id": "w2_t3_crate_e1",
+      "role": "cargo", "category": "plastic_crate", "color": "native", "material_hint": "plastic",
+      "label_zh": "西排2跨三层周转箱E1", "rack": "W", "bay": 2, "tier": 3,
+      "asset": "Environments/Simple_Warehouse/Props/SM_CratePlastic_E_01.usd",
+      "pos_xyz": [-9.25, 0.90, 3.01], "yaw_deg": 3
+    },
+    {
+      "id": "w2_t3_barrel_a3",
       "role": "cargo", "category": "barrel", "color": "white", "material_hint": "plastic",
       "label_zh": "西排2跨三层白桶", "rack": "W", "bay": 2, "tier": 3,
       "asset": "Environments/Simple_Warehouse/Props/SM_BarelPlastic_A_03.usd",
-      "pos_xyz": [-9.22, 2.00, 3.01], "yaw_deg": 0
+      "pos_xyz": [-9.22, 1.95, 3.01], "yaw_deg": 0
     },
     {
-      "id": "w2_t3_yellow_box",
-      "role": "cargo", "category": "storage_box", "color": "yellow", "material_hint": "plastic",
-      "label_zh": "西排2跨三层黄箱", "rack": "W", "bay": 2, "tier": 3,
-      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxC_01.usd",
-      "pos_xyz": [-9.22, 3.20, 2.83], "yaw_deg": 0, "scale": [1.3, 1.3, 1.8], "tint_rgb": [0.76, 0.52, 0.01]
+      "id": "w2_t3_rackpile_03",
+      "role": "cargo", "category": "cargo_pile", "color": "mixed", "material_hint": "cardboard_and_plastic",
+      "label_zh": "西排2跨三层打包货堆", "rack": "W", "bay": 2, "tier": 3,
+      "asset": "Environments/Simple_Warehouse/Props/SM_RackPile_03.usd",
+      "pos_xyz": [-9.25, 3.25, 2.83], "yaw_deg": 0
     },
     {
-      "id": "w2_t4_red_high_box",
-      "role": "cargo", "category": "storage_box", "color": "red", "material_hint": "plastic",
-      "label_zh": "西排2跨四层高位红箱", "rack": "W", "bay": 2, "tier": 4,
-      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxA_02.usd",
-      "pos_xyz": [-9.25, 1.50, 4.13], "yaw_deg": 90, "scale": [1.1, 1.1, 1.2], "tint_rgb": [0.55, 0.02, 0.02]
+      "id": "w2_t4_cardbox_a1",
+      "role": "cargo", "category": "cardboard_box", "color": "brown", "material_hint": "cardboard",
+      "label_zh": "西排2跨四层高位纸箱A", "rack": "W", "bay": 2, "tier": 4,
+      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxA_01.usd",
+      "pos_xyz": [-9.25, 1.45, 4.13], "yaw_deg": 90
     },
     {
-      "id": "w2_t4_blue_high_box",
-      "role": "cargo", "category": "storage_box", "color": "blue", "material_hint": "plastic",
-      "label_zh": "西排2跨四层高位蓝箱", "rack": "W", "bay": 2, "tier": 4,
-      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxA_02.usd",
-      "pos_xyz": [-9.25, 3.00, 4.13], "yaw_deg": 90, "scale": [1.1, 1.1, 1.2], "tint_rgb": [0.02, 0.10, 0.58]
+      "id": "w2_t4_crate_e2",
+      "role": "cargo", "category": "plastic_crate", "color": "native", "material_hint": "plastic",
+      "label_zh": "西排2跨四层高位周转箱", "rack": "W", "bay": 2, "tier": 4,
+      "asset": "Environments/Simple_Warehouse/Props/SM_CratePlastic_E_02.usd",
+      "pos_xyz": [-9.25, 2.85, 4.13], "yaw_deg": 0
     },
 
     {
-      "id": "w3_t1_orange_box",
-      "role": "cargo", "category": "storage_box", "color": "orange", "material_hint": "plastic",
-      "label_zh": "西排3跨一层橙箱", "rack": "W", "bay": 3, "tier": 1,
-      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxA_02.usd",
-      "pos_xyz": [-9.25, 5.10, 0.21], "yaw_deg": 90, "tint_rgb": [0.78, 0.16, 0.01]
+      "id": "w3_t1_cardbox_b2",
+      "role": "cargo", "category": "cardboard_box", "color": "brown", "material_hint": "cardboard",
+      "label_zh": "西排3跨一层纸箱B", "rack": "W", "bay": 3, "tier": 1,
+      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxB_02.usd",
+      "pos_xyz": [-9.25, 5.05, 0.21], "yaw_deg": 4
     },
     {
-      "id": "w3_t1_black_case",
-      "role": "cargo", "category": "equipment_case", "color": "black", "material_hint": "metal_or_plastic",
-      "label_zh": "西排3跨一层黑色设备箱", "rack": "W", "bay": 3, "tier": 1,
-      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxC_01.usd",
-      "pos_xyz": [-9.22, 6.30, 0.21], "yaw_deg": 0, "scale": [1.3, 1.3, 1.6], "tint_rgb": [0.04, 0.04, 0.05], "roughness": 0.3, "metallic": 0.4
+      "id": "w3_t1_crate_b1",
+      "role": "cargo", "category": "plastic_crate", "color": "native", "material_hint": "plastic",
+      "label_zh": "西排3跨一层周转箱B1", "rack": "W", "bay": 3, "tier": 1,
+      "asset": "Environments/Simple_Warehouse/Props/SM_CratePlastic_B_01.usd",
+      "pos_xyz": [-9.22, 6.25, 0.21], "yaw_deg": -5
     },
     {
-      "id": "w3_t3_green_barrel",
-      "role": "cargo", "category": "barrel", "color": "green", "material_hint": "plastic",
-      "label_zh": "西排3跨三层绿桶", "rack": "W", "bay": 3, "tier": 3,
-      "asset": "Environments/Simple_Warehouse/Props/SM_BarelPlastic_A_01.usd",
-      "pos_xyz": [-9.28, 4.95, 3.01], "yaw_deg": 0, "tint_rgb": [0.02, 0.32, 0.05]
+      "id": "w3_t1_crate_b2_top",
+      "role": "cargo", "category": "plastic_crate", "color": "native", "material_hint": "plastic",
+      "label_zh": "西排3跨一层叠放周转箱B2", "rack": "W", "bay": 3, "tier": 1,
+      "asset": "Environments/Simple_Warehouse/Props/SM_CratePlastic_B_02.usd",
+      "pos_xyz": [-9.22, 6.25, 0.49], "yaw_deg": 2
     },
     {
-      "id": "w3_t3_red_box",
-      "role": "cargo", "category": "storage_box", "color": "red", "material_hint": "plastic",
-      "label_zh": "西排3跨三层红箱", "rack": "W", "bay": 3, "tier": 3,
-      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxA_02.usd",
-      "pos_xyz": [-9.28, 6.10, 3.01], "yaw_deg": 90, "tint_rgb": [0.55, 0.02, 0.02]
+      "id": "w3_t3_barrel_b3",
+      "role": "cargo", "category": "barrel", "color": "native", "material_hint": "plastic",
+      "label_zh": "西排3跨三层塑料桶", "rack": "W", "bay": 3, "tier": 3,
+      "asset": "Environments/Simple_Warehouse/Props/SM_BarelPlastic_B_03.usd",
+      "pos_xyz": [-9.28, 4.95, 3.01], "yaw_deg": 14
     },
     {
-      "id": "w3_t3_cardbox",
+      "id": "w3_t3_cardbox_a2",
       "role": "cargo", "category": "cardboard_box", "color": "brown", "material_hint": "cardboard",
       "label_zh": "西排3跨三层大纸箱", "rack": "W", "bay": 3, "tier": 3,
       "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxA_02.usd",
-      "pos_xyz": [-9.25, 7.35, 3.01], "yaw_deg": 90
+      "pos_xyz": [-9.28, 6.10, 3.01], "yaw_deg": 87
     },
     {
-      "id": "w4_t3_blue_barrel",
+      "id": "w3_t3_crate_c2",
+      "role": "cargo", "category": "plastic_crate", "color": "native", "material_hint": "plastic",
+      "label_zh": "西排3跨三层周转箱", "rack": "W", "bay": 3, "tier": 3,
+      "asset": "Environments/Simple_Warehouse/Props/SM_CratePlastic_C_02.usd",
+      "pos_xyz": [-9.25, 7.35, 3.01], "yaw_deg": 6
+    },
+    {
+      "id": "w4_t3_barrel_a1",
       "role": "cargo", "category": "barrel", "color": "blue", "material_hint": "plastic",
       "label_zh": "西排4跨三层蓝桶", "rack": "W", "bay": 4, "tier": 3,
       "asset": "Environments/Simple_Warehouse/Props/SM_BarelPlastic_A_01.usd",
       "pos_xyz": [-9.28, 10.30, 3.06], "yaw_deg": 0
     },
     {
-      "id": "w4_t3_yellow_box",
-      "role": "cargo", "category": "storage_box", "color": "yellow", "material_hint": "plastic",
-      "label_zh": "西排4跨三层黄箱", "rack": "W", "bay": 4, "tier": 3,
-      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxA_02.usd",
-      "pos_xyz": [-9.28, 11.50, 3.06], "yaw_deg": 90, "tint_rgb": [0.76, 0.52, 0.01]
+      "id": "w4_t3_cardbox_a1",
+      "role": "cargo", "category": "cardboard_box", "color": "brown", "material_hint": "cardboard",
+      "label_zh": "西排4跨三层大纸箱", "rack": "W", "bay": 4, "tier": 3,
+      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxA_01.usd",
+      "pos_xyz": [-9.28, 11.45, 3.06], "yaw_deg": 92
     },
 
     {
-      "id": "s1_t1_blue_barrel",
+      "id": "s1_t1_barrel_a1",
       "role": "cargo", "category": "barrel", "color": "blue", "material_hint": "plastic",
       "label_zh": "南排1跨一层蓝桶", "rack": "S", "bay": 1, "tier": 1,
       "asset": "Environments/Simple_Warehouse/Props/SM_BarelPlastic_A_01.usd",
-      "pos_xyz": [-6.45, -11.20, 0.21], "yaw_deg": 0
+      "pos_xyz": [-6.45, -11.20, 0.21], "yaw_deg": 15
     },
     {
-      "id": "s1_t1_cardbox",
+      "id": "s1_t1_cardbox_a2",
       "role": "cargo", "category": "cardboard_box", "color": "brown", "material_hint": "cardboard",
       "label_zh": "南排1跨一层大纸箱", "rack": "S", "bay": 1, "tier": 1,
       "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxA_02.usd",
-      "pos_xyz": [-5.20, -11.20, 0.21], "yaw_deg": 0
+      "pos_xyz": [-5.20, -11.20, 0.21], "yaw_deg": 3
     },
     {
-      "id": "s1_t1_green_box",
-      "role": "cargo", "category": "storage_box", "color": "green", "material_hint": "plastic",
-      "label_zh": "南排1跨一层绿箱", "rack": "S", "bay": 1, "tier": 1,
-      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxC_01.usd",
-      "pos_xyz": [-3.95, -11.20, 0.21], "yaw_deg": 0, "scale": [1.3, 1.3, 1.8], "tint_rgb": [0.02, 0.32, 0.05]
+      "id": "s1_t1_cardbox_d1_top",
+      "role": "cargo", "category": "cardboard_box", "color": "brown", "material_hint": "cardboard",
+      "label_zh": "南排1跨一层叠放小纸箱", "rack": "S", "bay": 1, "tier": 1,
+      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxD_01.usd",
+      "pos_xyz": [-5.15, -11.15, 0.71], "yaw_deg": -8
     },
     {
-      "id": "s1_t2_red_box",
-      "role": "cargo", "category": "storage_box", "color": "red", "material_hint": "plastic",
-      "label_zh": "南排1跨二层红箱", "rack": "S", "bay": 1, "tier": 2,
-      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxA_02.usd",
-      "pos_xyz": [-6.40, -11.15, 1.33], "yaw_deg": 0, "tint_rgb": [0.55, 0.02, 0.02]
+      "id": "s1_t1_crate_e1",
+      "role": "cargo", "category": "plastic_crate", "color": "native", "material_hint": "plastic",
+      "label_zh": "南排1跨一层周转箱", "rack": "S", "bay": 1, "tier": 1,
+      "asset": "Environments/Simple_Warehouse/Props/SM_CratePlastic_E_01.usd",
+      "pos_xyz": [-3.95, -11.18, 0.21], "yaw_deg": 88
     },
     {
-      "id": "s1_t2_yellow_barrel",
-      "role": "cargo", "category": "barrel", "color": "yellow", "material_hint": "plastic",
-      "label_zh": "南排1跨二层黄桶", "rack": "S", "bay": 1, "tier": 2,
-      "asset": "Environments/Simple_Warehouse/Props/SM_BarelPlastic_A_03.usd",
-      "pos_xyz": [-5.20, -11.15, 1.33], "yaw_deg": 0, "tint_rgb": [0.76, 0.52, 0.01]
+      "id": "s1_t2_crate_note_a1",
+      "role": "cargo", "category": "plastic_crate", "color": "native", "material_hint": "plastic",
+      "label_zh": "南排1跨二层带标签周转箱", "rack": "S", "bay": 1, "tier": 2,
+      "asset": "Environments/Simple_Warehouse/Props/SM_CratePlasticNote_A_01.usd",
+      "pos_xyz": [-6.45, -11.15, 1.54], "yaw_deg": -4
     },
     {
-      "id": "s1_t2_klt_purple",
+      "id": "s1_t2_crate_a4_top",
+      "role": "cargo", "category": "plastic_crate", "color": "native", "material_hint": "plastic",
+      "label_zh": "南排1跨二层叠放小周转箱", "rack": "S", "bay": 1, "tier": 2,
+      "asset": "Environments/Simple_Warehouse/Props/SM_CratePlastic_A_04.usd",
+      "pos_xyz": [-6.42, -11.15, 1.98], "yaw_deg": 6
+    },
+    {
+      "id": "s1_t2_barrel_a2",
+      "role": "cargo", "category": "barrel", "color": "native", "material_hint": "plastic",
+      "label_zh": "南排1跨二层塑料桶", "rack": "S", "bay": 1, "tier": 2,
+      "asset": "Environments/Simple_Warehouse/Props/SM_BarelPlastic_A_02.usd",
+      "pos_xyz": [-5.25, -11.18, 1.54], "yaw_deg": 22
+    },
+    {
+      "id": "s1_t2_klt_1",
       "role": "cargo", "category": "klt_bin", "color": "purple", "material_hint": "plastic",
-      "label_zh": "南排1跨二层紫料箱", "rack": "S", "bay": 1, "tier": 2,
+      "label_zh": "南排1跨二层KLT料箱1", "rack": "S", "bay": 1, "tier": 2,
       "asset": "Props/KLT_Bin/small_KLT_visual_collision.usd",
-      "pos_xyz": [-4.25, -11.10, 1.33], "yaw_deg": 90, "scale": [2.2, 2.2, 2.2], "tint_rgb": [0.22, 0.02, 0.42]
+      "pos_xyz": [-4.30, -11.08, 1.54], "yaw_deg": 90, "scale": [1.8, 1.8, 1.8]
+    },
+    {
+      "id": "s1_t2_klt_2",
+      "role": "cargo", "category": "klt_bin", "color": "purple", "material_hint": "plastic",
+      "label_zh": "南排1跨二层KLT料箱2", "rack": "S", "bay": 1, "tier": 2,
+      "asset": "Props/KLT_Bin/small_KLT_visual_collision.usd",
+      "pos_xyz": [-4.30, -11.08, 1.81], "yaw_deg": 92, "scale": [1.8, 1.8, 1.8]
     },
     {
       "id": "s1_t2_extinguisher",
       "role": "cargo", "category": "fire_extinguisher", "color": "red", "material_hint": "metal",
       "label_zh": "南排1跨二层灭火器", "rack": "S", "bay": 1, "tier": 2,
       "asset": "Environments/Simple_Warehouse/Props/SM_FireExtinguisher_02.usd",
-      "pos_xyz": [-3.55, -11.05, 1.33], "yaw_deg": 0, "scale": [1.35, 1.35, 1.35]
+      "pos_xyz": [-3.60, -11.02, 1.54], "yaw_deg": 0
     },
     {
-      "id": "s1_t3_white_barrel",
+      "id": "s1_t3_barrel_a3",
       "role": "cargo", "category": "barrel", "color": "white", "material_hint": "plastic",
       "label_zh": "南排1跨三层白桶", "rack": "S", "bay": 1, "tier": 3,
       "asset": "Environments/Simple_Warehouse/Props/SM_BarelPlastic_A_03.usd",
-      "pos_xyz": [-6.20, -11.15, 2.83], "yaw_deg": 0
+      "pos_xyz": [-6.40, -11.18, 3.04], "yaw_deg": 0
     },
     {
-      "id": "s1_t3_orange_box",
-      "role": "cargo", "category": "storage_box", "color": "orange", "material_hint": "plastic",
-      "label_zh": "南排1跨三层橙箱", "rack": "S", "bay": 1, "tier": 3,
-      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxA_02.usd",
-      "pos_xyz": [-4.85, -11.15, 2.83], "yaw_deg": 0, "tint_rgb": [0.78, 0.16, 0.01]
+      "id": "s1_t3_cardbox_a1",
+      "role": "cargo", "category": "cardboard_box", "color": "brown", "material_hint": "cardboard",
+      "label_zh": "南排1跨三层大纸箱", "rack": "S", "bay": 1, "tier": 3,
+      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxA_01.usd",
+      "pos_xyz": [-5.20, -11.18, 3.04], "yaw_deg": -3
     },
     {
-      "id": "s1_t3_black_box",
-      "role": "cargo", "category": "equipment_case", "color": "black", "material_hint": "metal_or_plastic",
-      "label_zh": "南排1跨三层黑箱", "rack": "S", "bay": 1, "tier": 3,
-      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxC_01.usd",
-      "pos_xyz": [-3.75, -11.15, 2.83], "yaw_deg": 0, "scale": [1.2, 1.2, 1.6], "tint_rgb": [0.04, 0.04, 0.05], "roughness": 0.3, "metallic": 0.4
+      "id": "s1_t3_crate_c1",
+      "role": "cargo", "category": "plastic_crate", "color": "native", "material_hint": "plastic",
+      "label_zh": "南排1跨三层工业周转箱", "rack": "S", "bay": 1, "tier": 3,
+      "asset": "Environments/Simple_Warehouse/Props/SM_CratePlastic_C_01.usd",
+      "pos_xyz": [-3.95, -11.15, 3.04], "yaw_deg": 90
     },
 
     {
-      "id": "s2_t1_red_box",
-      "role": "cargo", "category": "storage_box", "color": "red", "material_hint": "plastic",
-      "label_zh": "南排2跨一层红箱", "rack": "S", "bay": 2, "tier": 1,
-      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxA_02.usd",
-      "pos_xyz": [-2.40, -11.20, 0.21], "yaw_deg": 0, "tint_rgb": [0.55, 0.02, 0.02]
+      "id": "s2_t1_bucket_b",
+      "role": "cargo", "category": "bucket", "color": "native", "material_hint": "plastic",
+      "label_zh": "南排2跨一层工业塑料桶", "rack": "S", "bay": 2, "tier": 1,
+      "asset": "Environments/Simple_Warehouse/Props/SM_BucketPlastic_B.usd",
+      "pos_xyz": [-2.45, -11.20, 0.21], "yaw_deg": 10
     },
     {
-      "id": "s2_t1_white_barrel",
-      "role": "cargo", "category": "barrel", "color": "white", "material_hint": "plastic",
-      "label_zh": "南排2跨一层白桶", "rack": "S", "bay": 2, "tier": 1,
-      "asset": "Environments/Simple_Warehouse/Props/SM_BarelPlastic_A_03.usd",
-      "pos_xyz": [-1.00, -11.20, 0.21], "yaw_deg": 0
+      "id": "s2_t1_rackpile_04",
+      "role": "cargo", "category": "cargo_pile", "color": "mixed", "material_hint": "cardboard_and_plastic",
+      "label_zh": "南排2跨一层打包货堆", "rack": "S", "bay": 2, "tier": 1,
+      "asset": "Environments/Simple_Warehouse/Props/SM_RackPile_04.usd",
+      "pos_xyz": [-1.20, -11.20, 0.21], "yaw_deg": 2
     },
     {
-      "id": "s2_t2_green_barrel",
-      "role": "cargo", "category": "barrel", "color": "green", "material_hint": "plastic",
-      "label_zh": "南排2跨二层绿桶", "rack": "S", "bay": 2, "tier": 2,
-      "asset": "Environments/Simple_Warehouse/Props/SM_BarelPlastic_A_01.usd",
-      "pos_xyz": [-2.35, -11.15, 1.33], "yaw_deg": 0, "tint_rgb": [0.02, 0.32, 0.05]
+      "id": "s2_t1_barrel_b1",
+      "role": "cargo", "category": "barrel", "color": "native", "material_hint": "plastic",
+      "label_zh": "南排2跨一层中号桶", "rack": "S", "bay": 2, "tier": 1,
+      "asset": "Environments/Simple_Warehouse/Props/SM_BarelPlastic_B_01.usd",
+      "pos_xyz": [0.05, -11.20, 0.21], "yaw_deg": -15
     },
     {
-      "id": "s2_t2_blue_box",
-      "role": "cargo", "category": "storage_box", "color": "blue", "material_hint": "plastic",
-      "label_zh": "南排2跨二层蓝箱", "rack": "S", "bay": 2, "tier": 2,
-      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxA_02.usd",
-      "pos_xyz": [-1.15, -11.15, 1.33], "yaw_deg": 0, "tint_rgb": [0.02, 0.10, 0.58]
-    },
-    {
-      "id": "s2_t2_cardbox_small",
+      "id": "s2_t2_cardbox_b1",
       "role": "cargo", "category": "cardboard_box", "color": "brown", "material_hint": "cardboard",
-      "label_zh": "南排2跨二层纸箱", "rack": "S", "bay": 2, "tier": 2,
-      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxC_01.usd",
-      "pos_xyz": [-0.05, -11.15, 1.33], "yaw_deg": 0, "scale": [1.2, 1.2, 1.5]
+      "label_zh": "南排2跨二层方纸箱", "rack": "S", "bay": 2, "tier": 2,
+      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxB_01.usd",
+      "pos_xyz": [-2.45, -11.18, 1.54], "yaw_deg": 5
     },
     {
-      "id": "s2_t3_red_barrel",
-      "role": "cargo", "category": "barrel", "color": "red", "material_hint": "plastic",
-      "label_zh": "南排2跨三层红桶", "rack": "S", "bay": 2, "tier": 3,
-      "asset": "Environments/Simple_Warehouse/Props/SM_BarelPlastic_A_01.usd",
-      "pos_xyz": [-2.10, -11.15, 2.83], "yaw_deg": 0, "tint_rgb": [0.55, 0.02, 0.02]
+      "id": "s2_t2_cardbox_d4_top",
+      "role": "cargo", "category": "cardboard_box", "color": "brown", "material_hint": "cardboard",
+      "label_zh": "南排2跨二层叠放扁纸箱", "rack": "S", "bay": 2, "tier": 2,
+      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxD_04.usd",
+      "pos_xyz": [-2.42, -11.15, 2.04], "yaw_deg": -6
     },
     {
-      "id": "s2_t3_yellow_box",
-      "role": "cargo", "category": "storage_box", "color": "yellow", "material_hint": "plastic",
-      "label_zh": "南排2跨三层黄箱", "rack": "S", "bay": 2, "tier": 3,
-      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxA_02.usd",
-      "pos_xyz": [-0.65, -11.15, 2.83], "yaw_deg": 0, "tint_rgb": [0.76, 0.52, 0.01]
+      "id": "s2_t2_crate_b1",
+      "role": "cargo", "category": "plastic_crate", "color": "native", "material_hint": "plastic",
+      "label_zh": "南排2跨二层周转箱B1", "rack": "S", "bay": 2, "tier": 2,
+      "asset": "Environments/Simple_Warehouse/Props/SM_CratePlastic_B_01.usd",
+      "pos_xyz": [-1.25, -11.15, 1.54], "yaw_deg": 90
+    },
+    {
+      "id": "s2_t2_crate_note_b3_top",
+      "role": "cargo", "category": "plastic_crate", "color": "native", "material_hint": "plastic",
+      "label_zh": "南排2跨二层带标签小料箱", "rack": "S", "bay": 2, "tier": 2,
+      "asset": "Environments/Simple_Warehouse/Props/SM_CratePlasticNote_B_03.usd",
+      "pos_xyz": [-1.22, -11.12, 1.82], "yaw_deg": 84
+    },
+    {
+      "id": "s2_t2_barrel_c1",
+      "role": "cargo", "category": "barrel", "color": "native", "material_hint": "plastic",
+      "label_zh": "南排2跨二层中号塑料桶", "rack": "S", "bay": 2, "tier": 2,
+      "asset": "Environments/Simple_Warehouse/Props/SM_BarelPlastic_C_01.usd",
+      "pos_xyz": [-0.15, -11.15, 1.54], "yaw_deg": 0
+    },
+    {
+      "id": "s2_t2_bottle_b1",
+      "role": "cargo", "category": "bottle", "color": "native", "material_hint": "plastic",
+      "label_zh": "南排2跨二层工业塑料瓶B", "rack": "S", "bay": 2, "tier": 2,
+      "asset": "Environments/Simple_Warehouse/Props/SM_BottlePlasticB_01.usd",
+      "pos_xyz": [0.35, -11.02, 1.54], "yaw_deg": 10
+    },
+    {
+      "id": "s2_t2_bottle_c1",
+      "role": "cargo", "category": "bottle", "color": "native", "material_hint": "plastic",
+      "label_zh": "南排2跨二层工业塑料瓶C", "rack": "S", "bay": 2, "tier": 2,
+      "asset": "Environments/Simple_Warehouse/Props/SM_BottlePlasticC_01.usd",
+      "pos_xyz": [0.52, -11.02, 1.54], "yaw_deg": -20
+    },
+    {
+      "id": "s2_t3_barrel_d1",
+      "role": "cargo", "category": "barrel", "color": "native", "material_hint": "plastic",
+      "label_zh": "南排2跨三层小塑料桶1", "rack": "S", "bay": 2, "tier": 3,
+      "asset": "Environments/Simple_Warehouse/Props/SM_BarelPlastic_D_01.usd",
+      "pos_xyz": [-2.35, -11.15, 3.04], "yaw_deg": 0
+    },
+    {
+      "id": "s2_t3_barrel_d2",
+      "role": "cargo", "category": "barrel", "color": "native", "material_hint": "plastic",
+      "label_zh": "南排2跨三层小塑料桶2", "rack": "S", "bay": 2, "tier": 3,
+      "asset": "Environments/Simple_Warehouse/Props/SM_BarelPlastic_D_02.usd",
+      "pos_xyz": [-1.95, -11.15, 3.04], "yaw_deg": 15
+    },
+    {
+      "id": "s2_t3_cardbox_b2",
+      "role": "cargo", "category": "cardboard_box", "color": "brown", "material_hint": "cardboard",
+      "label_zh": "南排2跨三层纸箱", "rack": "S", "bay": 2, "tier": 3,
+      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxB_02.usd",
+      "pos_xyz": [-0.85, -11.18, 3.04], "yaw_deg": 4
     },
 
     {
-      "id": "se_pallet_a",
-      "role": "structure", "category": "pallet", "color": "wood", "material_hint": "wood",
-      "label_zh": "东南区托盘A", "rack": "SE", "bay": 1, "tier": 1,
-      "asset": "Environments/Simple_Warehouse/Props/SM_PaletteA_01.usd",
-      "pos_xyz": [2.60, -9.80, 0.0], "yaw_deg": 0
+      "id": "se_rackpile_06",
+      "role": "cargo", "category": "cargo_pile", "color": "mixed", "material_hint": "cardboard_and_plastic",
+      "label_zh": "东南区大型缠膜托盘货垛", "rack": "SE", "bay": 1, "tier": 1,
+      "asset": "Environments/Simple_Warehouse/Props/SM_RackPile_06.usd",
+      "pos_xyz": [3.30, -9.80, 0.0], "yaw_deg": 0
     },
     {
-      "id": "se_pallet_b",
-      "role": "structure", "category": "pallet", "color": "wood", "material_hint": "wood",
-      "label_zh": "东南区托盘B", "rack": "SE", "bay": 1, "tier": 1,
-      "asset": "Environments/Simple_Warehouse/Props/SM_PaletteA_01.usd",
-      "pos_xyz": [3.90, -9.80, 0.0], "yaw_deg": 0
-    },
-    {
-      "id": "se_red_barrel",
-      "role": "cargo", "category": "barrel", "color": "red", "material_hint": "plastic",
-      "label_zh": "东南托盘红桶", "rack": "SE", "bay": 1, "tier": 1,
-      "asset": "Environments/Simple_Warehouse/Props/SM_BarelPlastic_A_01.usd",
-      "pos_xyz": [2.55, -9.80, 0.21], "yaw_deg": 0, "tint_rgb": [0.55, 0.02, 0.02]
-    },
-    {
-      "id": "se_cardbox_big",
-      "role": "cargo", "category": "cardboard_box", "color": "brown", "material_hint": "cardboard",
-      "label_zh": "东南托盘大纸箱", "rack": "SE", "bay": 1, "tier": 1,
-      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxA_02.usd",
-      "pos_xyz": [3.90, -9.80, 0.21], "yaw_deg": 0, "scale": [1.1, 1.1, 1.3]
-    },
-    {
-      "id": "se_top_green_box",
-      "role": "cargo", "category": "storage_box", "color": "green", "material_hint": "plastic",
-      "label_zh": "东南托盘叠放绿箱", "rack": "SE", "bay": 1, "tier": 2,
-      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxC_01.usd",
-      "pos_xyz": [3.90, -9.80, 0.86], "yaw_deg": 12, "scale": [1.1, 1.1, 1.4], "tint_rgb": [0.02, 0.34, 0.05]
+      "id": "se_emergency_board",
+      "role": "landmark", "category": "emergency_board", "color": "red_white", "material_hint": "metal_and_plastic",
+      "label_zh": "东南墙急救消防展板", "rack": "SE", "bay": 1, "tier": 2,
+      "asset": "Environments/Simple_Warehouse/Props/SM_EmergencyBoardFull_01.usd",
+      "pos_xyz": [6.10, -11.82, 1.35], "yaw_deg": 90
     },
     {
       "id": "se_fuse_cabinet",
       "role": "obstacle", "category": "fuse_cabinet", "color": "grey", "material_hint": "metal",
       "label_zh": "东南区立式配电柜", "rack": "SE", "bay": 1, "tier": 1,
       "asset": "Environments/Simple_Warehouse/Props/SM_FuseBox_01.usd",
-      "pos_xyz": [5.40, -10.00, 0.0], "yaw_deg": 135
+      "pos_xyz": [5.60, -9.80, 0.0], "yaw_deg": 135
     },
 
     {
-      "id": "e1_t1_blue_box",
-      "role": "cargo", "category": "storage_box", "color": "blue", "material_hint": "plastic",
-      "label_zh": "东排1跨一层蓝箱", "rack": "E", "bay": 1, "tier": 1,
-      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxA_02.usd",
-      "pos_xyz": [8.10, -5.60, 0.21], "yaw_deg": 90, "tint_rgb": [0.02, 0.10, 0.58]
+      "id": "e1_t1_cardbox_a1",
+      "role": "cargo", "category": "cardboard_box", "color": "brown", "material_hint": "cardboard",
+      "label_zh": "东排1跨一层大纸箱", "rack": "E", "bay": 1, "tier": 1,
+      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxA_01.usd",
+      "pos_xyz": [8.10, -5.75, 0.21], "yaw_deg": 88
     },
     {
-      "id": "e1_t1_orange_barrel",
-      "role": "cargo", "category": "barrel", "color": "orange", "material_hint": "plastic",
-      "label_zh": "东排1跨一层橙桶", "rack": "E", "bay": 1, "tier": 1,
-      "asset": "Environments/Simple_Warehouse/Props/SM_BarelPlastic_A_01.usd",
-      "pos_xyz": [8.10, -4.30, 0.21], "yaw_deg": 0, "tint_rgb": [0.78, 0.16, 0.01]
+      "id": "e1_t1_barrel_b2",
+      "role": "cargo", "category": "barrel", "color": "native", "material_hint": "plastic",
+      "label_zh": "东排1跨一层塑料桶", "rack": "E", "bay": 1, "tier": 1,
+      "asset": "Environments/Simple_Warehouse/Props/SM_BarelPlastic_B_02.usd",
+      "pos_xyz": [8.10, -4.50, 0.21], "yaw_deg": 20
     },
     {
-      "id": "e1_t2_green_barrel",
-      "role": "cargo", "category": "barrel", "color": "green", "material_hint": "plastic",
-      "label_zh": "东排1跨二层绿桶", "rack": "E", "bay": 1, "tier": 2,
-      "asset": "Environments/Simple_Warehouse/Props/SM_BarelPlastic_A_03.usd",
-      "pos_xyz": [8.10, -5.80, 1.33], "yaw_deg": 0, "tint_rgb": [0.02, 0.34, 0.05]
+      "id": "e1_t1_crate_d1",
+      "role": "cargo", "category": "plastic_crate", "color": "native", "material_hint": "plastic",
+      "label_zh": "东排1跨一层浅周转箱", "rack": "E", "bay": 1, "tier": 1,
+      "asset": "Environments/Simple_Warehouse/Props/SM_CratePlastic_D_01.usd",
+      "pos_xyz": [8.10, -3.25, 0.21], "yaw_deg": 2
     },
     {
-      "id": "e1_t2_yellow_box",
-      "role": "cargo", "category": "storage_box", "color": "yellow", "material_hint": "plastic",
-      "label_zh": "东排1跨二层黄箱", "rack": "E", "bay": 1, "tier": 2,
-      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxA_02.usd",
-      "pos_xyz": [8.10, -4.50, 1.33], "yaw_deg": 90, "tint_rgb": [0.76, 0.52, 0.01]
+      "id": "e1_t2_crate_a1",
+      "role": "cargo", "category": "plastic_crate", "color": "native", "material_hint": "plastic",
+      "label_zh": "东排1跨二层周转箱A1", "rack": "E", "bay": 1, "tier": 2,
+      "asset": "Environments/Simple_Warehouse/Props/SM_CratePlastic_A_01.usd",
+      "pos_xyz": [8.10, -5.75, 1.54], "yaw_deg": 92
     },
     {
-      "id": "e1_t2_red_box",
-      "role": "cargo", "category": "storage_box", "color": "red", "material_hint": "plastic",
-      "label_zh": "东排1跨二层红箱", "rack": "E", "bay": 1, "tier": 2,
-      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxC_01.usd",
-      "pos_xyz": [8.10, -3.30, 1.33], "yaw_deg": 0, "scale": [1.3, 1.3, 1.8], "tint_rgb": [0.55, 0.02, 0.02]
+      "id": "e1_t2_crate_b4_top",
+      "role": "cargo", "category": "plastic_crate", "color": "native", "material_hint": "plastic",
+      "label_zh": "东排1跨二层叠放小周转箱", "rack": "E", "bay": 1, "tier": 2,
+      "asset": "Environments/Simple_Warehouse/Props/SM_CratePlastic_B_04.usd",
+      "pos_xyz": [8.08, -5.72, 1.98], "yaw_deg": 85
     },
     {
-      "id": "e1_t3_blue_barrel",
+      "id": "e1_t2_barrel_a1",
       "role": "cargo", "category": "barrel", "color": "blue", "material_hint": "plastic",
-      "label_zh": "东排1跨三层蓝桶", "rack": "E", "bay": 1, "tier": 3,
+      "label_zh": "东排1跨二层蓝桶", "rack": "E", "bay": 1, "tier": 2,
       "asset": "Environments/Simple_Warehouse/Props/SM_BarelPlastic_A_01.usd",
-      "pos_xyz": [8.10, -5.20, 2.83], "yaw_deg": 0
+      "pos_xyz": [8.10, -4.50, 1.54], "yaw_deg": -10
     },
     {
-      "id": "e1_t3_cardbox",
+      "id": "e1_t2_cardbox_c2",
+      "role": "cargo", "category": "cardboard_box", "color": "brown", "material_hint": "cardboard",
+      "label_zh": "东排1跨二层中纸箱", "rack": "E", "bay": 1, "tier": 2,
+      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxC_02.usd",
+      "pos_xyz": [8.10, -3.25, 1.54], "yaw_deg": 5
+    },
+    {
+      "id": "e1_t3_rackpile_03",
+      "role": "cargo", "category": "cargo_pile", "color": "mixed", "material_hint": "cardboard_and_plastic",
+      "label_zh": "东排1跨三层打包货堆", "rack": "E", "bay": 1, "tier": 3,
+      "asset": "Environments/Simple_Warehouse/Props/SM_RackPile_03.usd",
+      "pos_xyz": [8.10, -5.65, 3.04], "yaw_deg": 0
+    },
+    {
+      "id": "e1_t3_cardbox_a2",
       "role": "cargo", "category": "cardboard_box", "color": "brown", "material_hint": "cardboard",
       "label_zh": "东排1跨三层大纸箱", "rack": "E", "bay": 1, "tier": 3,
       "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxA_02.usd",
-      "pos_xyz": [8.10, -3.70, 2.83], "yaw_deg": 90
+      "pos_xyz": [8.10, -3.50, 3.04], "yaw_deg": 91
+    },
+
+    {
+      "id": "e2_t2_crate_e2",
+      "role": "cargo", "category": "plastic_crate", "color": "native", "material_hint": "plastic",
+      "label_zh": "东排2跨二层周转箱E2", "rack": "E", "bay": 2, "tier": 2,
+      "asset": "Environments/Simple_Warehouse/Props/SM_CratePlastic_E_02.usd",
+      "pos_xyz": [8.10, -1.75, 1.54], "yaw_deg": 3
     },
     {
-      "id": "e2_t2_purple_box",
-      "role": "cargo", "category": "storage_box", "color": "purple", "material_hint": "plastic",
-      "label_zh": "东排2跨二层紫箱", "rack": "E", "bay": 2, "tier": 2,
-      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxA_02.usd",
-      "pos_xyz": [8.10, -1.50, 1.33], "yaw_deg": 90, "tint_rgb": [0.22, 0.02, 0.42]
-    },
-    {
-      "id": "e2_t2_white_barrel",
+      "id": "e2_t2_barrel_a3",
       "role": "cargo", "category": "barrel", "color": "white", "material_hint": "plastic",
       "label_zh": "东排2跨二层白桶", "rack": "E", "bay": 2, "tier": 2,
       "asset": "Environments/Simple_Warehouse/Props/SM_BarelPlastic_A_03.usd",
-      "pos_xyz": [8.10, -0.20, 1.33], "yaw_deg": 0
+      "pos_xyz": [8.10, -0.50, 1.54], "yaw_deg": 0
     },
     {
       "id": "e2_t2_extinguisher",
       "role": "cargo", "category": "fire_extinguisher", "color": "red", "material_hint": "metal",
       "label_zh": "东排2跨二层灭火器", "rack": "E", "bay": 2, "tier": 2,
       "asset": "Environments/Simple_Warehouse/Props/SM_FireExtinguisher_02.usd",
-      "pos_xyz": [7.85, 0.85, 1.33], "yaw_deg": -90, "scale": [1.35, 1.35, 1.35]
+      "pos_xyz": [7.88, 0.65, 1.54], "yaw_deg": -90
     },
     {
-      "id": "e2_t3_red_barrel",
-      "role": "cargo", "category": "barrel", "color": "red", "material_hint": "plastic",
-      "label_zh": "东排2跨三层红桶", "rack": "E", "bay": 2, "tier": 3,
-      "asset": "Environments/Simple_Warehouse/Props/SM_BarelPlastic_A_01.usd",
-      "pos_xyz": [8.10, -0.80, 2.83], "yaw_deg": 0, "tint_rgb": [0.55, 0.02, 0.02]
+      "id": "e2_t3_barrel_c2",
+      "role": "cargo", "category": "barrel", "color": "native", "material_hint": "plastic",
+      "label_zh": "东排2跨三层塑料桶", "rack": "E", "bay": 2, "tier": 3,
+      "asset": "Environments/Simple_Warehouse/Props/SM_BarelPlastic_C_02.usd",
+      "pos_xyz": [8.10, -1.25, 3.04], "yaw_deg": 12
     },
     {
-      "id": "e2_t3_green_box",
-      "role": "cargo", "category": "storage_box", "color": "green", "material_hint": "plastic",
-      "label_zh": "东排2跨三层绿箱", "rack": "E", "bay": 2, "tier": 3,
-      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxA_02.usd",
-      "pos_xyz": [8.10, 0.65, 2.83], "yaw_deg": 90, "tint_rgb": [0.02, 0.34, 0.05]
+      "id": "e2_t3_cardbox_b1",
+      "role": "cargo", "category": "cardboard_box", "color": "brown", "material_hint": "cardboard",
+      "label_zh": "东排2跨三层方纸箱", "rack": "E", "bay": 2, "tier": 3,
+      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxB_01.usd",
+      "pos_xyz": [8.10, 0.50, 3.04], "yaw_deg": -4
     },
 
     {
       "id": "aisle_pushcart_base",
       "role": "obstacle", "category": "pushcart", "color": "grey", "material_hint": "metal",
-      "label_zh": "通道手推车", "rack": "AISLE", "bay": 0, "tier": 1,
+      "label_zh": "通道平板手推车", "rack": "AISLE", "bay": 0, "tier": 1,
       "asset": "Environments/Simple_Warehouse/Props/SM_PushcartA_02.usd",
-      "pos_xyz": [-5.20, 1.80, 0.0], "yaw_deg": 20
+      "pos_xyz": [-5.20, 1.80, 0.0], "yaw_deg": 18
     },
     {
-      "id": "aisle_pushcart_box",
-      "role": "cargo", "category": "storage_box", "color": "orange", "material_hint": "plastic",
-      "label_zh": "手推车上橙色箱", "rack": "AISLE", "bay": 0, "tier": 1,
+      "id": "aisle_pushcart_box_1",
+      "role": "cargo", "category": "cardboard_box", "color": "brown", "material_hint": "cardboard",
+      "label_zh": "手推车上大纸箱", "rack": "AISLE", "bay": 0, "tier": 1,
       "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxA_02.usd",
-      "pos_xyz": [-5.20, 1.80, 0.38], "yaw_deg": 20, "tint_rgb": [0.78, 0.16, 0.01]
+      "pos_xyz": [-5.30, 1.50, 0.38], "yaw_deg": 18
     },
     {
-      "id": "aisle_rackshield_north",
-      "role": "obstacle", "category": "rack_shield", "color": "yellow", "material_hint": "metal",
-      "label_zh": "通道黄色防撞护栏", "rack": "AISLE", "bay": 0, "tier": 1,
-      "asset": "Environments/Simple_Warehouse/Props/SM_Rackshield_02.usd",
-      "pos_xyz": [-1.20, -1.60, 0.0], "yaw_deg": 0
+      "id": "aisle_pushcart_crate_2",
+      "role": "cargo", "category": "plastic_crate", "color": "native", "material_hint": "plastic",
+      "label_zh": "手推车上带标签周转箱", "rack": "AISLE", "bay": 0, "tier": 1,
+      "asset": "Environments/Simple_Warehouse/Props/SM_CratePlasticNote_A_01.usd",
+      "pos_xyz": [-5.08, 2.25, 0.38], "yaw_deg": 108
+    },
+    {
+      "id": "aisle_wet_floor_sign",
+      "role": "obstacle", "category": "wet_floor_sign", "color": "yellow", "material_hint": "plastic",
+      "label_zh": "通道黄色小心地滑牌", "rack": "AISLE", "bay": 0, "tier": 1,
+      "asset": "Environments/Simple_Warehouse/Props/S_WetFloorSign.usd",
+      "pos_xyz": [-1.20, -0.60, 0.0], "yaw_deg": -35
+    },
+    {
+      "id": "aisle_cone_1",
+      "role": "obstacle", "category": "traffic_cone", "color": "orange_white", "material_hint": "plastic",
+      "label_zh": "叉车旁警示锥1", "rack": "AISLE", "bay": 0, "tier": 1,
+      "asset": "Environments/Simple_Warehouse/Props/S_TrafficCone.usd",
+      "pos_xyz": [1.35, -3.55, 0.0], "yaw_deg": 0
+    },
+    {
+      "id": "aisle_cone_2",
+      "role": "obstacle", "category": "traffic_cone", "color": "orange_white", "material_hint": "plastic",
+      "label_zh": "叉车旁警示锥2", "rack": "AISLE", "bay": 0, "tier": 1,
+      "asset": "Environments/Simple_Warehouse/Props/S_TrafficCone.usd",
+      "pos_xyz": [1.35, -1.95, 0.0], "yaw_deg": 15
+    },
+    {
+      "id": "aisle_cone_3",
+      "role": "obstacle", "category": "traffic_cone", "color": "orange_white", "material_hint": "plastic",
+      "label_zh": "西侧通道警示锥", "rack": "AISLE", "bay": 0, "tier": 1,
+      "asset": "Environments/Simple_Warehouse/Props/S_TrafficCone.usd",
+      "pos_xyz": [-5.40, -3.70, 0.0], "yaw_deg": 0
     }
   ],
   "presets": {
     "aisle_pushcart": {
-      "description": "Forward obstacle right along the northwest aisle toward West Bay 2 to trigger local-map rejection and red-box overlay.",
+      "description": "Loaded pushcart right along the northwest aisle toward West Bay 2 to trigger local-map rejection and red-box overlay.",
       "items": [
         {
           "id": "obs_aisle_cart",
@@ -497,46 +626,46 @@
         },
         {
           "id": "obs_aisle_barrel",
-          "role": "obstacle", "category": "barrel", "color": "orange", "material_hint": "plastic",
+          "role": "obstacle", "category": "barrel", "color": "blue", "material_hint": "plastic",
           "label_zh": "手推车上高桶障碍", "rack": "OBS", "bay": 0, "tier": 1,
           "asset": "Environments/Simple_Warehouse/Props/SM_BarelPlastic_A_01.usd",
-          "pos_xyz": [-4.40, -3.10, 0.38], "yaw_deg": 0, "scale": [1.0, 1.0, 1.55], "tint_rgb": [0.82, 0.16, 0.01]
+          "pos_xyz": [-4.40, -3.10, 0.38], "yaw_deg": 0, "scale": [1.0, 1.0, 1.55]
         }
       ]
     },
     "narrow_cabinet": {
-      "description": "Tall standing cabinet mid-aisle to test mid-flight braking.",
+      "description": "Tall standing industrial fuse cabinet mid-aisle to test mid-flight braking.",
       "items": [
         {
           "id": "obs_tall_cabinet",
-          "role": "obstacle", "category": "fuse_cabinet", "color": "red", "material_hint": "metal",
-          "label_zh": "通道高柜障碍", "rack": "OBS", "bay": 0, "tier": 1,
+          "role": "obstacle", "category": "fuse_cabinet", "color": "grey", "material_hint": "metal",
+          "label_zh": "通道立式电柜障碍", "rack": "OBS", "bay": 0, "tier": 1,
           "asset": "Environments/Simple_Warehouse/Props/SM_FuseBox_01.usd",
-          "pos_xyz": [-3.00, -2.50, 0.0], "yaw_deg": 0, "scale": [1.4, 1.4, 1.4], "tint_rgb": [0.58, 0.03, 0.02]
+          "pos_xyz": [-3.00, -2.50, 0.0], "yaw_deg": 0, "scale": [1.3, 1.3, 1.3]
         }
       ]
     },
     "overhead_beam": {
-      "description": "Low overhead horizontal beam above spawn hover at Z=2.95 m to verify upper ToF rangefinder blocking (A5).",
+      "description": "Low overhead horizontal steel bracket beam above spawn hover at Z=2.95 m to verify upper ToF rangefinder blocking (A5).",
       "items": [
         {
           "id": "obs_overhead_beam",
-          "role": "obstacle", "category": "overhead_beam", "color": "yellow", "material_hint": "metal",
-          "label_zh": "上方限高横梁", "rack": "OBS", "bay": 0, "tier": 3,
-          "primitive": "box", "size_xyz": [3.2, 0.45, 0.14],
-          "pos_xyz": [-3.00, -5.00, 2.95], "yaw_deg": 0, "tint_rgb": [0.78, 0.52, 0.01]
+          "role": "obstacle", "category": "overhead_beam", "color": "steel", "material_hint": "metal",
+          "label_zh": "上方限高钢梁", "rack": "OBS", "bay": 0, "tier": 3,
+          "asset": "Environments/Simple_Warehouse/Props/SM_BracketBeam_3m.usd",
+          "pos_xyz": [-3.00, -5.00, 2.95], "yaw_deg": 0, "scale": [1.0, 4.0, 2.0]
         }
       ]
     },
     "below_pallet": {
-      "description": "Elevated cargo platform forward of spawn (Z=1.15 m) to verify downward ToF rangefinder blocking when descending (A5).",
+      "description": "Stacked pallets and cargo pile forward of spawn (~1.1 m tall) to verify downward ToF rangefinder blocking when descending (A5).",
       "items": [
         {
-          "id": "obs_below_platform",
-          "role": "obstacle", "category": "cargo_platform", "color": "orange", "material_hint": "wood_or_plastic",
-          "label_zh": "下方障碍货台", "rack": "OBS", "bay": 0, "tier": 1,
-          "primitive": "box", "size_xyz": [1.6, 1.6, 1.15],
-          "pos_xyz": [-3.00, -3.50, 0.0], "yaw_deg": 0, "tint_rgb": [0.76, 0.18, 0.01]
+          "id": "obs_below_pile",
+          "role": "obstacle", "category": "cargo_pile", "color": "mixed", "material_hint": "cardboard_and_plastic",
+          "label_zh": "下方障碍货垛", "rack": "OBS", "bay": 0, "tier": 1,
+          "asset": "Environments/Simple_Warehouse/Props/SM_RackPile_06.usd",
+          "pos_xyz": [-3.00, -3.50, 0.0], "yaw_deg": 0
         }
       ]
     }

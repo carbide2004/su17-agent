@@ -34,6 +34,7 @@ ASSET_Z_MIN = {
     "Environments/Simple_Warehouse/Props/SM_SignA_02.usd": -0.11,
     "Environments/Simple_Warehouse/Props/SM_SignB_02.usd": -0.11,
     "Environments/Simple_Warehouse/Props/SM_SignB_11.usd": -0.25,
+    "Environments/Simple_Warehouse/Props/SM_EmergencyBoardFull_01.usd": -0.58,
     "Props/KLT_Bin/small_KLT_visual_collision.usd": -0.075,
     "Props/Forklift/forklift.usd": 0.0,
 }
@@ -203,6 +204,17 @@ def _build_extra_rack(stage, root_path: str, asset_root: Path, rack: dict[str, A
                     (px, py, 0.0),
                     yaw_deg=yaw_deg,
                 )
+        if rack.get("shelf_pallets", False):
+            for t_idx, top_z in enumerate(tier_tops, start=2):
+                for p_idx, offset in enumerate((-1.25, 0.0, 1.25), start=1):
+                    px, py = bx + offset * ux, by + offset * uy
+                    _add_reference_prim(
+                        stage,
+                        f"{rack_prim.GetPath()}/Bay_{b+1}_Tier_{t_idx}_Pallet_{p_idx}",
+                        pallet_usd,
+                        (px, py, top_z),
+                        yaw_deg=yaw_deg,
+                    )
     created_records.append({
         "id": f"rack_{rid}",
         "prim_path": str(rack_prim.GetPath()),
