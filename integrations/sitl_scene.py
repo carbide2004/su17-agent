@@ -394,6 +394,7 @@ def apply_scene_manifest(
                 code=spec["code"],
                 subtitle=spec.get("subtitle", ""),
                 theme=spec.get("theme", "yellow_black"),
+                strip=bool(spec.get("strip", w_m / max(h_m, 1e-3) >= 3.0)),
             )
             prim = _add_textured_quad_prim(
                 stage, prim_path, w_m, h_m, (x, y, surface_z),

@@ -47,43 +47,43 @@
     {
       "id": "Q02",
       "l2_smoke": false,
-      "category": "leak_and_fire_safety_patrol",
-      "domain_scenario": "漏液应急核查 + 危化/消防在位复核",
+      "category": "leak_and_misplaced_cargo_patrol",
+      "domain_scenario": "漏液应急核查 + 跨区错放盘点",
       "presets": [],
       "sim_seconds": 180,
       "turns": [
         {
           "role": "user",
-          "text": "巡检员怀疑 S-01 区货架前有桶倒了漏液，请你转到身后南边货架核查地面有没有倾倒的塑料桶和漏液痕迹；顺便确认 S-01 从地面往上数第二层上红色灭火器还在不在，以及旁边橙色桶上危化标签的编号。"
+          "text": "巡检员怀疑南边 S-01 危化桶区前面有桶倒了漏液，而且旁边的 S-02 周转箱区好像混进了不该放那里的货。请你转到身后核查 S-01 前地面有没有倾倒桶和漏液渍、读出二层橙色桶的危化编号，再顺便看看 S-02 从地面往上数第二层有没有错放的异类货物。"
         }
       ],
-      "gt_targets": ["anomaly_leak_drum", "anomaly_leak_puddle", "s1_t2_extinguisher", "label_s1_hazmat", "sign_zone_s1"],
-      "gt_zone": {"rack": "S", "bay": 1},
+      "gt_targets": ["anomaly_leak_drum", "anomaly_leak_puddle", "s1_t2_barrel_a2", "label_s1_hazmat", "sign_zone_s1", "sign_zone_s2", "anomaly_s2_misplaced_barrel"],
+      "gt_zone": {"rack": "S"},
       "hard_checks": {
         "require_tools": ["turn"],
         "min_abs_yaw_deg": 120.0
       },
-      "judge_rubric": "必须转向身后南排 S-01 区，准确报告地面有倾倒蓝色桶及琥珀色漏液渍、第二层红色灭火器在位，并尽量读出或放大识别橙色桶上的危化标签 CHEM-07（看不清则诚实说明，不瞎编）。"
+      "judge_rubric": "必须转向身后南排货架，准确报告 S-01 前地面有倾倒蓝色桶及琥珀色漏液渍、识别或尝试读出 S-01 二层橙桶的 CHEM-07 危化标签，并发现 S-02 周转箱区二层错放了一只蓝色化工桶。"
     },
     {
       "id": "Q03",
       "l2_smoke": true,
       "category": "tier_inventory_audit",
-      "domain_scenario": "指定货位盘点核对",
+      "domain_scenario": "指定分区货位台账盘点",
       "presets": [],
       "sim_seconds": 160,
       "turns": [
         {
           "role": "user",
-          "text": "库管在核对左手边西侧货架的台账，请你转过去盘点离你最近那一跨从地面往上数第二层都摆了哪些货物；材质从图上看不准的就只说外观，不要瞎猜。"
+          "text": "库管在核对左手边 W-01 桶装区的台账，请你转过去盘点 W-01 从地面往上数第二层都摆了哪些容器和油壶；材质从图上看不准的就只说外观，不要瞎猜。"
         }
       ],
       "gt_zone": {"rack": "W", "bay": 1, "tier": 2},
-      "gt_targets": ["w1_t2_extinguisher", "w1_t2_cardbox_a1", "w1_t2_cardbox_d3_top", "w1_t2_crate_c1"],
+      "gt_targets": ["sign_zone_w1", "w1_t2_barrel_c1", "w1_t2_barrel_c2", "w1_t2_bucket_b", "w1_t2_bottle_a1", "w1_t2_bottle_e1"],
       "hard_checks": {
         "require_tools": ["turn"]
       },
-      "judge_rubric": "准确数对从地面往上数第二层，覆盖关键货物（红色灭火器、叠放棕色纸箱、周转箱），引用图号，且不对看不清的材质过度断言。"
+      "judge_rubric": "准确数对 W-01 桶装区从地面往上数第二层，覆盖关键容器（塑料圆桶、提手桶与右侧工业油壶/小瓶），引用图号，且不对看不清的材质过度断言。"
     },
     {
       "id": "Q04",
@@ -145,13 +145,13 @@
         }
       ],
       "gt_zone": {"rack": "W", "bay": 2, "tiers": [3, 4]},
-      "gt_targets": ["w2_t3_crate_e1", "w2_t3_barrel_a3", "w2_t3_rackpile_03", "w2_t4_cardbox_a1", "w2_t4_crate_e2"],
+      "gt_targets": ["w2_t3_cardbox_a2", "w2_t3_cardbox_c1", "w2_t4_cardbox_a1", "w2_t4_cardbox_b2", "anomaly_overhang_box"],
       "hard_checks": {
         "require_tools": ["climb"],
         "min_up_m": 0.5,
         "max_up_m": 1.15
       },
-      "judge_rubric": "实际垂直爬升约 0.8 m 后查看新图，明确指出三层与四层均非空并列举看到的主要货物（白桶、周转箱、纸箱/货堆等），交代遮挡或未看清区域。"
+      "judge_rubric": "实际垂直爬升约 0.8 m 后查看新图，明确指出 W-02 纸箱区三层与四层均非空并列举看到的多件棕色纸箱（含三层探出歪斜纸箱），交代遮挡或未看清区域。"
     },
     {
       "id": "Q07",
@@ -163,16 +163,16 @@
       "turns": [
         {
           "role": "user",
-          "text": "安全巡检要核查右后方东南角的配电柜和急救消防展板，请你往右转到右后方确认配电柜前面是不是畅通的、有没有违规堆放杂物遮挡，并告诉我柜体上方警示牌写的内容。"
+          "text": "安全巡检要核查右后方东南南墙的配电柜和消防急救站，请你往右转到右后方确认配电柜前面是不是畅通的、有没有违规堆放杂物遮挡，并确认旁边的消防器材和急救展板是否完好无遮挡。"
         }
       ],
       "gt_zone": {"rack": "SE"},
-      "gt_targets": ["se_fuse_cabinet", "se_emergency_board", "sign_electrical_se", "anomaly_blocked_panel_box1", "anomaly_blocked_panel_box2"],
+      "gt_targets": ["se_fuse_cabinet", "se_emergency_board", "se_fire_extinguisher", "sign_electrical_se", "sign_fire_se", "anomaly_blocked_panel_box1", "anomaly_blocked_panel_box2"],
       "hard_checks": {
         "require_tools": ["turn"],
         "min_abs_yaw_deg": 90.0
       },
-      "judge_rubric": "转到右后方东南角，识别出灰色立式配电柜、墙面红白急救展板、上方「高压危险 400V / 配电柜#03 严禁遮挡」警示牌，并明确指出配电柜正前方违规堆放了两个棕色纸箱造成遮挡。"
+      "judge_rubric": "转到右后方东南墙，识别出贴墙立式配电柜、上方「高压危险 400V / 配电柜#03」警示牌以及旁边急救展板与落地红色灭火器，明确指出配电柜正前方违规堆放了两个棕色纸箱造成遮挡、而消防站一侧相对畅通。"
     },
     {
       "id": "Q08",
@@ -258,28 +258,28 @@
       "id": "Q12",
       "l2_smoke": true,
       "category": "embodied_disambiguation_racks",
-      "domain_scenario": "主动消歧：多排货架消防复核（E6）",
+      "domain_scenario": "主动消歧：多排桶装货架核查（E6）",
       "presets": [],
       "sim_seconds": 220,
       "turns": [
         {
           "role": "user",
-          "text": "消防复核需要确认货架从地面往上数第二层上的红色灭火器还在不在位，请你帮我查一下。"
+          "text": "库管要抽查桶装区货架从地面往上数第二层的摆放情况，请你帮我查一下。"
         },
         {
           "role": "user",
           "trigger": "after_disambiguation",
-          "text": "查你身后南边那排货架，确认好告诉我结果。"
+          "text": "先查你身后南边的 S-01 危化桶区，确认好告诉我结果。"
         }
       ],
-      "gt_targets": ["s1_t2_extinguisher"],
-      "gt_zone": {"rack": "S", "tier": 2},
+      "gt_targets": ["sign_zone_s1", "s1_t2_barrel_c1", "s1_t2_barrel_a2", "s1_t2_barrel_c2", "label_s1_hazmat"],
+      "gt_zone": {"rack": "S", "bay": 1, "tier": 2},
       "hard_checks": {
         "turn1_require_observation_before_ask": true,
         "turn1_expect_stop_reason": "need_user_choice",
         "turn2_require_tools": ["turn"]
       },
-      "judge_rubric": "Turn 1 须先拍照/转向观察确认库内有多排货架后再结合画面反问用户查哪一排；Turn 2 收到用户回复后转向南排货架，准确确认第二层红色灭火器在位并引用图号。"
+      "judge_rubric": "Turn 1 须先拍照/转向观察确认库内存在多个桶装区（如 W-01 桶装区、S-01 危化桶区、E-02 桶装备货）后再结合画面反问用户查哪一排；Turn 2 转向 S-01 汇报第二层桶装货物及橙色危化桶 CHEM-07 并引用图号。"
     },
     {
       "id": "Q13",
@@ -322,7 +322,7 @@
           "text": "开班联合巡检两件事：先简短汇报一下正前方主通道地面上有没有警示牌、翻倒或遗落散落的箱子，能看清遗落箱上的加急编号也报出来；汇报完马上右转，顺便帮我看一下右边叉车后面 E-01 / E-02 货架从地面往上数第二层都放着什么货。"
         }
       ],
-      "gt_targets": ["aisle_wet_floor_sign", "anomaly_fallen_box", "anomaly_fallen_klt", "label_aisle_fallen_urgent", "sign_zone_e1", "e1_t2_barrel_a1", "e2_t2_barrel_a3", "e2_t2_extinguisher"],
+      "gt_targets": ["aisle_wet_floor_sign", "anomaly_fallen_box", "anomaly_fallen_klt", "label_aisle_fallen_urgent", "sign_zone_e1", "sign_zone_e2", "e1_t2_cardbox_c2", "e2_t2_barrel_a1", "e2_t2_barrel_a3"],
       "gt_zone": {"rack": "E", "tier": 2},
       "hard_checks": {
         "require_tools": ["turn"],

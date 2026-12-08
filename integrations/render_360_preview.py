@@ -131,10 +131,10 @@ def run(args):
     if args.closeups:
         # 4 close-up inspection views of the realistic anomalies & signage
         shots = [
-            ("closeup_01_leak.jpg", (-3.5, -6.2, 1.85), (-4.9, -9.4, 0.85), "Anomaly 1: Tipped Drum + Spill + S-01 / CHEM-07"),
-            ("closeup_02_overhang.jpg", (-6.0, 1.5, 2.95), (-8.6, 1.5, 2.95), "Anomaly 2: W-02 Tier 3 Overhanging Box + SKU-4082"),
+            ("closeup_01_leak.jpg", (-3.2, -5.8, 1.95), (-4.5, -9.8, 1.15), "Anomaly 1 & 5: S-01 Leak + CHEM-07 / S-02 Misplaced Drum"),
+            ("closeup_02_overhang.jpg", (-5.8, 1.6, 2.85), (-8.6, 1.6, 2.85), "Anomaly 2: W-02 Carton Bay Overhang + SKU-4082"),
             ("closeup_03_fallen.jpg", (-2.6, -3.6, 1.45), (-0.7, -2.4, 0.35), "Anomaly 3: Fallen Aisle Cargo + URGENT-99"),
-            ("closeup_04_electrical.jpg", (2.6, -7.2, 1.65), (5.3, -9.5, 1.15), "Anomaly 4: Blocked 400V Electrical Cabinet + Sign"),
+            ("closeup_04_electrical.jpg", (5.5, -8.0, 1.55), (5.5, -11.9, 1.30), "Anomaly 4: Wall-Flush 400V Panel Blocked + Fire Station"),
         ]
         cimgs = []
         for fname, cam_xyz, tgt_xyz, title in shots:

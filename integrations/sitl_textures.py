@@ -87,9 +87,12 @@ def render_zone_sign(
     code: str,
     subtitle: str = '',
     theme: str = 'yellow_black',
-    size: tuple[int, int] = (768, 384),
+    size: tuple[int, int] | None = None,
+    strip: bool = False,
 ) -> Path:
-    """Render a crisp industrial rack/zone or safety metal plate."""
+    """Render a crisp industrial rack-beam strip plate or wall-mounted safety metal sign."""
+    if size is None:
+        size = (1024, 240) if strip else (768, 384)
     w, h = size
     themes = {
         'yellow_black': ((232, 186, 36), (26, 28, 30), (26, 28, 30), (242, 204, 62)),
@@ -102,41 +105,41 @@ def render_zone_sign(
     d = ImageDraw.Draw(im)
 
     # Outer metal rim and inner border
-    d.rectangle((0, 0, w - 1, h - 1), outline=(70, 74, 78), width=8)
-    d.rectangle((18, 18, w - 19, h - 19), outline=border, width=10)
+    d.rectangle((0, 0, w - 1, h - 1), outline=(70, 74, 78), width=6)
+    d.rectangle((14, 14, w - 15, h - 15), outline=border, width=8)
 
-    # Optional diagonal hazard stripe header for electrical/warning signs
-    if theme == 'hazard_yellow':
+    if strip and subtitle:
+        # Sleek horizontal rack-beam strip: [ CODE | SUBTITLE ]
+        split_x = int(w * 0.37)
+        d.rectangle((20, 20, split_x, h - 21), fill=accent)
+        d.line((split_x, 18, split_x, h - 19), fill=border, width=7)
+        _draw_centered(d, (20 + split_x) / 2, h * 0.50, code, _load_font(int(h * 0.54), bold=True), fg)
+        _draw_centered(d, (split_x + w - 20) / 2, h * 0.50, subtitle, _load_font(int(h * 0.38), bold=True), fg)
+    elif theme == 'hazard_yellow':
         stripe_h = int(h * 0.20)
-        d.rectangle((24, 24, w - 25, 24 + stripe_h), fill=(24, 24, 24))
+        d.rectangle((20, 20, w - 21, 20 + stripe_h), fill=(24, 24, 24))
         for sx in range(-h, w + h, 56):
-            poly = [(sx, 24 + stripe_h), (sx + 28, 24 + stripe_h), (sx + 56, 24), (sx + 28, 24)]
+            poly = [(sx, 20 + stripe_h), (sx + 28, 20 + stripe_h), (sx + 56, 20), (sx + 28, 20)]
             d.polygon(poly, fill=(235, 190, 32))
-        d.rectangle((18, 18, w - 19, h - 19), outline=border, width=10)
-        main_y = int(h * 0.56)
-        sub_y = int(h * 0.80)
-        code_font = _load_font(int(h * 0.24), bold=True)
-        sub_font = _load_font(int(h * 0.13), bold=True)
+        d.rectangle((14, 14, w - 15, h - 15), outline=border, width=8)
+        _draw_centered(d, w / 2, int(h * 0.55), code, _load_font(int(h * 0.24), bold=True), fg)
+        if subtitle:
+            _draw_centered(d, w / 2, int(h * 0.80), subtitle, _load_font(int(h * 0.13), bold=True), fg)
     elif subtitle:
-        d.rectangle((24, int(h * 0.67), w - 25, h - 25), fill=accent)
-        main_y = int(h * 0.36)
-        sub_y = int(h * 0.80)
+        d.rectangle((20, int(h * 0.67), w - 21, h - 21), fill=accent)
         code_font = _load_font(int(h * 0.44) if len(code) <= 5 else int(h * 0.28), bold=True)
-        sub_font = _load_font(int(h * 0.15), bold=True)
-    else:
-        main_y = int(h * 0.50)
-        sub_y = int(h * 0.80)
-        code_font = _load_font(int(h * 0.52) if len(code) <= 5 else int(h * 0.30), bold=True)
-        sub_font = _load_font(int(h * 0.14), bold=True)
-
-    _draw_centered(d, w / 2, main_y, code, code_font, fg)
-    if subtitle:
+        _draw_centered(d, w / 2, int(h * 0.36), code, code_font, fg)
         sub_fill = fg if theme != 'blue_white' else (242, 245, 248)
-        _draw_centered(d, w / 2, sub_y, subtitle, sub_font, sub_fill)
+        _draw_centered(d, w / 2, int(h * 0.80), subtitle, _load_font(int(h * 0.15), bold=True), sub_fill)
+    else:
+        code_font = _load_font(int(h * 0.52) if len(code) <= 5 else int(h * 0.30), bold=True)
+        _draw_centered(d, w / 2, int(h * 0.50), code, code_font, fg)
 
     # Corner mounting rivets for realism
-    for rx, ry in ((36, 36), (w - 36, 36), (36, h - 36), (w - 36, h - 36)):
-        d.ellipse((rx - 8, ry - 8, rx + 8, ry + 8), fill=(120, 124, 128), outline=(45, 48, 52), width=2)
+    pad = 28 if strip else 36
+    rad = 6 if strip else 8
+    for rx, ry in ((pad, pad), (w - pad, pad), (pad, h - pad), (w - pad, h - pad)):
+        d.ellipse((rx - rad, ry - rad, rx + rad, ry + rad), fill=(120, 124, 128), outline=(45, 48, 52), width=2)
 
     im = _add_subtle_grain(im, hash(code + subtitle) & 0xFFFF, strength=7)
     out_path.parent.mkdir(parents=True, exist_ok=True)
