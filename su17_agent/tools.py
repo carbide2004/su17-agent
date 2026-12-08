@@ -91,11 +91,13 @@ TOOLS = (
     _tool("turn", "原地转向，单位为度，右转为正，单次 ±170 以内。相机水平视野约 69 度。完成后自动拍新图。",
           {"yaw_delta_deg": {"type": "number", "minimum": -TURN_LIMIT_DEG, "maximum": TURN_LIMIT_DEG}},
           ("yaw_delta_deg",)),
-    _tool("forward", "沿当前航向水平前进，单位为米，单次 0.02–0.50。前方深度不明或有障碍时会被拒绝或中途刹停，实际走了多少看 actual_forward_m。"
+    _tool("forward", "沿当前航向水平前进，单位为米，单次 0.02–0.50。前方深度不明或有障碍时会被拒绝或中途刹停（stop_kind=obstacle_blocked）；"
+          "若返回 status=not_settled 表示未遇障碍、仅到点未完全稳住。实际走了多少看 actual_forward_m，本轮累计看 turn_forward_m。"
           "动过就自动拍新图；被障碍拦住时也拍新图，并用红框标出拦路的障碍（obstacle_roi），可以接着用 range 量它。",
           {"distance_m": {"type": "number", "minimum": MOVE_MIN_M, "maximum": MOVE_LIMIT_M}}, ("distance_m",)),
     _tool("climb", "原地垂直升降，单位为米，上升为正、下降为负，单次幅度 0.02–0.50。上下各由一个单点测距仪检查，旁边的物体看不到。"
-          "没有读数或净空不够会被拒绝，也可能中途刹停，实际升降看 actual_up_m。动过就自动拍新图。",
+          "没有读数或净空不够会被拒绝，也可能中途刹停（stop_kind=obstacle_blocked）；status=not_settled 表示未遇障碍仅未完全稳住。"
+          "实际升降看 actual_up_m，本轮累计看 turn_up_m。动过就自动拍新图。",
           {"up_m": {"type": "number", "minimum": -MOVE_LIMIT_M, "maximum": MOVE_LIMIT_M}}, ("up_m",)),
     _tool("hover", "停止运动，等飞控确认在当前位置悬停；不降落。"),
     _tool("report",
@@ -253,9 +255,9 @@ class ToolExecutor:
     @staticmethod
     def brief(result):
         """The part of a result the model needs. The audit keeps all of it."""
-        keys = ('status', 'reason', 'hint', 'frame_id', 'photo', 'heading_deg', 'after_action_id', 'range_m',
-                'bearing_deg', 'actual_yaw_delta_deg', 'actual_forward_m', 'actual_up_m',
-                'position_m', 'roi', 'obstacle_roi')
+        keys = ('status', 'stop_kind', 'reason', 'hint', 'frame_id', 'photo', 'heading_deg', 'after_action_id',
+                'range_m', 'bearing_deg', 'actual_yaw_delta_deg', 'actual_forward_m', 'actual_up_m',
+                'turn_forward_m', 'turn_up_m', 'turn_yaw_deg', 'position_m', 'roi', 'obstacle_roi')
 
         def rounded(value):
             if isinstance(value, float):
@@ -397,8 +399,20 @@ class ToolExecutor:
                       target_position_m=receipt.target_position_m, position_m=receipt.position_m,
                       metrics=deepcopy(receipt.metrics))
         if receipt.stopped_reason is not None:
-            result.update(status='stopped_early' if receipt.commanded else 'rejected',
-                          reason=receipt.stopped_reason, depth_check=deepcopy(receipt.depth_check))
+            reason = receipt.stopped_reason
+            if reason == 'target did not settle':
+                result.update(status='not_settled', stop_kind='not_settled', reason=reason,
+                              hint='未遇到障碍，只是到位后未在时限内完全稳住；已悬停，实际位移请看 actual_forward_m/actual_up_m/actual_yaw_delta_deg。',
+                              depth_check=deepcopy(receipt.depth_check))
+            else:
+                low = reason.lower()
+                obstacle = (receipt.depth_check is not None
+                            or any(k in low for k in ('clearance', 'range', 'obstacle', 'near', 'depth')))
+                stop_kind = 'obstacle_blocked' if obstacle else ('motion_limit' if receipt.commanded else 'rejected')
+                result.update(status='stopped_early' if receipt.commanded else 'rejected',
+                              stop_kind=stop_kind, reason=reason, depth_check=deepcopy(receipt.depth_check))
+                if stop_kind == 'obstacle_blocked':
+                    result['hint'] = '因前方/上下障碍或净空检查未通过而停止，并非普通未停稳。'
         if name == 'forward':
             result.update(requested_forward_m=args['distance_m'], actual_forward_m=forward_displacement(
                 receipt.start_position_m, receipt.position_m, receipt.start_heading_deg))

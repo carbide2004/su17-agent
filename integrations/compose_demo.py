@@ -62,7 +62,8 @@ def result_text(r, tool):
             return (f'实测 {((q[0]-p[0])**2 + (q[1]-p[1])**2)**.5:.2f} m' if tool == 'forward'
                     else f'实测 {p[2]-q[2]:+.2f} m')
         return extra[tool]() if tool in extra else '完成'
-    return {'not_confirmed': '没量准', 'rejected': '被拒绝', 'stopped_early': '提前停下'}.get(r['status'], r['status'])
+    return {'not_confirmed': '没量准', 'rejected': '被拒绝', 'stopped_early': '遇障刹停',
+            'not_settled': '未完全稳住'}.get(r['status'], r['status'])
 
 
 def main():

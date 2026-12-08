@@ -432,3 +432,40 @@ class TestAgent(unittest.IsolatedAsyncioTestCase):
                         if json.loads(row).get('event') == 'tool_result' and json.loads(row).get('tool') == 'zoom']
         self.assertEqual([r['status'] for r in zoom_results], ['succeeded', 'rejected', 'succeeded'])
         self.assertIn('重复 zoom', zoom_results[1]['reason'])
+
+    async def test_not_settled_is_distinguished_from_obstacle_blocked_and_tracks_cumulative_motion(self):
+        body = FakeBody()
+        body.current = replace(body.current, translation_authorized=True)
+        step = {'n': 0}
+
+        async def move(*, action_id, front_m):
+            step['n'] += 1
+            old = body.current
+            end = move_target(old.position_m, old.heading_deg, front_m)
+            body.current = replace(old, position_m=end, stamp_ns=old.stamp_ns + 10)
+            if step['n'] == 1:
+                return ActionReceipt(action_id, body.current.stamp_ns, old.heading_deg, True, end, old.pose_epoch,
+                                     'move-1', 'move', old.position_m, end, old.heading_deg, old.heading_deg,
+                                     stopped_reason='target did not settle', commanded=True)
+            return ActionReceipt(action_id, body.current.stamp_ns, old.heading_deg, True, end, old.pose_epoch,
+                                 'move-2', 'move', old.position_m, end, old.heading_deg, old.heading_deg)
+
+        body.move = move
+        m = ScriptedModel(
+            call('forward', distance_m=.5),
+            call('forward', distance_m=.5),
+            call('climb', up_m=.4),
+            speech('累计前进了 1 米、升高 0.4 米。'),
+        )
+        res = await Agent(m, body, motion_allowed=True).run('前进 1 米再升高 0.4 米')
+        self.assertEqual(res['status'], 'spoken')
+        # First move did not settle -> explicitly status=not_settled & stop_kind=not_settled (NOT obstacle_blocked)
+        self.assertIn('"status":"not_settled"', m.said(1))
+        self.assertIn('"stop_kind":"not_settled"', m.said(1))
+        self.assertIn('"turn_forward_m":0.5', m.said(1))
+        # Second move accumulates to 1.0 m automatically and reports turn_moved in status
+        self.assertIn('"turn_forward_m":1.0', m.said(2))
+        self.assertIn('"forward_m":1.0', m.said(2))
+        # Climb accumulates up_m=0.4
+        self.assertIn('"turn_up_m":0.4', m.said(3))
+        self.assertIn('"net_up_m":0.4', m.said(3))

@@ -1,0 +1,8115 @@
+{
+  "source": "warehouse_with_forklifts.usd",
+  "z_band_m": [
+    0.05,
+    5.2
+  ],
+  "obstacles": [
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_FireExtinguisher_18/SM_FireExtinguisher_02",
+      "label": "SM_FireExtinguisher_18",
+      "aabb_min": [
+        -9.006,
+        12.359,
+        0.938
+      ],
+      "aabb_max": [
+        -8.711,
+        12.542,
+        1.612
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_FireExtinguisher_24/SM_FireExtinguisher_02",
+      "label": "SM_FireExtinguisher_24",
+      "aabb_min": [
+        -9.056,
+        -3.906,
+        1.125
+      ],
+      "aabb_max": [
+        -8.76,
+        -3.723,
+        1.798
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_FuseBox_24/SM_FuseBox_01",
+      "label": "SM_FuseBox_24",
+      "aabb_min": [
+        -4.343,
+        17.586,
+        0.361
+      ],
+      "aabb_max": [
+        -3.804,
+        18.0,
+        1.711
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_PaletteA_11/SM_PaletteA_01",
+      "label": "SM_PaletteA_11",
+      "aabb_min": [
+        -9.823,
+        0.472,
+        0.136
+      ],
+      "aabb_max": [
+        -8.82,
+        1.685,
+        0.211
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_PaletteA_12/SM_PaletteA_01",
+      "label": "SM_PaletteA_12",
+      "aabb_min": [
+        -9.826,
+        1.695,
+        0.136
+      ],
+      "aabb_max": [
+        -8.823,
+        2.908,
+        0.211
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_PaletteA_151/SM_PaletteA_01",
+      "label": "SM_PaletteA_151",
+      "aabb_min": [
+        -9.811,
+        10.952,
+        2.85
+      ],
+      "aabb_max": [
+        -8.808,
+        12.165,
+        3.061
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_PaletteA_161/SM_PaletteA_01",
+      "label": "SM_PaletteA_161",
+      "aabb_min": [
+        -9.808,
+        9.728,
+        2.85
+      ],
+      "aabb_max": [
+        -8.805,
+        10.942,
+        3.061
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_PaletteA_270/SM_PaletteA_01",
+      "label": "SM_PaletteA_270",
+      "aabb_min": [
+        -9.828,
+        -3.479,
+        1.29
+      ],
+      "aabb_max": [
+        -8.826,
+        -2.266,
+        1.501
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_PaletteA_307/SM_PaletteA_01",
+      "label": "SM_PaletteA_307",
+      "aabb_min": [
+        -9.676,
+        0.458,
+        1.299
+      ],
+      "aabb_max": [
+        -8.673,
+        1.671,
+        1.51
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_PaletteA_308/SM_PaletteA_01",
+      "label": "SM_PaletteA_308",
+      "aabb_min": [
+        -9.78,
+        1.714,
+        1.299
+      ],
+      "aabb_max": [
+        -8.778,
+        2.927,
+        1.51
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_PaletteA_309/SM_PaletteA_01",
+      "label": "SM_PaletteA_309",
+      "aabb_min": [
+        -9.82,
+        3.086,
+        1.299
+      ],
+      "aabb_max": [
+        -8.607,
+        4.089,
+        1.51
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_PaletteA_314/SM_PaletteA_01",
+      "label": "SM_PaletteA_314",
+      "aabb_min": [
+        -9.996,
+        4.416,
+        2.8
+      ],
+      "aabb_max": [
+        -8.753,
+        5.472,
+        3.011
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_PaletteA_315/SM_PaletteA_01",
+      "label": "SM_PaletteA_315",
+      "aabb_min": [
+        -9.904,
+        5.439,
+        2.8
+      ],
+      "aabb_max": [
+        -8.848,
+        6.682,
+        3.011
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_PaletteA_316/SM_PaletteA_02",
+      "label": "SM_PaletteA_316",
+      "aabb_min": [
+        -9.692,
+        6.76,
+        2.8
+      ],
+      "aabb_max": [
+        -8.845,
+        7.996,
+        3.009
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_PaletteA_318/SM_PaletteA_01",
+      "label": "SM_PaletteA_318",
+      "aabb_min": [
+        -9.746,
+        6.922,
+        0.136
+      ],
+      "aabb_max": [
+        -8.743,
+        8.135,
+        0.211
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_PaletteA_319/SM_PaletteA_01",
+      "label": "SM_PaletteA_319",
+      "aabb_min": [
+        -9.823,
+        2.912,
+        0.136
+      ],
+      "aabb_max": [
+        -8.82,
+        4.125,
+        0.211
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_PaletteA_357/SM_PaletteA_01",
+      "label": "SM_PaletteA_357",
+      "aabb_min": [
+        -9.851,
+        -3.418,
+        0.136
+      ],
+      "aabb_max": [
+        -8.848,
+        -2.205,
+        0.211
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_PaletteA_358/SM_PaletteA_01",
+      "label": "SM_PaletteA_358",
+      "aabb_min": [
+        -9.848,
+        -2.201,
+        0.136
+      ],
+      "aabb_max": [
+        -8.845,
+        -0.988,
+        0.211
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_PaletteA_359/SM_PaletteA_01",
+      "label": "SM_PaletteA_359",
+      "aabb_min": [
+        -9.851,
+        -0.978,
+        0.136
+      ],
+      "aabb_max": [
+        -8.848,
+        0.235,
+        0.211
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_PaletteA_465/SM_PaletteA_01",
+      "label": "SM_PaletteA_465",
+      "aabb_min": [
+        -9.82,
+        0.416,
+        2.801
+      ],
+      "aabb_max": [
+        -8.607,
+        1.419,
+        3.012
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_PaletteA_466/SM_PaletteA_01",
+      "label": "SM_PaletteA_466",
+      "aabb_min": [
+        -9.823,
+        1.453,
+        2.801
+      ],
+      "aabb_max": [
+        -8.61,
+        2.456,
+        3.012
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_PaletteA_470/SM_PaletteA_01",
+      "label": "SM_PaletteA_470",
+      "aabb_min": [
+        -9.885,
+        8.512,
+        1.274
+      ],
+      "aabb_max": [
+        -8.882,
+        9.725,
+        1.485
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_PaletteA_5/SM_PaletteA_01",
+      "label": "SM_PaletteA_5",
+      "aabb_min": [
+        -9.746,
+        4.482,
+        0.136
+      ],
+      "aabb_max": [
+        -8.743,
+        5.695,
+        0.211
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_PaletteA_6/SM_PaletteA_01",
+      "label": "SM_PaletteA_6",
+      "aabb_min": [
+        -9.743,
+        5.699,
+        0.136
+      ],
+      "aabb_max": [
+        -8.74,
+        6.912,
+        0.211
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_PaletteA_76/SM_PaletteA_01",
+      "label": "SM_PaletteA_76",
+      "aabb_min": [
+        -9.743,
+        10.894,
+        0.136
+      ],
+      "aabb_max": [
+        -8.74,
+        12.107,
+        0.211
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_PaletteA_77/SM_PaletteA_01",
+      "label": "SM_PaletteA_77",
+      "aabb_min": [
+        -9.746,
+        9.677,
+        0.136
+      ],
+      "aabb_max": [
+        -8.743,
+        10.89,
+        0.211
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_PaletteA_78/SM_PaletteA_01",
+      "label": "SM_PaletteA_78",
+      "aabb_min": [
+        -9.743,
+        8.454,
+        0.136
+      ],
+      "aabb_max": [
+        -8.74,
+        9.667,
+        0.211
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_PushcartA_02_22/SM_PushcartA_02",
+      "label": "SM_PushcartA_02_22",
+      "aabb_min": [
+        -7.046,
+        12.925,
+        0.055
+      ],
+      "aabb_max": [
+        -5.211,
+        14.32,
+        0.377
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackFrame_159/SM_RackFrame_03/Section0",
+      "label": "SM_RackFrame_159",
+      "aabb_min": [
+        -9.791,
+        0.273,
+        0.192
+      ],
+      "aabb_max": [
+        -8.842,
+        0.326,
+        2.808
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackFrame_159/SM_RackFrame_03/Section1",
+      "label": "SM_RackFrame_159",
+      "aabb_min": [
+        -9.82,
+        0.237,
+        1.508
+      ],
+      "aabb_max": [
+        -8.82,
+        0.363,
+        3.0
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackFrame_160/SM_RackFrame_03/Section0",
+      "label": "SM_RackFrame_160",
+      "aabb_min": [
+        -9.791,
+        0.273,
+        3.192
+      ],
+      "aabb_max": [
+        -8.842,
+        0.326,
+        4.595
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackFrame_160/SM_RackFrame_03/Section1",
+      "label": "SM_RackFrame_160",
+      "aabb_min": [
+        -9.82,
+        0.237,
+        3.0
+      ],
+      "aabb_max": [
+        -8.82,
+        0.363,
+        4.508
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackFrame_161/SM_RackFrame_03/Section0",
+      "label": "SM_RackFrame_161",
+      "aabb_min": [
+        -9.791,
+        4.273,
+        0.192
+      ],
+      "aabb_max": [
+        -8.842,
+        4.326,
+        2.808
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackFrame_161/SM_RackFrame_03/Section1",
+      "label": "SM_RackFrame_161",
+      "aabb_min": [
+        -9.82,
+        4.237,
+        1.508
+      ],
+      "aabb_max": [
+        -8.82,
+        4.363,
+        3.0
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackFrame_162/SM_RackFrame_03/Section0",
+      "label": "SM_RackFrame_162",
+      "aabb_min": [
+        -9.791,
+        4.273,
+        3.192
+      ],
+      "aabb_max": [
+        -8.842,
+        4.326,
+        4.595
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackFrame_162/SM_RackFrame_03/Section1",
+      "label": "SM_RackFrame_162",
+      "aabb_min": [
+        -9.82,
+        4.237,
+        3.0
+      ],
+      "aabb_max": [
+        -8.82,
+        4.363,
+        4.508
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackFrame_163/SM_RackFrame_03/Section0",
+      "label": "SM_RackFrame_163",
+      "aabb_min": [
+        -9.791,
+        8.273,
+        0.192
+      ],
+      "aabb_max": [
+        -8.842,
+        8.326,
+        2.808
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackFrame_163/SM_RackFrame_03/Section1",
+      "label": "SM_RackFrame_163",
+      "aabb_min": [
+        -9.82,
+        8.237,
+        1.508
+      ],
+      "aabb_max": [
+        -8.82,
+        8.363,
+        3.0
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackFrame_164/SM_RackFrame_03/Section0",
+      "label": "SM_RackFrame_164",
+      "aabb_min": [
+        -9.791,
+        8.273,
+        3.192
+      ],
+      "aabb_max": [
+        -8.842,
+        8.326,
+        4.595
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackFrame_164/SM_RackFrame_03/Section1",
+      "label": "SM_RackFrame_164",
+      "aabb_min": [
+        -9.82,
+        8.237,
+        3.0
+      ],
+      "aabb_max": [
+        -8.82,
+        8.363,
+        4.508
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackFrame_165/SM_RackFrame_03/Section0",
+      "label": "SM_RackFrame_165",
+      "aabb_min": [
+        -9.791,
+        12.273,
+        0.192
+      ],
+      "aabb_max": [
+        -8.842,
+        12.326,
+        2.808
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackFrame_165/SM_RackFrame_03/Section1",
+      "label": "SM_RackFrame_165",
+      "aabb_min": [
+        -9.82,
+        12.237,
+        1.508
+      ],
+      "aabb_max": [
+        -8.82,
+        12.363,
+        3.0
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackFrame_166/SM_RackFrame_03/Section0",
+      "label": "SM_RackFrame_166",
+      "aabb_min": [
+        -9.791,
+        12.273,
+        3.192
+      ],
+      "aabb_max": [
+        -8.842,
+        12.326,
+        4.595
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackFrame_166/SM_RackFrame_03/Section1",
+      "label": "SM_RackFrame_166",
+      "aabb_min": [
+        -9.82,
+        12.237,
+        3.0
+      ],
+      "aabb_max": [
+        -8.82,
+        12.363,
+        4.508
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackFrame_167/SM_RackFrame_03/Section0",
+      "label": "SM_RackFrame_167",
+      "aabb_min": [
+        -9.791,
+        -3.727,
+        0.192
+      ],
+      "aabb_max": [
+        -8.842,
+        -3.674,
+        2.808
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackFrame_167/SM_RackFrame_03/Section1",
+      "label": "SM_RackFrame_167",
+      "aabb_min": [
+        -9.82,
+        -3.763,
+        1.508
+      ],
+      "aabb_max": [
+        -8.82,
+        -3.637,
+        3.0
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackFrame_168/SM_RackFrame_03/Section0",
+      "label": "SM_RackFrame_168",
+      "aabb_min": [
+        -9.791,
+        -3.727,
+        3.192
+      ],
+      "aabb_max": [
+        -8.842,
+        -3.674,
+        4.595
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackFrame_168/SM_RackFrame_03/Section1",
+      "label": "SM_RackFrame_168",
+      "aabb_min": [
+        -9.82,
+        -3.763,
+        3.0
+      ],
+      "aabb_max": [
+        -8.82,
+        -3.637,
+        4.508
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackShelf_156/SM_RackShelf_01/Section0",
+      "label": "SM_RackShelf_156",
+      "aabb_min": [
+        -9.736,
+        -3.544,
+        1.176
+      ],
+      "aabb_max": [
+        -8.904,
+        0.143,
+        1.248
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackShelf_156/SM_RackShelf_01/Section1",
+      "label": "SM_RackShelf_156",
+      "aabb_min": [
+        -9.779,
+        -3.604,
+        1.248
+      ],
+      "aabb_max": [
+        -8.861,
+        0.204,
+        1.3
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackShelf_156/SM_RackShelf_01/Section2",
+      "label": "SM_RackShelf_156",
+      "aabb_min": [
+        -9.858,
+        -3.7,
+        0.955
+      ],
+      "aabb_max": [
+        -8.782,
+        0.3,
+        1.325
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackShelf_157/SM_RackShelf_01/Section0",
+      "label": "SM_RackShelf_157",
+      "aabb_min": [
+        -9.736,
+        -3.544,
+        2.676
+      ],
+      "aabb_max": [
+        -8.904,
+        0.143,
+        2.748
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackShelf_157/SM_RackShelf_01/Section1",
+      "label": "SM_RackShelf_157",
+      "aabb_min": [
+        -9.779,
+        -3.604,
+        2.748
+      ],
+      "aabb_max": [
+        -8.861,
+        0.204,
+        2.8
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackShelf_157/SM_RackShelf_01/Section2",
+      "label": "SM_RackShelf_157",
+      "aabb_min": [
+        -9.858,
+        -3.7,
+        2.455
+      ],
+      "aabb_max": [
+        -8.782,
+        0.3,
+        2.825
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackShelf_158/SM_RackShelf_01/Section0",
+      "label": "SM_RackShelf_158",
+      "aabb_min": [
+        -9.736,
+        -3.544,
+        4.174
+      ],
+      "aabb_max": [
+        -8.904,
+        0.143,
+        4.246
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackShelf_158/SM_RackShelf_01/Section1",
+      "label": "SM_RackShelf_158",
+      "aabb_min": [
+        -9.779,
+        -3.604,
+        4.246
+      ],
+      "aabb_max": [
+        -8.861,
+        0.204,
+        4.298
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackShelf_158/SM_RackShelf_01/Section2",
+      "label": "SM_RackShelf_158",
+      "aabb_min": [
+        -9.858,
+        -3.7,
+        3.953
+      ],
+      "aabb_max": [
+        -8.782,
+        0.3,
+        4.324
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackShelf_159/SM_RackShelf_01/Section0",
+      "label": "SM_RackShelf_159",
+      "aabb_min": [
+        -9.736,
+        0.456,
+        1.176
+      ],
+      "aabb_max": [
+        -8.904,
+        4.143,
+        1.248
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackShelf_159/SM_RackShelf_01/Section1",
+      "label": "SM_RackShelf_159",
+      "aabb_min": [
+        -9.779,
+        0.396,
+        1.248
+      ],
+      "aabb_max": [
+        -8.861,
+        4.204,
+        1.3
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackShelf_159/SM_RackShelf_01/Section2",
+      "label": "SM_RackShelf_159",
+      "aabb_min": [
+        -9.858,
+        0.3,
+        0.955
+      ],
+      "aabb_max": [
+        -8.782,
+        4.3,
+        1.325
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackShelf_160/SM_RackShelf_01/Section0",
+      "label": "SM_RackShelf_160",
+      "aabb_min": [
+        -9.736,
+        0.456,
+        2.676
+      ],
+      "aabb_max": [
+        -8.904,
+        4.143,
+        2.748
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackShelf_160/SM_RackShelf_01/Section1",
+      "label": "SM_RackShelf_160",
+      "aabb_min": [
+        -9.779,
+        0.396,
+        2.748
+      ],
+      "aabb_max": [
+        -8.861,
+        4.204,
+        2.8
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackShelf_160/SM_RackShelf_01/Section2",
+      "label": "SM_RackShelf_160",
+      "aabb_min": [
+        -9.858,
+        0.3,
+        2.455
+      ],
+      "aabb_max": [
+        -8.782,
+        4.3,
+        2.825
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackShelf_161/SM_RackShelf_01/Section0",
+      "label": "SM_RackShelf_161",
+      "aabb_min": [
+        -9.736,
+        0.456,
+        3.976
+      ],
+      "aabb_max": [
+        -8.904,
+        4.143,
+        4.048
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackShelf_161/SM_RackShelf_01/Section1",
+      "label": "SM_RackShelf_161",
+      "aabb_min": [
+        -9.779,
+        0.396,
+        4.048
+      ],
+      "aabb_max": [
+        -8.861,
+        4.204,
+        4.1
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackShelf_161/SM_RackShelf_01/Section2",
+      "label": "SM_RackShelf_161",
+      "aabb_min": [
+        -9.858,
+        0.3,
+        3.755
+      ],
+      "aabb_max": [
+        -8.782,
+        4.3,
+        4.125
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackShelf_162/SM_RackShelf_01/Section0",
+      "label": "SM_RackShelf_162",
+      "aabb_min": [
+        -9.736,
+        4.456,
+        1.176
+      ],
+      "aabb_max": [
+        -8.904,
+        8.143,
+        1.248
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackShelf_162/SM_RackShelf_01/Section1",
+      "label": "SM_RackShelf_162",
+      "aabb_min": [
+        -9.779,
+        4.396,
+        1.248
+      ],
+      "aabb_max": [
+        -8.861,
+        8.204,
+        1.3
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackShelf_162/SM_RackShelf_01/Section2",
+      "label": "SM_RackShelf_162",
+      "aabb_min": [
+        -9.858,
+        4.3,
+        0.955
+      ],
+      "aabb_max": [
+        -8.782,
+        8.3,
+        1.325
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackShelf_163/SM_RackShelf_01/Section0",
+      "label": "SM_RackShelf_163",
+      "aabb_min": [
+        -9.736,
+        4.456,
+        2.676
+      ],
+      "aabb_max": [
+        -8.904,
+        8.143,
+        2.748
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackShelf_163/SM_RackShelf_01/Section1",
+      "label": "SM_RackShelf_163",
+      "aabb_min": [
+        -9.779,
+        4.396,
+        2.748
+      ],
+      "aabb_max": [
+        -8.861,
+        8.204,
+        2.8
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackShelf_163/SM_RackShelf_01/Section2",
+      "label": "SM_RackShelf_163",
+      "aabb_min": [
+        -9.858,
+        4.3,
+        2.455
+      ],
+      "aabb_max": [
+        -8.782,
+        8.3,
+        2.825
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackShelf_164/SM_RackShelf_01/Section0",
+      "label": "SM_RackShelf_164",
+      "aabb_min": [
+        -9.736,
+        4.456,
+        3.976
+      ],
+      "aabb_max": [
+        -8.904,
+        8.143,
+        4.048
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackShelf_164/SM_RackShelf_01/Section1",
+      "label": "SM_RackShelf_164",
+      "aabb_min": [
+        -9.779,
+        4.396,
+        4.048
+      ],
+      "aabb_max": [
+        -8.861,
+        8.204,
+        4.1
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackShelf_164/SM_RackShelf_01/Section2",
+      "label": "SM_RackShelf_164",
+      "aabb_min": [
+        -9.858,
+        4.3,
+        3.755
+      ],
+      "aabb_max": [
+        -8.782,
+        8.3,
+        4.125
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackShelf_165/SM_RackShelf_01/Section0",
+      "label": "SM_RackShelf_165",
+      "aabb_min": [
+        -9.736,
+        8.456,
+        1.176
+      ],
+      "aabb_max": [
+        -8.904,
+        12.143,
+        1.248
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackShelf_165/SM_RackShelf_01/Section1",
+      "label": "SM_RackShelf_165",
+      "aabb_min": [
+        -9.779,
+        8.396,
+        1.248
+      ],
+      "aabb_max": [
+        -8.861,
+        12.204,
+        1.3
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackShelf_165/SM_RackShelf_01/Section2",
+      "label": "SM_RackShelf_165",
+      "aabb_min": [
+        -9.858,
+        8.3,
+        0.955
+      ],
+      "aabb_max": [
+        -8.782,
+        12.3,
+        1.325
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackShelf_166/SM_RackShelf_01/Section0",
+      "label": "SM_RackShelf_166",
+      "aabb_min": [
+        -9.736,
+        8.456,
+        2.676
+      ],
+      "aabb_max": [
+        -8.904,
+        12.143,
+        2.748
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackShelf_166/SM_RackShelf_01/Section1",
+      "label": "SM_RackShelf_166",
+      "aabb_min": [
+        -9.779,
+        8.396,
+        2.748
+      ],
+      "aabb_max": [
+        -8.861,
+        12.204,
+        2.8
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackShelf_166/SM_RackShelf_01/Section2",
+      "label": "SM_RackShelf_166",
+      "aabb_min": [
+        -9.858,
+        8.3,
+        2.455
+      ],
+      "aabb_max": [
+        -8.782,
+        12.3,
+        2.825
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackShelf_167/SM_RackShelf_01/Section0",
+      "label": "SM_RackShelf_167",
+      "aabb_min": [
+        -9.736,
+        8.456,
+        3.976
+      ],
+      "aabb_max": [
+        -8.904,
+        12.143,
+        4.048
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackShelf_167/SM_RackShelf_01/Section1",
+      "label": "SM_RackShelf_167",
+      "aabb_min": [
+        -9.779,
+        8.396,
+        4.048
+      ],
+      "aabb_max": [
+        -8.861,
+        12.204,
+        4.1
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_RackShelf_167/SM_RackShelf_01/Section2",
+      "label": "SM_RackShelf_167",
+      "aabb_min": [
+        -9.858,
+        8.3,
+        3.755
+      ],
+      "aabb_max": [
+        -8.782,
+        12.3,
+        4.125
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_Rackshield_43/SM_Rackshield_02",
+      "label": "SM_Rackshield_43",
+      "aabb_min": [
+        -9.907,
+        -3.798,
+        0.249
+      ],
+      "aabb_max": [
+        -8.733,
+        -3.45,
+        0.5
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_Rackshield_50/SM_Rackshield_02",
+      "label": "SM_Rackshield_50",
+      "aabb_min": [
+        -9.907,
+        12.15,
+        0.249
+      ],
+      "aabb_max": [
+        -8.733,
+        12.498,
+        0.5
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_SignA_27/SM_SignA_02",
+      "label": "SM_SignA_27",
+      "aabb_min": [
+        -4.298,
+        18.0,
+        1.792
+      ],
+      "aabb_max": [
+        -3.96,
+        18.0,
+        2.034
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_SignB_23/SM_SignB_11",
+      "label": "SM_SignB_23",
+      "aabb_min": [
+        -3.744,
+        18.0,
+        1.206
+      ],
+      "aabb_max": [
+        -3.415,
+        18.0,
+        1.699
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_SignB_3/SM_SignB_02",
+      "label": "SM_SignB_3",
+      "aabb_min": [
+        -6.386,
+        18.0,
+        1.526
+      ],
+      "aabb_max": [
+        -6.059,
+        18.0,
+        1.744
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_SignCVer_139/SM_SignCVer_09",
+      "label": "SM_SignCVer_139",
+      "aabb_min": [
+        -9.925,
+        -3.682,
+        2.074
+      ],
+      "aabb_max": [
+        -9.825,
+        -3.678,
+        2.4
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_SignCVer_140/SM_SignCVer_10",
+      "label": "SM_SignCVer_140",
+      "aabb_min": [
+        -9.925,
+        12.304,
+        1.81
+      ],
+      "aabb_max": [
+        -9.825,
+        12.308,
+        2.135
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_SignCVer_141/SM_SignCVer_11",
+      "label": "SM_SignCVer_141",
+      "aabb_min": [
+        -9.925,
+        12.304,
+        3.314
+      ],
+      "aabb_max": [
+        -9.825,
+        12.308,
+        3.639
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_SignCVer_142/SM_SignCVer_12",
+      "label": "SM_SignCVer_142",
+      "aabb_min": [
+        -9.925,
+        12.304,
+        4.884
+      ],
+      "aabb_max": [
+        -9.825,
+        12.309,
+        4.887
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_SignCVer_143/SM_SignCVer_13",
+      "label": "SM_SignCVer_143",
+      "aabb_min": [
+        -9.925,
+        8.296,
+        3.135
+      ],
+      "aabb_max": [
+        -9.825,
+        8.301,
+        3.461
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_SignCVer_144/SM_SignCVer_01",
+      "label": "SM_SignCVer_144",
+      "aabb_min": [
+        -9.925,
+        4.306,
+        3.135
+      ],
+      "aabb_max": [
+        -9.825,
+        4.311,
+        3.461
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_SignCVer_145/SM_SignCVer_02",
+      "label": "SM_SignCVer_145",
+      "aabb_min": [
+        -9.925,
+        8.322,
+        4.884
+      ],
+      "aabb_max": [
+        -9.825,
+        8.327,
+        4.887
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_SignCVer_146/SM_SignCVer_03",
+      "label": "SM_SignCVer_146",
+      "aabb_min": [
+        -9.925,
+        0.292,
+        4.884
+      ],
+      "aabb_max": [
+        -9.825,
+        0.297,
+        4.887
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_SignCVer_150/SM_SignCVer_04",
+      "label": "SM_SignCVer_150",
+      "aabb_min": [
+        -9.925,
+        8.296,
+        1.81
+      ],
+      "aabb_max": [
+        -9.825,
+        8.301,
+        2.135
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_SignCVer_151/SM_SignCVer_05",
+      "label": "SM_SignCVer_151",
+      "aabb_min": [
+        -9.925,
+        -3.682,
+        4.884
+      ],
+      "aabb_max": [
+        -9.825,
+        -3.677,
+        4.887
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_SignCVer_153/SM_SignCVer_06",
+      "label": "SM_SignCVer_153",
+      "aabb_min": [
+        -9.925,
+        4.294,
+        4.884
+      ],
+      "aabb_max": [
+        -9.825,
+        4.299,
+        4.887
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_SignCVer_185/SM_SignCVer_07",
+      "label": "SM_SignCVer_185",
+      "aabb_min": [
+        -9.925,
+        0.294,
+        3.293
+      ],
+      "aabb_max": [
+        -9.825,
+        0.299,
+        3.618
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_SignCVer_186/SM_SignCVer_08",
+      "label": "SM_SignCVer_186",
+      "aabb_min": [
+        -9.925,
+        -3.682,
+        3.28
+      ],
+      "aabb_max": [
+        -9.825,
+        -3.678,
+        3.605
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_SignCVer_187/SM_SignCVer_07",
+      "label": "SM_SignCVer_187",
+      "aabb_min": [
+        -9.925,
+        0.294,
+        1.916
+      ],
+      "aabb_max": [
+        -9.825,
+        0.299,
+        2.242
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_SignCVer_188/SM_SignCVer_09",
+      "label": "SM_SignCVer_188",
+      "aabb_min": [
+        -9.925,
+        4.294,
+        1.916
+      ],
+      "aabb_max": [
+        -9.825,
+        4.299,
+        2.242
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_SignCVer_189/SM_SignCVer_09",
+      "label": "SM_SignCVer_189",
+      "aabb_min": [
+        -8.827,
+        12.284,
+        2.035
+      ],
+      "aabb_max": [
+        -8.727,
+        12.288,
+        2.36
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_SignCVer_190/SM_SignCVer_10",
+      "label": "SM_SignCVer_190",
+      "aabb_min": [
+        -8.827,
+        -3.702,
+        1.77
+      ],
+      "aabb_max": [
+        -8.727,
+        -3.697,
+        2.096
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_SignCVer_191/SM_SignCVer_11",
+      "label": "SM_SignCVer_191",
+      "aabb_min": [
+        -8.827,
+        -3.702,
+        3.274
+      ],
+      "aabb_max": [
+        -8.727,
+        -3.697,
+        3.6
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_SignCVer_192/SM_SignCVer_12",
+      "label": "SM_SignCVer_192",
+      "aabb_min": [
+        -8.827,
+        -3.702,
+        4.844
+      ],
+      "aabb_max": [
+        -8.727,
+        -3.698,
+        5.169
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_SignCVer_193/SM_SignCVer_13",
+      "label": "SM_SignCVer_193",
+      "aabb_min": [
+        -8.827,
+        0.305,
+        3.096
+      ],
+      "aabb_max": [
+        -8.727,
+        0.31,
+        3.421
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_SignCVer_194/SM_SignCVer_01",
+      "label": "SM_SignCVer_194",
+      "aabb_min": [
+        -8.827,
+        4.296,
+        3.096
+      ],
+      "aabb_max": [
+        -8.727,
+        4.3,
+        3.421
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_SignCVer_195/SM_SignCVer_02",
+      "label": "SM_SignCVer_195",
+      "aabb_min": [
+        -8.827,
+        0.279,
+        4.844
+      ],
+      "aabb_max": [
+        -8.727,
+        0.284,
+        5.169
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_SignCVer_196/SM_SignCVer_03",
+      "label": "SM_SignCVer_196",
+      "aabb_min": [
+        -8.827,
+        8.31,
+        4.844
+      ],
+      "aabb_max": [
+        -8.727,
+        8.314,
+        5.169
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_SignCVer_197/SM_SignCVer_04",
+      "label": "SM_SignCVer_197",
+      "aabb_min": [
+        -8.827,
+        0.305,
+        1.77
+      ],
+      "aabb_max": [
+        -8.727,
+        0.31,
+        2.096
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_SignCVer_198/SM_SignCVer_05",
+      "label": "SM_SignCVer_198",
+      "aabb_min": [
+        -8.827,
+        12.283,
+        4.844
+      ],
+      "aabb_max": [
+        -8.727,
+        12.288,
+        5.169
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_SignCVer_199/SM_SignCVer_06",
+      "label": "SM_SignCVer_199",
+      "aabb_min": [
+        -8.827,
+        4.307,
+        4.844
+      ],
+      "aabb_max": [
+        -8.727,
+        4.312,
+        5.169
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_SignCVer_200/SM_SignCVer_07",
+      "label": "SM_SignCVer_200",
+      "aabb_min": [
+        -8.827,
+        8.307,
+        3.253
+      ],
+      "aabb_max": [
+        -8.727,
+        8.312,
+        3.579
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_SignCVer_201/SM_SignCVer_08",
+      "label": "SM_SignCVer_201",
+      "aabb_min": [
+        -8.827,
+        12.284,
+        3.24
+      ],
+      "aabb_max": [
+        -8.727,
+        12.288,
+        3.566
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_SignCVer_203/SM_SignCVer_09",
+      "label": "SM_SignCVer_203",
+      "aabb_min": [
+        -8.827,
+        4.307,
+        1.877
+      ],
+      "aabb_max": [
+        -8.727,
+        4.312,
+        2.202
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_WallA_3M43/SM_WallA_6M/Section1",
+      "label": "SM_WallA_3M43",
+      "aabb_min": [
+        -3.0,
+        17.8,
+        0.149
+      ],
+      "aabb_max": [
+        3.0,
+        18.0,
+        3.1
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_WallA_3M44/SM_WallA_6M/Section1",
+      "label": "SM_WallA_3M44",
+      "aabb_min": [
+        -9.0,
+        17.8,
+        0.149
+      ],
+      "aabb_max": [
+        -3.0,
+        18.0,
+        3.1
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_WallA_6M10/SM_WallA_6M/Section1",
+      "label": "SM_WallA_6M10",
+      "aabb_min": [
+        -10.33,
+        -3.0,
+        0.149
+      ],
+      "aabb_max": [
+        -10.13,
+        3.0,
+        3.1
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_WallA_6M11/SM_WallA_6M/Section1",
+      "label": "SM_WallA_6M11",
+      "aabb_min": [
+        -10.33,
+        3.0,
+        0.149
+      ],
+      "aabb_max": [
+        -10.13,
+        9.0,
+        3.1
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_WallA_6M15/SM_WallA_6M/Section1",
+      "label": "SM_WallA_6M15",
+      "aabb_min": [
+        9.212,
+        -9.0,
+        0.149
+      ],
+      "aabb_max": [
+        9.412,
+        -3.0,
+        3.1
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_WallA_6M16/SM_WallA_6M/Section1",
+      "label": "SM_WallA_6M16",
+      "aabb_min": [
+        9.212,
+        -3.0,
+        0.149
+      ],
+      "aabb_max": [
+        9.412,
+        3.0,
+        3.1
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_WallA_6M17/SM_WallA_6M/Section1",
+      "label": "SM_WallA_6M17",
+      "aabb_min": [
+        9.212,
+        3.0,
+        0.149
+      ],
+      "aabb_max": [
+        9.412,
+        9.0,
+        3.1
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_WallA_6M18/SM_WallA_6M/Section1",
+      "label": "SM_WallA_6M18",
+      "aabb_min": [
+        9.212,
+        9.0,
+        0.149
+      ],
+      "aabb_max": [
+        9.412,
+        15.0,
+        3.1
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_WallA_6M4/SM_WallA_6M/Section1",
+      "label": "SM_WallA_6M4",
+      "aabb_min": [
+        3.0,
+        -12.2,
+        0.149
+      ],
+      "aabb_max": [
+        9.0,
+        -12.0,
+        3.1
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_WallA_6M5/SM_WallA_6M/Section1",
+      "label": "SM_WallA_6M5",
+      "aabb_min": [
+        -10.33,
+        -9.0,
+        0.149
+      ],
+      "aabb_max": [
+        -10.13,
+        -3.0,
+        3.1
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_WallA_6M6/SM_WallA_6M/Section1",
+      "label": "SM_WallA_6M6",
+      "aabb_min": [
+        -3.0,
+        -12.2,
+        0.149
+      ],
+      "aabb_max": [
+        3.0,
+        -12.0,
+        3.1
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_WallA_6M7/SM_WallA_6M/Section1",
+      "label": "SM_WallA_6M7",
+      "aabb_min": [
+        -9.0,
+        -12.2,
+        0.149
+      ],
+      "aabb_max": [
+        -3.0,
+        -12.0,
+        3.1
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_WallA_InnerCorner10/SM_WallA_InnerCorner/Section0",
+      "label": "SM_WallA_InnerCorner10",
+      "aabb_min": [
+        6.419,
+        -12.2,
+        3.0
+      ],
+      "aabb_max": [
+        9.42,
+        -9.2,
+        3.0
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_WallA_InnerCorner10/SM_WallA_InnerCorner/Section1",
+      "label": "SM_WallA_InnerCorner10",
+      "aabb_min": [
+        6.419,
+        -12.2,
+        0.149
+      ],
+      "aabb_max": [
+        9.419,
+        -9.2,
+        3.1
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_WallA_InnerCorner11/SM_WallA_InnerCorner/Section0",
+      "label": "SM_WallA_InnerCorner11",
+      "aabb_min": [
+        6.412,
+        15.0,
+        3.0
+      ],
+      "aabb_max": [
+        9.412,
+        18.0,
+        3.0
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_WallA_InnerCorner11/SM_WallA_InnerCorner/Section1",
+      "label": "SM_WallA_InnerCorner11",
+      "aabb_min": [
+        6.412,
+        15.0,
+        0.149
+      ],
+      "aabb_max": [
+        9.412,
+        18.0,
+        3.1
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_WallA_InnerCorner12/SM_WallA_InnerCorner/Section0",
+      "label": "SM_WallA_InnerCorner12",
+      "aabb_min": [
+        -10.33,
+        15.0,
+        3.0
+      ],
+      "aabb_max": [
+        -7.33,
+        18.0,
+        3.0
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_WallA_InnerCorner12/SM_WallA_InnerCorner/Section1",
+      "label": "SM_WallA_InnerCorner12",
+      "aabb_min": [
+        -10.33,
+        15.0,
+        0.149
+      ],
+      "aabb_max": [
+        -7.33,
+        18.0,
+        3.1
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_WallA_InnerCorner13/SM_WallB_InnerCorner",
+      "label": "SM_WallA_InnerCorner13",
+      "aabb_min": [
+        -10.33,
+        -12.2,
+        3.0
+      ],
+      "aabb_max": [
+        -7.33,
+        -9.2,
+        3.0
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_WallA_InnerCorner14/SM_WallB_InnerCorner",
+      "label": "SM_WallA_InnerCorner14",
+      "aabb_min": [
+        6.419,
+        -12.2,
+        3.0
+      ],
+      "aabb_max": [
+        9.42,
+        -9.2,
+        3.0
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_WallA_InnerCorner16/SM_WallB_InnerCorner",
+      "label": "SM_WallA_InnerCorner16",
+      "aabb_min": [
+        -10.33,
+        15.0,
+        3.0
+      ],
+      "aabb_max": [
+        -7.33,
+        18.0,
+        3.0
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_WallA_InnerCorner9_88/SM_WallA_InnerCorner/Section0",
+      "label": "SM_WallA_InnerCorner9_88",
+      "aabb_min": [
+        -10.33,
+        -12.2,
+        3.0
+      ],
+      "aabb_max": [
+        -7.33,
+        -9.2,
+        3.0
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_WallA_InnerCorner9_88/SM_WallA_InnerCorner/Section1",
+      "label": "SM_WallA_InnerCorner9_88",
+      "aabb_min": [
+        -10.33,
+        -12.2,
+        0.149
+      ],
+      "aabb_max": [
+        -7.33,
+        -9.2,
+        3.1
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_WallWire_63/SM_WallWire_03",
+      "label": "SM_WallWire_63",
+      "aabb_min": [
+        -5.05,
+        17.889,
+        1.016
+      ],
+      "aabb_max": [
+        -4.462,
+        18.011,
+        3.0
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_WallWire_64/SM_WallWire_02",
+      "label": "SM_WallWire_64",
+      "aabb_min": [
+        -6.467,
+        17.877,
+        1.047
+      ],
+      "aabb_max": [
+        -5.882,
+        18.0,
+        3.0
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_WallWire_65/SM_WallWire_07",
+      "label": "SM_WallWire_65",
+      "aabb_min": [
+        -10.308,
+        12.655,
+        1.016
+      ],
+      "aabb_max": [
+        -10.224,
+        14.506,
+        3.0
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_WallWire_68/SM_WallWire_08",
+      "label": "SM_WallWire_68",
+      "aabb_min": [
+        -4.594,
+        17.971,
+        3.0
+      ],
+      "aabb_max": [
+        -4.503,
+        18.0,
+        3.663
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_WallWire_70/SM_WallWire_06",
+      "label": "SM_WallWire_70",
+      "aabb_min": [
+        -6.395,
+        17.974,
+        3.0
+      ],
+      "aabb_max": [
+        -6.201,
+        18.003,
+        4.314
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_WallWire_73/SM_WallWire_10",
+      "label": "SM_WallWire_73",
+      "aabb_min": [
+        -4.389,
+        17.881,
+        2.999
+      ],
+      "aabb_max": [
+        -4.12,
+        18.014,
+        5.2
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/S_AisleSign12/S_AisleSign",
+      "label": "S_AisleSign12",
+      "aabb_min": [
+        -9.217,
+        12.37,
+        2.406
+      ],
+      "aabb_max": [
+        -8.823,
+        12.374,
+        3.194
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/S_AisleSign_47/S_AisleSign",
+      "label": "S_AisleSign_47",
+      "aabb_min": [
+        -9.217,
+        -3.774,
+        2.406
+      ],
+      "aabb_max": [
+        -8.823,
+        -3.77,
+        3.194
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/S_Barcode886/S_Barcode",
+      "label": "S_Barcode886",
+      "aabb_min": [
+        8.64,
+        6.394,
+        3.083
+      ],
+      "aabb_max": [
+        8.647,
+        6.468,
+        3.157
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_PaletteA_360/SM_PaletteA_01",
+      "label": "SM_PaletteA_360",
+      "aabb_min": [
+        -6.834,
+        13.016,
+        0.359
+      ],
+      "aabb_max": [
+        -5.372,
+        14.352,
+        0.57
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_WallA_6M12/SM_WallA_6M/Section1",
+      "label": "SM_WallA_6M12",
+      "aabb_min": [
+        -10.33,
+        9.0,
+        0.149
+      ],
+      "aabb_max": [
+        -10.13,
+        15.0,
+        3.1
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_WallA_InnerCorner15/SM_WallB_InnerCorner",
+      "label": "SM_WallA_InnerCorner15",
+      "aabb_min": [
+        6.413,
+        15.0,
+        3.0
+      ],
+      "aabb_max": [
+        9.413,
+        18.0,
+        3.0
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_WallA_3M43_01/SM_WallA_6M/Section1",
+      "label": "SM_WallA_3M43_01",
+      "aabb_min": [
+        0.413,
+        17.8,
+        0.149
+      ],
+      "aabb_max": [
+        6.413,
+        18.0,
+        3.1
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/SM_CardBoxA_02/SM_CardBoxA_02",
+      "label": "SM_CardBoxA_02",
+      "aabb_min": [
+        -9.626,
+        10.007,
+        1.299
+      ],
+      "aabb_max": [
+        -8.813,
+        10.913,
+        1.803
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_02/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.529,
+        9.38,
+        0.622
+      ],
+      "aabb_max": [
+        -9.529,
+        9.603,
+        0.721
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_02/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.671,
+        9.638,
+        0.598
+      ],
+      "aabb_max": [
+        -9.586,
+        9.638,
+        0.643
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_02/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.723,
+        9.343,
+        0.589
+      ],
+      "aabb_max": [
+        -9.525,
+        9.639,
+        0.735
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_04/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.529,
+        9.074,
+        0.622
+      ],
+      "aabb_max": [
+        -9.529,
+        9.297,
+        0.721
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_04/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.671,
+        9.331,
+        0.598
+      ],
+      "aabb_max": [
+        -9.586,
+        9.331,
+        0.643
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_04/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.723,
+        9.037,
+        0.589
+      ],
+      "aabb_max": [
+        -9.525,
+        9.333,
+        0.735
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_05/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.719,
+        9.073,
+        0.494
+      ],
+      "aabb_max": [
+        -9.719,
+        9.296,
+        0.593
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_05/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.662,
+        9.038,
+        0.47
+      ],
+      "aabb_max": [
+        -9.576,
+        9.038,
+        0.515
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_05/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.723,
+        9.037,
+        0.461
+      ],
+      "aabb_max": [
+        -9.525,
+        9.333,
+        0.607
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_06/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.719,
+        9.073,
+        0.367
+      ],
+      "aabb_max": [
+        -9.719,
+        9.296,
+        0.466
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_06/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.662,
+        9.038,
+        0.342
+      ],
+      "aabb_max": [
+        -9.576,
+        9.038,
+        0.388
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_06/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.723,
+        9.037,
+        0.333
+      ],
+      "aabb_max": [
+        -9.525,
+        9.333,
+        0.48
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_07/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.722,
+        9.077,
+        0.239
+      ],
+      "aabb_max": [
+        -9.715,
+        9.299,
+        0.338
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_07/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.667,
+        9.037,
+        0.214
+      ],
+      "aabb_max": [
+        -9.581,
+        9.04,
+        0.26
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_07/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.728,
+        9.034,
+        0.205
+      ],
+      "aabb_max": [
+        -9.52,
+        9.336,
+        0.352
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_08/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.719,
+        8.768,
+        0.622
+      ],
+      "aabb_max": [
+        -9.719,
+        8.991,
+        0.721
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_08/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.662,
+        8.734,
+        0.598
+      ],
+      "aabb_max": [
+        -9.576,
+        8.734,
+        0.643
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_08/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.723,
+        8.732,
+        0.589
+      ],
+      "aabb_max": [
+        -9.525,
+        9.029,
+        0.735
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_09/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.529,
+        8.769,
+        0.494
+      ],
+      "aabb_max": [
+        -9.529,
+        8.992,
+        0.593
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_09/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.671,
+        9.027,
+        0.47
+      ],
+      "aabb_max": [
+        -9.586,
+        9.027,
+        0.515
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_09/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.723,
+        8.732,
+        0.461
+      ],
+      "aabb_max": [
+        -9.525,
+        9.029,
+        0.607
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_10/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.719,
+        8.768,
+        0.367
+      ],
+      "aabb_max": [
+        -9.719,
+        8.991,
+        0.466
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_10/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.662,
+        8.734,
+        0.342
+      ],
+      "aabb_max": [
+        -9.576,
+        8.734,
+        0.388
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_10/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.723,
+        8.732,
+        0.333
+      ],
+      "aabb_max": [
+        -9.525,
+        9.029,
+        0.48
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_11/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.529,
+        8.769,
+        0.239
+      ],
+      "aabb_max": [
+        -9.529,
+        8.992,
+        0.338
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_11/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.671,
+        9.027,
+        0.214
+      ],
+      "aabb_max": [
+        -9.586,
+        9.027,
+        0.26
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_11/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.723,
+        8.732,
+        0.205
+      ],
+      "aabb_max": [
+        -9.525,
+        9.029,
+        0.352
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_12/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.281,
+        8.769,
+        0.239
+      ],
+      "aabb_max": [
+        -9.281,
+        8.992,
+        0.338
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_12/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.423,
+        9.027,
+        0.214
+      ],
+      "aabb_max": [
+        -9.338,
+        9.027,
+        0.26
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_12/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.474,
+        8.732,
+        0.205
+      ],
+      "aabb_max": [
+        -9.276,
+        9.029,
+        0.352
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_14/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.474,
+        9.077,
+        0.239
+      ],
+      "aabb_max": [
+        -9.466,
+        9.299,
+        0.338
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_14/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.418,
+        9.037,
+        0.214
+      ],
+      "aabb_max": [
+        -9.333,
+        9.04,
+        0.26
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_14/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.479,
+        9.034,
+        0.205
+      ],
+      "aabb_max": [
+        -9.272,
+        9.336,
+        0.352
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_16/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.47,
+        9.073,
+        0.367
+      ],
+      "aabb_max": [
+        -9.47,
+        9.296,
+        0.466
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_16/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.413,
+        9.038,
+        0.342
+      ],
+      "aabb_max": [
+        -9.328,
+        9.038,
+        0.388
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_16/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.474,
+        9.037,
+        0.333
+      ],
+      "aabb_max": [
+        -9.276,
+        9.333,
+        0.48
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_17/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.47,
+        8.768,
+        0.367
+      ],
+      "aabb_max": [
+        -9.47,
+        8.991,
+        0.466
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_17/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.413,
+        8.734,
+        0.342
+      ],
+      "aabb_max": [
+        -9.328,
+        8.734,
+        0.388
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_17/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.474,
+        8.732,
+        0.333
+      ],
+      "aabb_max": [
+        -9.276,
+        9.029,
+        0.48
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_18/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.281,
+        8.769,
+        0.494
+      ],
+      "aabb_max": [
+        -9.281,
+        8.992,
+        0.593
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_18/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.423,
+        9.027,
+        0.47
+      ],
+      "aabb_max": [
+        -9.338,
+        9.027,
+        0.515
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_18/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.474,
+        8.732,
+        0.461
+      ],
+      "aabb_max": [
+        -9.276,
+        9.029,
+        0.607
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_19/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.47,
+        9.073,
+        0.494
+      ],
+      "aabb_max": [
+        -9.47,
+        9.296,
+        0.593
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_19/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.413,
+        9.038,
+        0.47
+      ],
+      "aabb_max": [
+        -9.328,
+        9.038,
+        0.515
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_19/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.474,
+        9.037,
+        0.461
+      ],
+      "aabb_max": [
+        -9.276,
+        9.333,
+        0.607
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_21/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.281,
+        9.38,
+        0.622
+      ],
+      "aabb_max": [
+        -9.281,
+        9.603,
+        0.721
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_21/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.423,
+        9.638,
+        0.598
+      ],
+      "aabb_max": [
+        -9.338,
+        9.638,
+        0.643
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_21/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.474,
+        9.343,
+        0.589
+      ],
+      "aabb_max": [
+        -9.276,
+        9.639,
+        0.735
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_22/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.281,
+        9.074,
+        0.622
+      ],
+      "aabb_max": [
+        -9.281,
+        9.297,
+        0.721
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_22/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.423,
+        9.331,
+        0.598
+      ],
+      "aabb_max": [
+        -9.338,
+        9.331,
+        0.643
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_22/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.474,
+        9.037,
+        0.589
+      ],
+      "aabb_max": [
+        -9.276,
+        9.333,
+        0.735
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_23/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.47,
+        8.768,
+        0.622
+      ],
+      "aabb_max": [
+        -9.47,
+        8.991,
+        0.721
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_23/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.413,
+        8.734,
+        0.598
+      ],
+      "aabb_max": [
+        -9.328,
+        8.734,
+        0.643
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_23/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.474,
+        8.732,
+        0.589
+      ],
+      "aabb_max": [
+        -9.276,
+        9.029,
+        0.735
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_24/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.041,
+        8.769,
+        0.239
+      ],
+      "aabb_max": [
+        -9.041,
+        8.992,
+        0.338
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_24/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.183,
+        9.027,
+        0.214
+      ],
+      "aabb_max": [
+        -9.098,
+        9.027,
+        0.26
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_24/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.235,
+        8.732,
+        0.205
+      ],
+      "aabb_max": [
+        -9.037,
+        9.029,
+        0.352
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_25/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.041,
+        9.38,
+        0.239
+      ],
+      "aabb_max": [
+        -9.041,
+        9.603,
+        0.338
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_25/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.183,
+        9.638,
+        0.214
+      ],
+      "aabb_max": [
+        -9.098,
+        9.638,
+        0.26
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_25/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.235,
+        9.343,
+        0.205
+      ],
+      "aabb_max": [
+        -9.037,
+        9.639,
+        0.352
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_26/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.234,
+        9.077,
+        0.239
+      ],
+      "aabb_max": [
+        -9.226,
+        9.299,
+        0.338
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_26/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.179,
+        9.037,
+        0.214
+      ],
+      "aabb_max": [
+        -9.093,
+        9.04,
+        0.26
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_26/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.239,
+        9.034,
+        0.205
+      ],
+      "aabb_max": [
+        -9.032,
+        9.336,
+        0.352
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_27/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.23,
+        9.379,
+        0.367
+      ],
+      "aabb_max": [
+        -9.23,
+        9.602,
+        0.466
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_27/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.174,
+        9.345,
+        0.342
+      ],
+      "aabb_max": [
+        -9.088,
+        9.345,
+        0.388
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_27/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.235,
+        9.343,
+        0.333
+      ],
+      "aabb_max": [
+        -9.037,
+        9.639,
+        0.48
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_28/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.23,
+        9.073,
+        0.367
+      ],
+      "aabb_max": [
+        -9.23,
+        9.296,
+        0.466
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_28/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.174,
+        9.038,
+        0.342
+      ],
+      "aabb_max": [
+        -9.088,
+        9.038,
+        0.388
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_28/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.235,
+        9.037,
+        0.333
+      ],
+      "aabb_max": [
+        -9.037,
+        9.333,
+        0.48
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_29/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.23,
+        8.768,
+        0.367
+      ],
+      "aabb_max": [
+        -9.23,
+        8.991,
+        0.466
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_29/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.174,
+        8.734,
+        0.342
+      ],
+      "aabb_max": [
+        -9.088,
+        8.734,
+        0.388
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_29/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.235,
+        8.732,
+        0.333
+      ],
+      "aabb_max": [
+        -9.037,
+        9.029,
+        0.48
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_30/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.041,
+        8.769,
+        0.494
+      ],
+      "aabb_max": [
+        -9.041,
+        8.992,
+        0.593
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_30/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.183,
+        9.027,
+        0.47
+      ],
+      "aabb_max": [
+        -9.098,
+        9.027,
+        0.515
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_30/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.235,
+        8.732,
+        0.461
+      ],
+      "aabb_max": [
+        -9.037,
+        9.029,
+        0.607
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_31/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.23,
+        9.073,
+        0.494
+      ],
+      "aabb_max": [
+        -9.23,
+        9.296,
+        0.593
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_31/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.174,
+        9.038,
+        0.47
+      ],
+      "aabb_max": [
+        -9.088,
+        9.038,
+        0.515
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_31/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.235,
+        9.037,
+        0.461
+      ],
+      "aabb_max": [
+        -9.037,
+        9.333,
+        0.607
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_32/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.041,
+        9.38,
+        0.494
+      ],
+      "aabb_max": [
+        -9.041,
+        9.603,
+        0.593
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_32/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.183,
+        9.638,
+        0.47
+      ],
+      "aabb_max": [
+        -9.098,
+        9.638,
+        0.515
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_32/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.235,
+        9.343,
+        0.461
+      ],
+      "aabb_max": [
+        -9.037,
+        9.639,
+        0.607
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_33/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.041,
+        9.38,
+        0.622
+      ],
+      "aabb_max": [
+        -9.041,
+        9.603,
+        0.721
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_33/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.183,
+        9.638,
+        0.598
+      ],
+      "aabb_max": [
+        -9.098,
+        9.638,
+        0.643
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_33/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.235,
+        9.343,
+        0.589
+      ],
+      "aabb_max": [
+        -9.037,
+        9.639,
+        0.735
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_34/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.041,
+        9.074,
+        0.622
+      ],
+      "aabb_max": [
+        -9.041,
+        9.297,
+        0.721
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_34/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.183,
+        9.331,
+        0.598
+      ],
+      "aabb_max": [
+        -9.098,
+        9.331,
+        0.643
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_34/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.235,
+        9.037,
+        0.589
+      ],
+      "aabb_max": [
+        -9.037,
+        9.333,
+        0.735
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_35/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.23,
+        8.768,
+        0.622
+      ],
+      "aabb_max": [
+        -9.23,
+        8.991,
+        0.721
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_35/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.174,
+        8.734,
+        0.598
+      ],
+      "aabb_max": [
+        -9.088,
+        8.734,
+        0.643
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_35/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.235,
+        8.732,
+        0.589
+      ],
+      "aabb_max": [
+        -9.037,
+        9.029,
+        0.735
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_36/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.041,
+        9.91,
+        0.239
+      ],
+      "aabb_max": [
+        -9.041,
+        10.133,
+        0.338
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_36/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.183,
+        10.168,
+        0.214
+      ],
+      "aabb_max": [
+        -9.098,
+        10.168,
+        0.26
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_36/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.235,
+        9.873,
+        0.205
+      ],
+      "aabb_max": [
+        -9.037,
+        10.169,
+        0.352
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_37/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.041,
+        10.521,
+        0.239
+      ],
+      "aabb_max": [
+        -9.041,
+        10.744,
+        0.338
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_37/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.183,
+        10.778,
+        0.214
+      ],
+      "aabb_max": [
+        -9.098,
+        10.778,
+        0.26
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_37/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.235,
+        10.484,
+        0.205
+      ],
+      "aabb_max": [
+        -9.037,
+        10.78,
+        0.352
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_38/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.234,
+        10.217,
+        0.239
+      ],
+      "aabb_max": [
+        -9.226,
+        10.44,
+        0.338
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_38/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.179,
+        10.178,
+        0.214
+      ],
+      "aabb_max": [
+        -9.093,
+        10.181,
+        0.26
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_38/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.239,
+        10.175,
+        0.205
+      ],
+      "aabb_max": [
+        -9.032,
+        10.477,
+        0.352
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_39/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.23,
+        10.52,
+        0.367
+      ],
+      "aabb_max": [
+        -9.23,
+        10.743,
+        0.466
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_39/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.174,
+        10.486,
+        0.342
+      ],
+      "aabb_max": [
+        -9.088,
+        10.486,
+        0.388
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_39/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.235,
+        10.484,
+        0.333
+      ],
+      "aabb_max": [
+        -9.037,
+        10.78,
+        0.48
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_40/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.041,
+        10.215,
+        0.367
+      ],
+      "aabb_max": [
+        -9.041,
+        10.438,
+        0.466
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_40/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.183,
+        10.472,
+        0.342
+      ],
+      "aabb_max": [
+        -9.098,
+        10.472,
+        0.388
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_40/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.235,
+        10.177,
+        0.333
+      ],
+      "aabb_max": [
+        -9.037,
+        10.474,
+        0.48
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_41/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.041,
+        9.91,
+        0.367
+      ],
+      "aabb_max": [
+        -9.041,
+        10.133,
+        0.466
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_41/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.183,
+        10.168,
+        0.342
+      ],
+      "aabb_max": [
+        -9.098,
+        10.168,
+        0.388
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_41/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.235,
+        9.873,
+        0.333
+      ],
+      "aabb_max": [
+        -9.037,
+        10.169,
+        0.48
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_42/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.041,
+        9.91,
+        0.494
+      ],
+      "aabb_max": [
+        -9.041,
+        10.133,
+        0.593
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_42/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.183,
+        10.168,
+        0.47
+      ],
+      "aabb_max": [
+        -9.098,
+        10.168,
+        0.515
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_42/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.235,
+        9.873,
+        0.461
+      ],
+      "aabb_max": [
+        -9.037,
+        10.169,
+        0.607
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_43/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.23,
+        10.214,
+        0.494
+      ],
+      "aabb_max": [
+        -9.23,
+        10.437,
+        0.593
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_43/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.174,
+        10.179,
+        0.47
+      ],
+      "aabb_max": [
+        -9.088,
+        10.179,
+        0.515
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_43/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.235,
+        10.177,
+        0.461
+      ],
+      "aabb_max": [
+        -9.037,
+        10.474,
+        0.607
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_44/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.041,
+        10.521,
+        0.494
+      ],
+      "aabb_max": [
+        -9.041,
+        10.744,
+        0.593
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_44/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.183,
+        10.778,
+        0.47
+      ],
+      "aabb_max": [
+        -9.098,
+        10.778,
+        0.515
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_44/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.235,
+        10.484,
+        0.461
+      ],
+      "aabb_max": [
+        -9.037,
+        10.78,
+        0.607
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_45/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.23,
+        10.52,
+        0.622
+      ],
+      "aabb_max": [
+        -9.23,
+        10.743,
+        0.721
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_45/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.174,
+        10.486,
+        0.598
+      ],
+      "aabb_max": [
+        -9.088,
+        10.486,
+        0.643
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_45/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.235,
+        10.484,
+        0.589
+      ],
+      "aabb_max": [
+        -9.037,
+        10.78,
+        0.735
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_46/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.041,
+        10.215,
+        0.622
+      ],
+      "aabb_max": [
+        -9.041,
+        10.438,
+        0.721
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_46/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.183,
+        10.472,
+        0.598
+      ],
+      "aabb_max": [
+        -9.098,
+        10.472,
+        0.643
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_46/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.235,
+        10.177,
+        0.589
+      ],
+      "aabb_max": [
+        -9.037,
+        10.474,
+        0.735
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_47/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.041,
+        9.91,
+        0.622
+      ],
+      "aabb_max": [
+        -9.041,
+        10.133,
+        0.721
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_47/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.183,
+        10.168,
+        0.598
+      ],
+      "aabb_max": [
+        -9.098,
+        10.168,
+        0.643
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_47/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.235,
+        9.873,
+        0.589
+      ],
+      "aabb_max": [
+        -9.037,
+        10.169,
+        0.735
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_48/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.47,
+        9.909,
+        0.622
+      ],
+      "aabb_max": [
+        -9.47,
+        10.132,
+        0.721
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_48/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.413,
+        9.875,
+        0.598
+      ],
+      "aabb_max": [
+        -9.328,
+        9.875,
+        0.643
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_48/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.474,
+        9.873,
+        0.589
+      ],
+      "aabb_max": [
+        -9.276,
+        10.169,
+        0.735
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_52/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.281,
+        10.215,
+        0.622
+      ],
+      "aabb_max": [
+        -9.281,
+        10.438,
+        0.721
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_52/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.423,
+        10.472,
+        0.598
+      ],
+      "aabb_max": [
+        -9.338,
+        10.472,
+        0.643
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_52/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.474,
+        10.177,
+        0.589
+      ],
+      "aabb_max": [
+        -9.276,
+        10.474,
+        0.735
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_53/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.281,
+        10.521,
+        0.622
+      ],
+      "aabb_max": [
+        -9.281,
+        10.744,
+        0.721
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_53/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.423,
+        10.778,
+        0.598
+      ],
+      "aabb_max": [
+        -9.338,
+        10.778,
+        0.643
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_53/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.474,
+        10.484,
+        0.589
+      ],
+      "aabb_max": [
+        -9.276,
+        10.78,
+        0.735
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_54/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.529,
+        10.521,
+        0.622
+      ],
+      "aabb_max": [
+        -9.529,
+        10.744,
+        0.721
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_54/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.671,
+        10.778,
+        0.598
+      ],
+      "aabb_max": [
+        -9.586,
+        10.778,
+        0.643
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_54/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.723,
+        10.484,
+        0.589
+      ],
+      "aabb_max": [
+        -9.525,
+        10.78,
+        0.735
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_55/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.529,
+        10.215,
+        0.622
+      ],
+      "aabb_max": [
+        -9.529,
+        10.438,
+        0.721
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_55/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.671,
+        10.472,
+        0.598
+      ],
+      "aabb_max": [
+        -9.586,
+        10.472,
+        0.643
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_55/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.723,
+        10.177,
+        0.589
+      ],
+      "aabb_max": [
+        -9.525,
+        10.474,
+        0.735
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_56/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.719,
+        9.909,
+        0.622
+      ],
+      "aabb_max": [
+        -9.719,
+        10.132,
+        0.721
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_56/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.662,
+        9.875,
+        0.598
+      ],
+      "aabb_max": [
+        -9.576,
+        9.875,
+        0.643
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_56/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.723,
+        9.873,
+        0.589
+      ],
+      "aabb_max": [
+        -9.525,
+        10.169,
+        0.735
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_66/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -8.958,
+        8.654,
+        1.532
+      ],
+      "aabb_max": [
+        -8.958,
+        8.876,
+        1.631
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_66/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.1,
+        8.911,
+        1.508
+      ],
+      "aabb_max": [
+        -9.015,
+        8.911,
+        1.553
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_66/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.152,
+        8.616,
+        1.499
+      ],
+      "aabb_max": [
+        -8.954,
+        8.913,
+        1.645
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_67/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -8.958,
+        9.264,
+        1.532
+      ],
+      "aabb_max": [
+        -8.958,
+        9.487,
+        1.631
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_67/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.1,
+        9.522,
+        1.508
+      ],
+      "aabb_max": [
+        -9.015,
+        9.522,
+        1.553
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_67/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.152,
+        9.227,
+        1.499
+      ],
+      "aabb_max": [
+        -8.954,
+        9.524,
+        1.645
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_68/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.151,
+        8.961,
+        1.532
+      ],
+      "aabb_max": [
+        -9.143,
+        9.184,
+        1.631
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_68/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.096,
+        8.921,
+        1.508
+      ],
+      "aabb_max": [
+        -9.01,
+        8.924,
+        1.553
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_68/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.156,
+        8.918,
+        1.499
+      ],
+      "aabb_max": [
+        -8.949,
+        9.22,
+        1.645
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_69/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.147,
+        9.264,
+        1.66
+      ],
+      "aabb_max": [
+        -9.147,
+        9.487,
+        1.759
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_69/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.091,
+        9.229,
+        1.636
+      ],
+      "aabb_max": [
+        -9.005,
+        9.229,
+        1.681
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_69/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.152,
+        9.227,
+        1.627
+      ],
+      "aabb_max": [
+        -8.954,
+        9.524,
+        1.773
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_70/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.147,
+        8.958,
+        1.66
+      ],
+      "aabb_max": [
+        -9.147,
+        9.18,
+        1.759
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_70/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.091,
+        8.923,
+        1.636
+      ],
+      "aabb_max": [
+        -9.005,
+        8.923,
+        1.681
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_70/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.152,
+        8.921,
+        1.627
+      ],
+      "aabb_max": [
+        -8.954,
+        9.218,
+        1.773
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_71/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.147,
+        8.653,
+        1.66
+      ],
+      "aabb_max": [
+        -9.147,
+        8.876,
+        1.759
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_71/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.091,
+        8.618,
+        1.636
+      ],
+      "aabb_max": [
+        -9.005,
+        8.618,
+        1.681
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_71/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.152,
+        8.616,
+        1.627
+      ],
+      "aabb_max": [
+        -8.954,
+        8.913,
+        1.773
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_72/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -8.958,
+        8.654,
+        1.788
+      ],
+      "aabb_max": [
+        -8.958,
+        8.876,
+        1.887
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_72/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.1,
+        8.911,
+        1.763
+      ],
+      "aabb_max": [
+        -9.015,
+        8.911,
+        1.809
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_72/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.152,
+        8.616,
+        1.754
+      ],
+      "aabb_max": [
+        -8.954,
+        8.913,
+        1.901
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_73/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -8.958,
+        8.958,
+        1.788
+      ],
+      "aabb_max": [
+        -8.958,
+        9.181,
+        1.887
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_73/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.1,
+        9.216,
+        1.763
+      ],
+      "aabb_max": [
+        -9.015,
+        9.216,
+        1.809
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_73/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.152,
+        8.921,
+        1.754
+      ],
+      "aabb_max": [
+        -8.954,
+        9.218,
+        1.901
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_74/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -8.958,
+        9.264,
+        1.788
+      ],
+      "aabb_max": [
+        -8.958,
+        9.487,
+        1.887
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_74/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.1,
+        9.522,
+        1.763
+      ],
+      "aabb_max": [
+        -9.015,
+        9.522,
+        1.809
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_74/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.152,
+        9.227,
+        1.754
+      ],
+      "aabb_max": [
+        -8.954,
+        9.524,
+        1.901
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_75/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -8.958,
+        9.264,
+        1.916
+      ],
+      "aabb_max": [
+        -8.958,
+        9.487,
+        2.015
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_75/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.1,
+        9.522,
+        1.891
+      ],
+      "aabb_max": [
+        -9.015,
+        9.522,
+        1.937
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_75/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.152,
+        9.227,
+        1.882
+      ],
+      "aabb_max": [
+        -8.954,
+        9.524,
+        2.029
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_76/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -8.958,
+        8.958,
+        1.916
+      ],
+      "aabb_max": [
+        -8.958,
+        9.181,
+        2.015
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_76/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.1,
+        9.216,
+        1.891
+      ],
+      "aabb_max": [
+        -9.015,
+        9.216,
+        1.937
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_76/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.152,
+        8.921,
+        1.882
+      ],
+      "aabb_max": [
+        -8.954,
+        9.218,
+        2.029
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_77/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.147,
+        8.653,
+        1.916
+      ],
+      "aabb_max": [
+        -9.147,
+        8.876,
+        2.015
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_77/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.091,
+        8.618,
+        1.891
+      ],
+      "aabb_max": [
+        -9.005,
+        8.618,
+        1.937
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_77/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.152,
+        8.616,
+        1.882
+      ],
+      "aabb_max": [
+        -8.954,
+        8.913,
+        2.029
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_78/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.387,
+        8.653,
+        1.916
+      ],
+      "aabb_max": [
+        -9.387,
+        8.876,
+        2.015
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_78/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.33,
+        8.618,
+        1.891
+      ],
+      "aabb_max": [
+        -9.245,
+        8.618,
+        1.937
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_78/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.391,
+        8.616,
+        1.882
+      ],
+      "aabb_max": [
+        -9.193,
+        8.913,
+        2.029
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_79/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.198,
+        8.654,
+        1.788
+      ],
+      "aabb_max": [
+        -9.198,
+        8.876,
+        1.887
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_79/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.34,
+        8.911,
+        1.763
+      ],
+      "aabb_max": [
+        -9.255,
+        8.911,
+        1.809
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_79/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.391,
+        8.616,
+        1.754
+      ],
+      "aabb_max": [
+        -9.193,
+        8.913,
+        1.901
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_80/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.387,
+        8.653,
+        1.66
+      ],
+      "aabb_max": [
+        -9.387,
+        8.876,
+        1.759
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_80/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.33,
+        8.618,
+        1.636
+      ],
+      "aabb_max": [
+        -9.245,
+        8.618,
+        1.681
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_80/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.391,
+        8.616,
+        1.627
+      ],
+      "aabb_max": [
+        -9.193,
+        8.913,
+        1.773
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_81/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.198,
+        8.654,
+        1.532
+      ],
+      "aabb_max": [
+        -9.198,
+        8.876,
+        1.631
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_81/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.34,
+        8.911,
+        1.508
+      ],
+      "aabb_max": [
+        -9.255,
+        8.911,
+        1.553
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_81/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.391,
+        8.616,
+        1.499
+      ],
+      "aabb_max": [
+        -9.193,
+        8.913,
+        1.645
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_82/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.198,
+        8.958,
+        1.916
+      ],
+      "aabb_max": [
+        -9.198,
+        9.181,
+        2.015
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_82/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.34,
+        9.216,
+        1.891
+      ],
+      "aabb_max": [
+        -9.255,
+        9.216,
+        1.937
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_82/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.391,
+        8.921,
+        1.882
+      ],
+      "aabb_max": [
+        -9.193,
+        9.218,
+        2.029
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_83/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.198,
+        9.264,
+        1.916
+      ],
+      "aabb_max": [
+        -9.198,
+        9.487,
+        2.015
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_83/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.34,
+        9.522,
+        1.891
+      ],
+      "aabb_max": [
+        -9.255,
+        9.522,
+        1.937
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_83/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.391,
+        9.227,
+        1.882
+      ],
+      "aabb_max": [
+        -9.193,
+        9.524,
+        2.029
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_84/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.446,
+        9.264,
+        1.916
+      ],
+      "aabb_max": [
+        -9.446,
+        9.487,
+        2.015
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_84/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.588,
+        9.522,
+        1.891
+      ],
+      "aabb_max": [
+        -9.503,
+        9.522,
+        1.937
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_84/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.64,
+        9.227,
+        1.882
+      ],
+      "aabb_max": [
+        -9.442,
+        9.524,
+        2.029
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_85/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.446,
+        8.958,
+        1.916
+      ],
+      "aabb_max": [
+        -9.446,
+        9.181,
+        2.015
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_85/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.588,
+        9.216,
+        1.891
+      ],
+      "aabb_max": [
+        -9.503,
+        9.216,
+        1.937
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_85/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.64,
+        8.921,
+        1.882
+      ],
+      "aabb_max": [
+        -9.442,
+        9.218,
+        2.029
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_86/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.636,
+        8.653,
+        1.916
+      ],
+      "aabb_max": [
+        -9.636,
+        8.876,
+        2.015
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_86/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.579,
+        8.618,
+        1.891
+      ],
+      "aabb_max": [
+        -9.493,
+        8.618,
+        1.937
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_86/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.64,
+        8.616,
+        1.882
+      ],
+      "aabb_max": [
+        -9.442,
+        8.913,
+        2.029
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_87/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.446,
+        8.654,
+        1.788
+      ],
+      "aabb_max": [
+        -9.446,
+        8.876,
+        1.887
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_87/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.588,
+        8.911,
+        1.763
+      ],
+      "aabb_max": [
+        -9.503,
+        8.911,
+        1.809
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_87/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.64,
+        8.616,
+        1.754
+      ],
+      "aabb_max": [
+        -9.442,
+        8.913,
+        1.901
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_89/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.636,
+        8.653,
+        1.66
+      ],
+      "aabb_max": [
+        -9.636,
+        8.876,
+        1.759
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_89/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.579,
+        8.618,
+        1.636
+      ],
+      "aabb_max": [
+        -9.493,
+        8.618,
+        1.681
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_89/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.64,
+        8.616,
+        1.627
+      ],
+      "aabb_max": [
+        -9.442,
+        8.913,
+        1.773
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_98/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.529,
+        11.814,
+        0.622
+      ],
+      "aabb_max": [
+        -9.529,
+        12.037,
+        0.721
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_98/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.671,
+        12.072,
+        0.598
+      ],
+      "aabb_max": [
+        -9.586,
+        12.072,
+        0.643
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_98/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.723,
+        11.777,
+        0.589
+      ],
+      "aabb_max": [
+        -9.525,
+        12.073,
+        0.735
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_100/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.529,
+        11.508,
+        0.622
+      ],
+      "aabb_max": [
+        -9.529,
+        11.731,
+        0.721
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_100/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.671,
+        11.765,
+        0.598
+      ],
+      "aabb_max": [
+        -9.586,
+        11.765,
+        0.643
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_100/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.723,
+        11.471,
+        0.589
+      ],
+      "aabb_max": [
+        -9.525,
+        11.767,
+        0.735
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_104/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.719,
+        11.202,
+        0.622
+      ],
+      "aabb_max": [
+        -9.719,
+        11.425,
+        0.721
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_104/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.662,
+        11.168,
+        0.598
+      ],
+      "aabb_max": [
+        -9.576,
+        11.168,
+        0.643
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_104/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.723,
+        11.166,
+        0.589
+      ],
+      "aabb_max": [
+        -9.525,
+        11.463,
+        0.735
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_105/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.529,
+        11.203,
+        0.494
+      ],
+      "aabb_max": [
+        -9.529,
+        11.426,
+        0.593
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_105/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.671,
+        11.461,
+        0.47
+      ],
+      "aabb_max": [
+        -9.586,
+        11.461,
+        0.515
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_105/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.723,
+        11.166,
+        0.461
+      ],
+      "aabb_max": [
+        -9.525,
+        11.463,
+        0.607
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_106/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.719,
+        11.202,
+        0.367
+      ],
+      "aabb_max": [
+        -9.719,
+        11.425,
+        0.466
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_106/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.662,
+        11.168,
+        0.342
+      ],
+      "aabb_max": [
+        -9.576,
+        11.168,
+        0.388
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_106/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.723,
+        11.166,
+        0.333
+      ],
+      "aabb_max": [
+        -9.525,
+        11.463,
+        0.48
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_107/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.529,
+        11.203,
+        0.239
+      ],
+      "aabb_max": [
+        -9.529,
+        11.426,
+        0.338
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_107/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.671,
+        11.461,
+        0.214
+      ],
+      "aabb_max": [
+        -9.586,
+        11.461,
+        0.26
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_107/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.723,
+        11.166,
+        0.205
+      ],
+      "aabb_max": [
+        -9.525,
+        11.463,
+        0.352
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_108/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.281,
+        11.203,
+        0.239
+      ],
+      "aabb_max": [
+        -9.281,
+        11.426,
+        0.338
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_108/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.423,
+        11.461,
+        0.214
+      ],
+      "aabb_max": [
+        -9.338,
+        11.461,
+        0.26
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_108/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.474,
+        11.166,
+        0.205
+      ],
+      "aabb_max": [
+        -9.276,
+        11.463,
+        0.352
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_113/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.47,
+        11.202,
+        0.367
+      ],
+      "aabb_max": [
+        -9.47,
+        11.425,
+        0.466
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_113/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.413,
+        11.168,
+        0.342
+      ],
+      "aabb_max": [
+        -9.328,
+        11.168,
+        0.388
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_113/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.474,
+        11.166,
+        0.333
+      ],
+      "aabb_max": [
+        -9.276,
+        11.463,
+        0.48
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_114/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.281,
+        11.203,
+        0.494
+      ],
+      "aabb_max": [
+        -9.281,
+        11.426,
+        0.593
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_114/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.423,
+        11.461,
+        0.47
+      ],
+      "aabb_max": [
+        -9.338,
+        11.461,
+        0.515
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_114/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.474,
+        11.166,
+        0.461
+      ],
+      "aabb_max": [
+        -9.276,
+        11.463,
+        0.607
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_115/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.47,
+        11.507,
+        0.494
+      ],
+      "aabb_max": [
+        -9.47,
+        11.73,
+        0.593
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_115/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.413,
+        11.472,
+        0.47
+      ],
+      "aabb_max": [
+        -9.328,
+        11.472,
+        0.515
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_115/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.474,
+        11.471,
+        0.461
+      ],
+      "aabb_max": [
+        -9.276,
+        11.767,
+        0.607
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_116/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.281,
+        11.814,
+        0.494
+      ],
+      "aabb_max": [
+        -9.281,
+        12.037,
+        0.593
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_116/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.423,
+        12.072,
+        0.47
+      ],
+      "aabb_max": [
+        -9.338,
+        12.072,
+        0.515
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_116/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.474,
+        11.777,
+        0.461
+      ],
+      "aabb_max": [
+        -9.276,
+        12.073,
+        0.607
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_117/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.281,
+        11.814,
+        0.622
+      ],
+      "aabb_max": [
+        -9.281,
+        12.037,
+        0.721
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_117/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.423,
+        12.072,
+        0.598
+      ],
+      "aabb_max": [
+        -9.338,
+        12.072,
+        0.643
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_117/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.474,
+        11.777,
+        0.589
+      ],
+      "aabb_max": [
+        -9.276,
+        12.073,
+        0.735
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_119/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.47,
+        11.202,
+        0.622
+      ],
+      "aabb_max": [
+        -9.47,
+        11.425,
+        0.721
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_119/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.413,
+        11.168,
+        0.598
+      ],
+      "aabb_max": [
+        -9.328,
+        11.168,
+        0.643
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_119/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.474,
+        11.166,
+        0.589
+      ],
+      "aabb_max": [
+        -9.276,
+        11.463,
+        0.735
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_120/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.041,
+        11.203,
+        0.239
+      ],
+      "aabb_max": [
+        -9.041,
+        11.426,
+        0.338
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_120/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.183,
+        11.461,
+        0.214
+      ],
+      "aabb_max": [
+        -9.098,
+        11.461,
+        0.26
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_120/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.235,
+        11.166,
+        0.205
+      ],
+      "aabb_max": [
+        -9.037,
+        11.463,
+        0.352
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_121/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.041,
+        11.814,
+        0.239
+      ],
+      "aabb_max": [
+        -9.041,
+        12.037,
+        0.338
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_121/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.183,
+        12.072,
+        0.214
+      ],
+      "aabb_max": [
+        -9.098,
+        12.072,
+        0.26
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_121/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.235,
+        11.777,
+        0.205
+      ],
+      "aabb_max": [
+        -9.037,
+        12.073,
+        0.352
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_122/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.234,
+        11.511,
+        0.239
+      ],
+      "aabb_max": [
+        -9.226,
+        11.733,
+        0.338
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_122/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.179,
+        11.471,
+        0.214
+      ],
+      "aabb_max": [
+        -9.093,
+        11.474,
+        0.26
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_122/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.239,
+        11.468,
+        0.205
+      ],
+      "aabb_max": [
+        -9.032,
+        11.77,
+        0.352
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_123/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.23,
+        11.813,
+        0.367
+      ],
+      "aabb_max": [
+        -9.23,
+        12.036,
+        0.466
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_123/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.174,
+        11.779,
+        0.342
+      ],
+      "aabb_max": [
+        -9.088,
+        11.779,
+        0.388
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_123/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.235,
+        11.777,
+        0.333
+      ],
+      "aabb_max": [
+        -9.037,
+        12.073,
+        0.48
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_124/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.23,
+        11.507,
+        0.367
+      ],
+      "aabb_max": [
+        -9.23,
+        11.73,
+        0.466
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_124/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.174,
+        11.472,
+        0.342
+      ],
+      "aabb_max": [
+        -9.088,
+        11.472,
+        0.388
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_124/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.235,
+        11.471,
+        0.333
+      ],
+      "aabb_max": [
+        -9.037,
+        11.767,
+        0.48
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_125/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.23,
+        11.202,
+        0.367
+      ],
+      "aabb_max": [
+        -9.23,
+        11.425,
+        0.466
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_125/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.174,
+        11.168,
+        0.342
+      ],
+      "aabb_max": [
+        -9.088,
+        11.168,
+        0.388
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_125/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.235,
+        11.166,
+        0.333
+      ],
+      "aabb_max": [
+        -9.037,
+        11.463,
+        0.48
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_126/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.041,
+        11.203,
+        0.494
+      ],
+      "aabb_max": [
+        -9.041,
+        11.426,
+        0.593
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_126/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.183,
+        11.461,
+        0.47
+      ],
+      "aabb_max": [
+        -9.098,
+        11.461,
+        0.515
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_126/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.235,
+        11.166,
+        0.461
+      ],
+      "aabb_max": [
+        -9.037,
+        11.463,
+        0.607
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_96/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.386,
+        13.401,
+        1.008
+      ],
+      "aabb_max": [
+        -6.175,
+        13.474,
+        1.107
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_96/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.4,
+        13.256,
+        0.983
+      ],
+      "aabb_max": [
+        -6.373,
+        13.336,
+        1.029
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_96/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.419,
+        13.209,
+        0.974
+      ],
+      "aabb_max": [
+        -6.08,
+        13.487,
+        1.12
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_118/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -5.904,
+        13.882,
+        0.624
+      ],
+      "aabb_max": [
+        -5.694,
+        13.954,
+        0.723
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_118/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -5.707,
+        14.019,
+        0.6
+      ],
+      "aabb_max": [
+        -5.679,
+        14.1,
+        0.645
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_118/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -5.999,
+        13.869,
+        0.591
+      ],
+      "aabb_max": [
+        -5.661,
+        14.146,
+        0.737
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_127/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -5.966,
+        14.061,
+        0.752
+      ],
+      "aabb_max": [
+        -5.756,
+        14.133,
+        0.851
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_127/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -5.981,
+        13.915,
+        0.728
+      ],
+      "aabb_max": [
+        -5.953,
+        13.996,
+        0.773
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_127/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -5.999,
+        13.869,
+        0.719
+      ],
+      "aabb_max": [
+        -5.661,
+        14.146,
+        0.865
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_128/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -5.904,
+        13.882,
+        1.008
+      ],
+      "aabb_max": [
+        -5.694,
+        13.954,
+        1.107
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_128/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -5.707,
+        14.019,
+        0.983
+      ],
+      "aabb_max": [
+        -5.679,
+        14.1,
+        1.029
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_128/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -5.999,
+        13.869,
+        0.974
+      ],
+      "aabb_max": [
+        -5.661,
+        14.146,
+        1.12
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_129/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -5.904,
+        13.882,
+        0.88
+      ],
+      "aabb_max": [
+        -5.694,
+        13.954,
+        0.979
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_129/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -5.707,
+        14.019,
+        0.855
+      ],
+      "aabb_max": [
+        -5.679,
+        14.1,
+        0.901
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_129/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -5.999,
+        13.869,
+        0.846
+      ],
+      "aabb_max": [
+        -5.661,
+        14.146,
+        0.992
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_130/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.194,
+        13.783,
+        1.008
+      ],
+      "aabb_max": [
+        -5.983,
+        13.855,
+        1.107
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_130/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -5.997,
+        13.92,
+        0.983
+      ],
+      "aabb_max": [
+        -5.969,
+        14.001,
+        1.029
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_130/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.289,
+        13.77,
+        0.974
+      ],
+      "aabb_max": [
+        -5.95,
+        14.047,
+        1.12
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_131/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.256,
+        13.962,
+        0.88
+      ],
+      "aabb_max": [
+        -6.045,
+        14.034,
+        0.979
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_131/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.271,
+        13.816,
+        0.855
+      ],
+      "aabb_max": [
+        -6.243,
+        13.897,
+        0.901
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_131/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.289,
+        13.77,
+        0.846
+      ],
+      "aabb_max": [
+        -5.95,
+        14.047,
+        0.992
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_132/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.256,
+        13.962,
+        0.752
+      ],
+      "aabb_max": [
+        -6.045,
+        14.034,
+        0.851
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_132/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.271,
+        13.816,
+        0.728
+      ],
+      "aabb_max": [
+        -6.243,
+        13.897,
+        0.773
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_132/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.289,
+        13.77,
+        0.719
+      ],
+      "aabb_max": [
+        -5.95,
+        14.047,
+        0.865
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_133/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.254,
+        13.967,
+        0.624
+      ],
+      "aabb_max": [
+        -6.041,
+        14.031,
+        0.723
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_133/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.271,
+        13.82,
+        0.6
+      ],
+      "aabb_max": [
+        -6.246,
+        13.902,
+        0.645
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_133/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.287,
+        13.773,
+        0.591
+      ],
+      "aabb_max": [
+        -5.952,
+        14.044,
+        0.737
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_134/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.544,
+        13.863,
+        1.008
+      ],
+      "aabb_max": [
+        -6.334,
+        13.935,
+        1.107
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_134/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.559,
+        13.717,
+        0.983
+      ],
+      "aabb_max": [
+        -6.531,
+        13.798,
+        1.029
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_134/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.577,
+        13.671,
+        0.974
+      ],
+      "aabb_max": [
+        -6.239,
+        13.948,
+        1.12
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_135/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.482,
+        13.684,
+        0.88
+      ],
+      "aabb_max": [
+        -6.271,
+        13.756,
+        0.979
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_135/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.285,
+        13.821,
+        0.855
+      ],
+      "aabb_max": [
+        -6.257,
+        13.902,
+        0.901
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_135/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.577,
+        13.671,
+        0.846
+      ],
+      "aabb_max": [
+        -6.239,
+        13.948,
+        0.992
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_136/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.544,
+        13.863,
+        0.752
+      ],
+      "aabb_max": [
+        -6.334,
+        13.935,
+        0.851
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_136/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.559,
+        13.717,
+        0.728
+      ],
+      "aabb_max": [
+        -6.531,
+        13.798,
+        0.773
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_136/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.577,
+        13.671,
+        0.719
+      ],
+      "aabb_max": [
+        -6.239,
+        13.948,
+        0.865
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_137/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.482,
+        13.684,
+        0.624
+      ],
+      "aabb_max": [
+        -6.271,
+        13.756,
+        0.723
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_137/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.285,
+        13.821,
+        0.6
+      ],
+      "aabb_max": [
+        -6.257,
+        13.902,
+        0.645
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_137/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.577,
+        13.671,
+        0.591
+      ],
+      "aabb_max": [
+        -6.239,
+        13.948,
+        0.737
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_138/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.402,
+        13.449,
+        0.624
+      ],
+      "aabb_max": [
+        -6.191,
+        13.521,
+        0.723
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_138/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.204,
+        13.586,
+        0.6
+      ],
+      "aabb_max": [
+        -6.176,
+        13.667,
+        0.645
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_138/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.497,
+        13.436,
+        0.591
+      ],
+      "aabb_max": [
+        -6.158,
+        13.713,
+        0.737
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_139/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -5.824,
+        13.647,
+        0.624
+      ],
+      "aabb_max": [
+        -5.613,
+        13.719,
+        0.723
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_139/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -5.626,
+        13.784,
+        0.6
+      ],
+      "aabb_max": [
+        -5.599,
+        13.865,
+        0.645
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_139/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -5.919,
+        13.634,
+        0.591
+      ],
+      "aabb_max": [
+        -5.58,
+        13.911,
+        0.737
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_140/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.174,
+        13.732,
+        0.624
+      ],
+      "aabb_max": [
+        -5.96,
+        13.796,
+        0.723
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_140/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.19,
+        13.585,
+        0.6
+      ],
+      "aabb_max": [
+        -6.165,
+        13.667,
+        0.645
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_140/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.207,
+        13.538,
+        0.591
+      ],
+      "aabb_max": [
+        -5.871,
+        13.809,
+        0.737
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_141/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -5.886,
+        13.826,
+        0.752
+      ],
+      "aabb_max": [
+        -5.675,
+        13.898,
+        0.851
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_141/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -5.9,
+        13.68,
+        0.728
+      ],
+      "aabb_max": [
+        -5.873,
+        13.761,
+        0.773
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_141/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -5.919,
+        13.634,
+        0.719
+      ],
+      "aabb_max": [
+        -5.58,
+        13.911,
+        0.865
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_142/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.176,
+        13.727,
+        0.752
+      ],
+      "aabb_max": [
+        -5.965,
+        13.799,
+        0.851
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_142/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.19,
+        13.581,
+        0.728
+      ],
+      "aabb_max": [
+        -6.162,
+        13.662,
+        0.773
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_142/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.208,
+        13.535,
+        0.719
+      ],
+      "aabb_max": [
+        -5.87,
+        13.812,
+        0.865
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_143/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.464,
+        13.628,
+        0.752
+      ],
+      "aabb_max": [
+        -6.253,
+        13.7,
+        0.851
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_143/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.478,
+        13.482,
+        0.728
+      ],
+      "aabb_max": [
+        -6.45,
+        13.563,
+        0.773
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_143/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.497,
+        13.436,
+        0.719
+      ],
+      "aabb_max": [
+        -6.158,
+        13.713,
+        0.865
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_144/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.402,
+        13.449,
+        0.88
+      ],
+      "aabb_max": [
+        -6.191,
+        13.521,
+        0.979
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_144/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.204,
+        13.586,
+        0.855
+      ],
+      "aabb_max": [
+        -6.176,
+        13.667,
+        0.901
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_144/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.497,
+        13.436,
+        0.846
+      ],
+      "aabb_max": [
+        -6.158,
+        13.713,
+        0.992
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_145/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.176,
+        13.727,
+        0.88
+      ],
+      "aabb_max": [
+        -5.965,
+        13.799,
+        0.979
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_145/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.19,
+        13.581,
+        0.855
+      ],
+      "aabb_max": [
+        -6.162,
+        13.662,
+        0.901
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_145/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.208,
+        13.535,
+        0.846
+      ],
+      "aabb_max": [
+        -5.87,
+        13.812,
+        0.992
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_146/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -5.824,
+        13.647,
+        0.88
+      ],
+      "aabb_max": [
+        -5.613,
+        13.719,
+        0.979
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_146/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -5.626,
+        13.784,
+        0.855
+      ],
+      "aabb_max": [
+        -5.599,
+        13.865,
+        0.901
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_146/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -5.919,
+        13.634,
+        0.846
+      ],
+      "aabb_max": [
+        -5.58,
+        13.911,
+        0.992
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_147/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -5.824,
+        13.647,
+        1.008
+      ],
+      "aabb_max": [
+        -5.613,
+        13.719,
+        1.107
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_147/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -5.626,
+        13.784,
+        0.983
+      ],
+      "aabb_max": [
+        -5.599,
+        13.865,
+        1.029
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_147/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -5.919,
+        13.634,
+        0.974
+      ],
+      "aabb_max": [
+        -5.58,
+        13.911,
+        1.12
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_148/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.113,
+        13.548,
+        1.008
+      ],
+      "aabb_max": [
+        -5.903,
+        13.62,
+        1.107
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_148/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -5.916,
+        13.685,
+        0.983
+      ],
+      "aabb_max": [
+        -5.888,
+        13.766,
+        1.029
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_148/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.208,
+        13.535,
+        0.974
+      ],
+      "aabb_max": [
+        -5.87,
+        13.812,
+        1.12
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_149/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.464,
+        13.628,
+        1.008
+      ],
+      "aabb_max": [
+        -6.253,
+        13.7,
+        1.107
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_149/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.478,
+        13.482,
+        0.983
+      ],
+      "aabb_max": [
+        -6.45,
+        13.563,
+        1.029
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_149/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.497,
+        13.436,
+        0.974
+      ],
+      "aabb_max": [
+        -6.158,
+        13.713,
+        1.12
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_150/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.324,
+        13.222,
+        0.624
+      ],
+      "aabb_max": [
+        -6.113,
+        13.295,
+        0.723
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_150/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.126,
+        13.36,
+        0.6
+      ],
+      "aabb_max": [
+        -6.099,
+        13.44,
+        0.645
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_150/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.419,
+        13.209,
+        0.591
+      ],
+      "aabb_max": [
+        -6.08,
+        13.487,
+        0.737
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_151/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -5.746,
+        13.42,
+        0.624
+      ],
+      "aabb_max": [
+        -5.535,
+        13.493,
+        0.723
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_151/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -5.549,
+        13.558,
+        0.6
+      ],
+      "aabb_max": [
+        -5.521,
+        13.638,
+        0.645
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_151/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -5.841,
+        13.407,
+        0.591
+      ],
+      "aabb_max": [
+        -5.502,
+        13.685,
+        0.737
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_152/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.096,
+        13.505,
+        0.624
+      ],
+      "aabb_max": [
+        -5.883,
+        13.57,
+        0.723
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_152/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.113,
+        13.359,
+        0.6
+      ],
+      "aabb_max": [
+        -6.088,
+        13.44,
+        0.645
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_152/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.129,
+        13.312,
+        0.591
+      ],
+      "aabb_max": [
+        -5.794,
+        13.582,
+        0.737
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_153/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -5.808,
+        13.599,
+        0.752
+      ],
+      "aabb_max": [
+        -5.597,
+        13.672,
+        0.851
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_153/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -5.823,
+        13.454,
+        0.728
+      ],
+      "aabb_max": [
+        -5.795,
+        13.534,
+        0.773
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_153/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -5.841,
+        13.407,
+        0.719
+      ],
+      "aabb_max": [
+        -5.502,
+        13.685,
+        0.865
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_154/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.098,
+        13.5,
+        0.752
+      ],
+      "aabb_max": [
+        -5.887,
+        13.572,
+        0.851
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_154/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.112,
+        13.354,
+        0.728
+      ],
+      "aabb_max": [
+        -6.085,
+        13.435,
+        0.773
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_154/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.131,
+        13.308,
+        0.719
+      ],
+      "aabb_max": [
+        -5.792,
+        13.585,
+        0.865
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_155/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.386,
+        13.401,
+        0.752
+      ],
+      "aabb_max": [
+        -6.175,
+        13.474,
+        0.851
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_155/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.4,
+        13.256,
+        0.728
+      ],
+      "aabb_max": [
+        -6.373,
+        13.336,
+        0.773
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_155/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.419,
+        13.209,
+        0.719
+      ],
+      "aabb_max": [
+        -6.08,
+        13.487,
+        0.865
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_156/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.324,
+        13.222,
+        0.88
+      ],
+      "aabb_max": [
+        -6.113,
+        13.295,
+        0.979
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_156/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.126,
+        13.36,
+        0.855
+      ],
+      "aabb_max": [
+        -6.099,
+        13.44,
+        0.901
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_156/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.419,
+        13.209,
+        0.846
+      ],
+      "aabb_max": [
+        -6.08,
+        13.487,
+        0.992
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_157/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.098,
+        13.5,
+        0.88
+      ],
+      "aabb_max": [
+        -5.887,
+        13.572,
+        0.979
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_157/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.112,
+        13.354,
+        0.855
+      ],
+      "aabb_max": [
+        -6.085,
+        13.435,
+        0.901
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_157/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.131,
+        13.308,
+        0.846
+      ],
+      "aabb_max": [
+        -5.792,
+        13.585,
+        0.992
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_158/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -5.746,
+        13.42,
+        0.88
+      ],
+      "aabb_max": [
+        -5.535,
+        13.493,
+        0.979
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_158/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -5.549,
+        13.558,
+        0.855
+      ],
+      "aabb_max": [
+        -5.521,
+        13.638,
+        0.901
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_158/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -5.841,
+        13.407,
+        0.846
+      ],
+      "aabb_max": [
+        -5.502,
+        13.685,
+        0.992
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_159/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -5.746,
+        13.42,
+        1.008
+      ],
+      "aabb_max": [
+        -5.535,
+        13.493,
+        1.107
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_159/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -5.549,
+        13.558,
+        0.983
+      ],
+      "aabb_max": [
+        -5.521,
+        13.638,
+        1.029
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_159/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -5.841,
+        13.407,
+        0.974
+      ],
+      "aabb_max": [
+        -5.502,
+        13.685,
+        1.12
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_160/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.036,
+        13.321,
+        1.008
+      ],
+      "aabb_max": [
+        -5.825,
+        13.393,
+        1.107
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_160/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -5.838,
+        13.458,
+        0.983
+      ],
+      "aabb_max": [
+        -5.811,
+        13.539,
+        1.029
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_160/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -6.131,
+        13.308,
+        0.974
+      ],
+      "aabb_max": [
+        -5.792,
+        13.585,
+        1.12
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_88/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.446,
+        8.654,
+        1.532
+      ],
+      "aabb_max": [
+        -9.446,
+        8.877,
+        1.631
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_88/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.588,
+        8.912,
+        1.508
+      ],
+      "aabb_max": [
+        -9.503,
+        8.912,
+        1.553
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_88/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.64,
+        8.617,
+        1.499
+      ],
+      "aabb_max": [
+        -9.442,
+        8.914,
+        1.645
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_109/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.281,
+        9.915,
+        0.239
+      ],
+      "aabb_max": [
+        -9.281,
+        10.138,
+        0.338
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_109/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.423,
+        10.173,
+        0.214
+      ],
+      "aabb_max": [
+        -9.338,
+        10.173,
+        0.26
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_109/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.474,
+        9.878,
+        0.205
+      ],
+      "aabb_max": [
+        -9.276,
+        10.175,
+        0.352
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_110/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.529,
+        9.915,
+        0.239
+      ],
+      "aabb_max": [
+        -9.529,
+        10.138,
+        0.338
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_110/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.671,
+        10.173,
+        0.214
+      ],
+      "aabb_max": [
+        -9.586,
+        10.173,
+        0.26
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_110/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.723,
+        9.878,
+        0.205
+      ],
+      "aabb_max": [
+        -9.525,
+        10.175,
+        0.352
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_111/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.719,
+        9.914,
+        0.496
+      ],
+      "aabb_max": [
+        -9.719,
+        10.137,
+        0.595
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_111/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.662,
+        9.88,
+        0.472
+      ],
+      "aabb_max": [
+        -9.576,
+        9.88,
+        0.517
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_111/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.723,
+        9.878,
+        0.463
+      ],
+      "aabb_max": [
+        -9.525,
+        10.175,
+        0.609
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_161/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.47,
+        9.914,
+        0.367
+      ],
+      "aabb_max": [
+        -9.47,
+        10.137,
+        0.466
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_161/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.413,
+        9.88,
+        0.342
+      ],
+      "aabb_max": [
+        -9.328,
+        9.88,
+        0.388
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_161/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.474,
+        9.878,
+        0.333
+      ],
+      "aabb_max": [
+        -9.276,
+        10.175,
+        0.48
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_162/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.281,
+        9.915,
+        0.494
+      ],
+      "aabb_max": [
+        -9.281,
+        10.138,
+        0.593
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_162/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.423,
+        10.173,
+        0.47
+      ],
+      "aabb_max": [
+        -9.338,
+        10.173,
+        0.515
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_162/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.474,
+        9.878,
+        0.461
+      ],
+      "aabb_max": [
+        -9.276,
+        10.175,
+        0.607
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_112/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.529,
+        11.204,
+        0.494
+      ],
+      "aabb_max": [
+        -9.529,
+        11.427,
+        0.593
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_112/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.671,
+        11.461,
+        0.47
+      ],
+      "aabb_max": [
+        -9.586,
+        11.461,
+        0.515
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_112/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.723,
+        11.166,
+        0.461
+      ],
+      "aabb_max": [
+        -9.525,
+        11.463,
+        0.607
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_163/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.719,
+        9.914,
+        0.367
+      ],
+      "aabb_max": [
+        -9.719,
+        10.137,
+        0.466
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_163/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.662,
+        9.88,
+        0.342
+      ],
+      "aabb_max": [
+        -9.576,
+        9.88,
+        0.388
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_163/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.723,
+        9.878,
+        0.333
+      ],
+      "aabb_max": [
+        -9.525,
+        10.175,
+        0.48
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_49/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.281,
+        9.38,
+        0.758
+      ],
+      "aabb_max": [
+        -9.281,
+        9.603,
+        0.857
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_49/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.423,
+        9.638,
+        0.733
+      ],
+      "aabb_max": [
+        -9.338,
+        9.638,
+        0.778
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_49/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.474,
+        9.343,
+        0.724
+      ],
+      "aabb_max": [
+        -9.276,
+        9.639,
+        0.87
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_57/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.281,
+        10.215,
+        0.758
+      ],
+      "aabb_max": [
+        -9.281,
+        10.438,
+        0.857
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_57/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.423,
+        10.472,
+        0.733
+      ],
+      "aabb_max": [
+        -9.338,
+        10.472,
+        0.778
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_57/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.474,
+        10.177,
+        0.724
+      ],
+      "aabb_max": [
+        -9.276,
+        10.474,
+        0.87
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_164/Visuals/FOF_Mesh_Label_1",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.719,
+        11.202,
+        0.758
+      ],
+      "aabb_max": [
+        -9.719,
+        11.425,
+        0.857
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_164/Visuals/FOF_Mesh_Label_6_Small",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.662,
+        11.168,
+        0.733
+      ],
+      "aabb_max": [
+        -9.576,
+        11.168,
+        0.778
+      ]
+    },
+    {
+      "id": "/World/Warehouse_Empty_small_realtime/KLT_Bins/SmallKLT_Visual_164/Visuals/FOF_Mesh_Magenta_Box",
+      "label": "KLT_Bins",
+      "aabb_min": [
+        -9.723,
+        11.166,
+        0.724
+      ],
+      "aabb_max": [
+        -9.525,
+        11.463,
+        0.87
+      ]
+    },
+    {
+      "id": "/World/Forklift/S_ForkliftBody",
+      "label": "Forklift/S_ForkliftBody",
+      "aabb_min": [
+        2.944,
+        -2.73,
+        0.05
+      ],
+      "aabb_max": [
+        5.268,
+        -0.705,
+        2.153
+      ]
+    },
+    {
+      "id": "/World/Forklift/S_ForkliftFork/S_ForkliftFork",
+      "label": "Forklift/S_ForkliftFork",
+      "aabb_min": [
+        1.993,
+        -3.196,
+        0.057
+      ],
+      "aabb_max": [
+        3.426,
+        -1.848,
+        1.049
+      ]
+    },
+    {
+      "id": "/World/Forklift/S_ForkliftFork/collision_box",
+      "label": "Forklift/S_ForkliftFork",
+      "aabb_min": [
+        1.854,
+        -3.405,
+        0.057
+      ],
+      "aabb_max": [
+        3.534,
+        -1.761,
+        1.049
+      ]
+    },
+    {
+      "id": "/World/SM_BarelPlastic_A_01/SM_BarelPlastic_A_01",
+      "label": "SM_BarelPlastic_A_01",
+      "aabb_min": [
+        -9.435,
+        4.503,
+        1.3
+      ],
+      "aabb_max": [
+        -8.835,
+        5.211,
+        2.201
+      ]
+    },
+    {
+      "id": "/World/SM_BarelPlastic_A_03/SM_BarelPlastic_A_03",
+      "label": "SM_BarelPlastic_A_03",
+      "aabb_min": [
+        -9.367,
+        5.278,
+        1.304
+      ],
+      "aabb_max": [
+        -8.767,
+        5.878,
+        2.206
+      ]
+    },
+    {
+      "id": "/World/SM_CardBoxC_01/SM_CardBoxC_01",
+      "label": "SM_CardBoxC_01",
+      "aabb_min": [
+        -9.359,
+        6.207,
+        1.302
+      ],
+      "aabb_max": [
+        -8.859,
+        6.707,
+        1.552
+      ]
+    },
+    {
+      "id": "/World/SM_CardBoxD_02/SM_CardBoxD_02",
+      "label": "SM_CardBoxD_02",
+      "aabb_min": [
+        -9.286,
+        6.767,
+        1.305
+      ],
+      "aabb_max": [
+        -8.836,
+        7.182,
+        1.471
+      ]
+    },
+    {
+      "id": "/World/Forklift_01/S_ForkliftBody",
+      "label": "Forklift_01/S_ForkliftBody",
+      "aabb_min": [
+        -8.41,
+        -3.448,
+        0.05
+      ],
+      "aabb_max": [
+        -6.097,
+        -2.234,
+        2.153
+      ]
+    },
+    {
+      "id": "/World/Forklift_01/S_ForkliftFork/S_ForkliftFork",
+      "label": "Forklift_01/S_ForkliftFork",
+      "aabb_min": [
+        -9.591,
+        -3.415,
+        0.057
+      ],
+      "aabb_max": [
+        -8.328,
+        -2.266,
+        1.049
+      ]
+    },
+    {
+      "id": "/World/Forklift_01/S_ForkliftFork/collision_box",
+      "label": "Forklift_01/S_ForkliftFork",
+      "aabb_min": [
+        -9.591,
+        -3.415,
+        0.057
+      ],
+      "aabb_max": [
+        -8.328,
+        -2.266,
+        1.049
+      ]
+    }
+  ]
+}

@@ -55,6 +55,10 @@ class _Turn:
     attempted_action: bool = False
     last_tool: str | None = None
     on_report: Callable[[dict], None] | None = None
+    start_position_m: tuple[float, float, float] | None = None
+    cum_forward_m: float = 0.
+    cum_up_m: float = 0.
+    cum_yaw_deg: float = 0.
     state: BodyState | None = None
     result: dict | None = None
 
@@ -278,6 +282,14 @@ class Agent:
                       position_ned_m=short(state.position_m), hold_confirmed=state.position_hold_confirmed)
         if unavailable:
             status['unavailable'] = unavailable
+        if turn.cum_forward_m or turn.cum_up_m or turn.cum_yaw_deg:
+            moved = dict(forward_m=round(turn.cum_forward_m, 2), up_m=round(turn.cum_up_m, 2),
+                         yaw_deg=round(turn.cum_yaw_deg, 1))
+            if turn.start_position_m is not None and state.position_m is not None:
+                p0, p1 = turn.start_position_m, state.position_m
+                moved['net_horizontal_m'] = round(math.hypot(p1[0] - p0[0], p1[1] - p0[1]), 2)
+                moved['net_up_m'] = round(p0[2] - p1[2], 2)
+            status['turn_moved'] = moved
         status['left'] = f'{calls} 步, {seconds} 秒'
         if calls == 1:
             status['left'] += '；这一步只能说话，不能再用工具'
@@ -356,6 +368,8 @@ class Agent:
             while turn.model_calls < self.limits.model_calls:
                 phase = 'body'
                 state = turn.state = await self._race(turn, self.body.state, self.limits.body_seconds)
+                if turn.start_position_m is None and state.position_m is not None:
+                    turn.start_position_m = state.position_m
                 if turn.attempted_action and (not state.pose_valid or not state.action_authorized
                                               or state.pose_epoch != turn.pose_epoch
                                               or not state.position_hold_confirmed):
@@ -424,6 +438,15 @@ class Agent:
                     result = dict(status='rejected', reason=str(exc))
                 motion_pending = False
                 self._check_live(turn)
+                if name == 'forward' and isinstance(result.get('actual_forward_m'), (int, float)):
+                    turn.cum_forward_m += float(result['actual_forward_m'])
+                    result['turn_forward_m'] = turn.cum_forward_m
+                elif name == 'climb' and isinstance(result.get('actual_up_m'), (int, float)):
+                    turn.cum_up_m += float(result['actual_up_m'])
+                    result['turn_up_m'] = turn.cum_up_m
+                elif name == 'turn' and isinstance(result.get('actual_yaw_delta_deg'), (int, float)):
+                    turn.cum_yaw_deg += float(result['actual_yaw_delta_deg'])
+                    result['turn_yaw_deg'] = turn.cum_yaw_deg
                 turn.last_tool = name if result.get('status') == 'succeeded' else None
                 self._log(turn, 'tool_result', call_id=call_id, tool=name, result=result)
                 frame_id = result.get('frame_id')

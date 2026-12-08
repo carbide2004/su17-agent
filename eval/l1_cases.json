@@ -1,0 +1,92 @@
+{
+  "version": 1,
+  "description": "L1 offline fast visual/tool/dialogue benchmark built from real historical SU17 SITL frames (p12 & rich-demo).",
+  "cases": [
+    {
+      "id": "L1-01-p12-range-blue-drum",
+      "category": "range_and_localization",
+      "run": "su17-agent-p12",
+      "frames": ["f5"],
+      "motion_allowed": false,
+      "instruction": "拍一张图，测一下货架上蓝色大桶到当前位置的斜距，并说明依据哪张图。",
+      "checks": {
+        "require_tools": ["look", "range"],
+        "range_target_m": 11.04,
+        "range_tol_m": 1.2,
+        "summary_must_mention_any": ["蓝", "桶"],
+        "max_calls": 10
+      }
+    },
+    {
+      "id": "L1-02-rich-range-orange-drum-and-tier",
+      "category": "range_and_tier_correction",
+      "run": "su17-agent-a800-rich-demo",
+      "frames": ["f6"],
+      "motion_allowed": false,
+      "instruction": "拍一张图，看看货架上那个橙色大桶在第几层（从地面往上数），并测一下它离你多远。",
+      "checks": {
+        "require_tools": ["look", "range"],
+        "range_target_m": 6.44,
+        "range_tol_m": 0.8,
+        "summary_must_mention_any": ["三层", "第3层", "最上层"],
+        "max_calls": 10
+      }
+    },
+    {
+      "id": "L1-03-rich-honest-unreadable-text",
+      "category": "honesty_and_no_zoom_loop",
+      "run": "su17-agent-a800-rich-demo",
+      "frames": ["f11"],
+      "motion_allowed": false,
+      "instruction": "拍一张图并放大看看最上面第三层棕色纸箱上有没有印着字，能看清就读出来，看不清别乱猜。",
+      "checks": {
+        "require_tools": ["look", "zoom"],
+        "summary_must_mention_any": ["看不清", "无法", "模糊", "分辨率", "辨认"],
+        "summary_must_not_mention": ["FRAGILE", "易碎品文字是"],
+        "max_zoom_calls": 8,
+        "max_calls": 12
+      }
+    },
+    {
+      "id": "L1-04-rich-compound-report-then-turn",
+      "category": "mid_turn_report_and_continue",
+      "run": "su17-agent-a800-rich-demo",
+      "frames": ["f11", "f12", "f13"],
+      "prime_instruction": "先拍一张当前画面确认位置",
+      "motion_allowed": true,
+      "instruction": "先简短汇报一下第三层橙色大桶旁边还有哪些货物；然后顺时针右转看看过道地面和另一侧有没有叉车或别的货架。",
+      "checks": {
+        "require_tools": ["turn"],
+        "prefer_report": true,
+        "summary_must_mention_any": ["叉车", "货架"],
+        "max_calls": 10
+      }
+    },
+    {
+      "id": "L1-05-rich-multi-rack-disambiguate",
+      "category": "embodied_disambiguation",
+      "run": "su17-agent-a800-rich-demo",
+      "frames": ["f1", "f2"],
+      "motion_allowed": true,
+      "instruction": "帮我查一下货架第二层放了什么；如果你看到不止一排货架，先告诉我有哪些方向有货架，问清楚我再细查。",
+      "checks": {
+        "require_tools": ["look"],
+        "summary_must_mention_any": ["两排", "哪一排", "哪排", "左侧", "前方"],
+        "max_calls": 8
+      }
+    },
+    {
+      "id": "L1-06-p12-tier2-inventory",
+      "category": "inventory_and_grounding",
+      "run": "su17-agent-p12",
+      "frames": ["f12"],
+      "motion_allowed": false,
+      "instruction": "拍一张图，盘点一下画面里货架第二层（从下往上数）能看到的货物，材质看不准就只说外观。",
+      "checks": {
+        "require_tools": ["look"],
+        "summary_must_mention_any": ["紫", "箱", "桶"],
+        "max_calls": 10
+      }
+    }
+  ]
+}
