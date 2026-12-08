@@ -263,7 +263,6 @@ def drive_chat(
     turns: list[dict],
     *,
     action_timeout: int,
-    sitl_ready_timeout: int,
     context_tokens: int,
     turn_timeout_s: float = 480.0,
 ) -> list[dict]:
