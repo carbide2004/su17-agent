@@ -12,6 +12,7 @@ from sitl_color import ColorCamera
 from sitl_mailbox import SitlMailbox
 from sitl_rangefinder import Rangefinder
 from sitl_record import PoseLog
+from sitl_scene import apply_scene_manifest
 
 
 LANDING_RESERVE_S = 8
@@ -39,6 +40,8 @@ def add_hooks(legacy, bridge, motion_class):
         source = source.replace(anchor, replacement, 1)
 
     hook('    demo = None\n',
+         '    if args.scene_manifest is not None:\n'
+         '        apply_scene_manifest(stage, args.scene_manifest, args.scene, output_dir=root, presets=args.scene_preset)\n'
          '    color = ColorCamera(stage, BODY, cleanup)\n'
          '    ranges = {side: Rangefinder(BODY, side) for side in ("up", "down")} if bridge.move_enabled else {}\n'
          '    demo = None\n')
@@ -195,6 +198,7 @@ def add_hooks(legacy, bridge, motion_class):
 
     namespace = dict(vars(legacy), bridge=bridge, YawHoldLink=motion_class,
                      ColorCamera=ColorCamera, Rangefinder=Rangefinder, PoseLog=PoseLog,
+                     apply_scene_manifest=apply_scene_manifest,
                      SitlVisionOdometry=VisionAdapter,
                      landing_trigger=landing_trigger, LANDING_GRACE_S=LANDING_GRACE_S)
     exec(compile(source, legacy.__file__ + " [SU17 Agent hooks]", "exec"), namespace)
@@ -215,6 +219,8 @@ def main():
     parser.add_argument("--instance", type=int, required=True)
     parser.add_argument("--enable-move-body", action="store_true", help="Enable forward and vertical movement in SITL only")
     parser.add_argument("--record-demo", action="store_true", help="Log simulated poses to OUTPUT/poses.csv for rendering after the flight")
+    parser.add_argument("--scene-manifest", type=Path, help="Optional JSON manifest to enrich the warehouse scene and export ground truth")
+    parser.add_argument("--scene-preset", action="append", default=[], help="Optional obstacle/scenario preset name from the scene manifest")
     args, kit = parser.parse_known_args()
     if not (45 <= args.seconds <= 900 and 10 <= args.instance <= 50 and 0 <= args.gpu < 8):
         parser.error("require --seconds 45–900, --instance 10–50 and --gpu 0–7")
@@ -242,6 +248,8 @@ def main():
     args.translate = False
     for name in ("scene", "asset", "experience", "px4", "basalt_stream", "basalt_template", "basalt_config"):
         setattr(args, name, getattr(args, name).resolve(strict=True))
+    if args.scene_manifest is not None:
+        args.scene_manifest = args.scene_manifest.resolve(strict=True)
     sys.argv = [sys.argv[0], *kit]
     os.umask(0o077)
     bridge = SitlMailbox(mailbox, move_enabled=args.enable_move_body)

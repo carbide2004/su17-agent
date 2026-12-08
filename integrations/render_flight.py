@@ -29,6 +29,8 @@ def parse():
     p.add_argument('--start', type=float, default=0., help='first simulation second')
     p.add_argument('--stop', type=float, default=1e9)
     p.add_argument('--limit', type=int, help='render at most this many frames')
+    p.add_argument('--scene-manifest', type=Path, help='Optional JSON scene manifest matching the flight')
+    p.add_argument('--scene-preset', action='append', default=[], help='Optional preset name from the scene manifest')
     args, kit = p.parse_known_args()
     sys.argv = [sys.argv[0], *kit]
     return args
@@ -45,9 +47,12 @@ def run(args):
     from pxr import Gf, UsdGeom
     from scipy.spatial.transform import Rotation
     from sitl_color import ColorCamera
+    from sitl_scene import apply_scene_manifest
     from vio_d435i_mount import mount_d435i
 
     stage = omni.usd.get_context().get_stage()
+    if args.scene_manifest is not None:
+        apply_scene_manifest(stage, args.scene_manifest, args.scene, output_dir=None, presets=args.scene_preset)
     root = stage.DefinePrim('/World/Iris', 'Xform')
     root.GetReferences().AddReference(ROBOTS['Iris'])
     body = stage.GetPrimAtPath(BODY)
@@ -150,6 +155,8 @@ def main():
     os.umask(0o077)
     for name in ('scene', 'asset', 'experience', 'poses', 'tools_dir'):
         setattr(args, name, getattr(args, name).resolve(strict=True))
+    if args.scene_manifest is not None:
+        args.scene_manifest = args.scene_manifest.resolve(strict=True)
     args.output.mkdir(exist_ok=False)
     args.output = args.output.resolve()
     sys.path.insert(1, str(args.tools_dir))
