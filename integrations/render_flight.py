@@ -29,6 +29,7 @@ def parse():
     p.add_argument('--start', type=float, default=0., help='first simulation second')
     p.add_argument('--stop', type=float, default=1e9)
     p.add_argument('--limit', type=int, help='render at most this many frames')
+    p.add_argument('--stride', type=int, default=1, help='render every Nth pose row (e.g., 2 for faster 15 Hz footage)')
     p.add_argument('--scene-manifest', type=Path, help='Optional JSON scene manifest matching the flight')
     p.add_argument('--scene-preset', action='append', default=[], help='Optional preset name from the scene manifest')
     args, kit = p.parse_known_args()
@@ -95,7 +96,8 @@ def run(args):
             rotor_ops.append((item.AddTransformOp(opSuffix='replay'), local))
         cast = get_physx_scene_query_interface().raycast_closest
         rows = list(csv.DictReader(args.poses.open(encoding='utf-8')))
-        rows = [r for r in rows if args.start <= float(r['sim_s']) <= args.stop][:args.limit]
+        stride = max(1, int(args.stride))
+        rows = [r for r in rows if args.start <= float(r['sim_s']) <= args.stop][::stride][:args.limit]
         index = csv.writer(cleanup.enter_context((args.output / 'frames.csv').open('x', newline='', buffering=1)))
         index.writerow(['frame', 'sim_s', 'stamp_ns', 'wall_monotonic_ns', 'armed', 'mode', 'x_m', 'y_m', 'z_m', 'yaw_deg'])
         yaw_shown, spin = None, 0.

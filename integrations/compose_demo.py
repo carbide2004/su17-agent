@@ -68,7 +68,11 @@ def main():
     rows = list(csv.DictReader((footage / 'frames.csv').open()))
     wall = [int(r['wall_monotonic_ns']) for r in rows]
     sims = [float(r['sim_s']) for r in rows]
-    events = [json.loads(line) for line in (run / 'demo.jsonl').open(encoding='utf-8')]
+    src_hz = (len(rows) - 1) / (sims[-1] - sims[0]) if len(rows) > 1 and sims[-1] > sims[0] else 30.
+    audit_path = Path(sys.argv[4]) if len(sys.argv) >= 5 else (
+        run / 'demo.jsonl' if (run / 'demo.jsonl').is_file() else run / 'conversation.jsonl'
+    )
+    events = [json.loads(line) for line in audit_path.open(encoding='utf-8')]
     frames = {e['frame_ref']: e['frame_id'] for e in events if e['event'] == 'frame_saved'}
 
     def onboard(ref):
@@ -170,7 +174,7 @@ def main():
             note = (('降落' if state['over'] else '起飞') + f'  ×{speed:g}' if early or state['over']
                     else f'等待用户  ×{speed:g}' if state['waiting'] else f'×{speed:g}' if state['moving'] else '')
             put(compose(int(at), speed, note))
-            at += speed * 30 / FPS
+            at += speed * src_hz / FPS
 
     def hold(seconds):
         i = min(int(at), len(rows) - 1)

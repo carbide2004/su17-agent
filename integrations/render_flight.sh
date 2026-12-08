@@ -1,9 +1,24 @@
 #!/usr/bin/env bash
-# Render footage of a finished flight: render_flight.sh PRIVATE_RUN GPU NEW_OUTPUT_NAME [render_flight.py options]
+# Render footage of a finished flight (and optionally compose demo.mp4):
+#   render_flight.sh [--compose [OUT.mp4]] PRIVATE_RUN GPU NEW_OUTPUT_NAME [render_flight.py options]
 set -e -o pipefail
-[[ $# -ge 3 ]] || { printf 'Usage: %s PRIVATE_RUN GPU NEW_OUTPUT_NAME [options]\n' "$0" >&2; exit 2; }
+compose_out=""
+if [[ ${1:-} == --compose ]]; then
+    shift
+    if [[ $# -ge 4 && $1 == *.mp4 ]]; then
+        compose_out=$1
+        shift
+    else
+        compose_out=demo.mp4
+    fi
+fi
+[[ $# -ge 3 ]] || { printf 'Usage: %s [--compose [OUT.mp4]] PRIVATE_RUN GPU NEW_OUTPUT_NAME [options]\n' "$0" >&2; exit 2; }
 [[ $(id -un) == haowen ]]
 case $(hostname) in
+    ubuntu-SYS-522GA-NRT)
+        root=/data3/haowen/px4-pegasus
+        isaac_bin=/data3/haowen/isaac-stack/py311/bin
+        vulkan=/usr/share/vulkan/icd.d/nvidia_icd.json ;;
     pro-5000)
         root=/data2/haowen/px4-pegasus
         isaac_bin=/data2/haowen/isaac-stack/py311/bin
@@ -35,8 +50,15 @@ mkdir -p "$state"/{kit,cache,data,config,runtime,warp,tmp,home}
 export HOME="$state/home" TMPDIR="$state/tmp" XDG_CACHE_HOME="$state/cache" XDG_DATA_HOME="$state/data"
 export XDG_CONFIG_HOME="$state/config" XDG_RUNTIME_DIR="$state/runtime" WARP_CACHE_PATH="$state/warp"
 ulimit -c 0
+scene_args=()
+if [[ -f "$run/scene-args.txt" ]]; then
+    mapfile -t scene_args < "$run/scene-args.txt"
+fi
 set -o noclobber
-exec timeout --signal=INT --kill-after=25s 7200s python -B integrations/render_flight.py \
+timeout --signal=INT --kill-after=25s 7200s python -B integrations/render_flight.py \
     --scene "$root/cache/warehouse-forklifts-PO2X0K/Assets/Isaac/5.0/Isaac/Environments/Simple_Warehouse/warehouse_with_forklifts.usd" \
     --asset "$run/d435i.usda" --experience "$root/bin/pegasus-headless.kit" --portable-root "$state/kit" \
-    --tools-dir "$run/tools" --poses "$run/test/poses.csv" --output "$run/$name" --gpu "$gpu" "$@" > "$run/$name.log" 2>&1
+    --tools-dir "$run/tools" --poses "$run/test/poses.csv" --output "$run/$name" --gpu "$gpu" "${scene_args[@]}" "$@" > "$run/$name.log" 2>&1
+if [[ -n "$compose_out" ]]; then
+    python -B integrations/compose_demo.py "$run" "$run/$name" "$run/$compose_out" >> "$run/$name.log" 2>&1
+fi

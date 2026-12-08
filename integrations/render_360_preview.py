@@ -20,7 +20,7 @@ def parse():
     p.add_argument("--scene-manifest", type=Path, required=True)
     p.add_argument("--scene-preset", action="append", default=[])
     p.add_argument("--gpu", type=int, required=True)
-    p.add_argument("--frames", type=int, default=240, help="Total frames for a full 360-deg pan")
+    p.add_argument("--frames", type=int, default=480, help="Total frames for a full 360-deg pan (20s @ 24fps)")
     p.add_argument("--fps", type=int, default=24)
     p.add_argument("--eye-z", type=float, default=1.86, help="Hover eye altitude in meters")
     p.add_argument("--pitch-deg", type=float, default=-4.0, help="Slight downward tilt in degrees")

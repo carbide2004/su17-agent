@@ -2,13 +2,21 @@
 # Launch only on the selected GPU and in a fresh private run directory.
 set -e -o pipefail
 shared=0
-if [[ ${1:-} == --allow-light-load ]]; then
-    shared=1
-    shift
-fi
-if [[ $# != 4 && ! ( $# == 5 && $5 == --move ) && ! ( $# == 6 && $5 == --move && $6 == --record ) ]]; then
-    printf 'Usage: %s [--allow-light-load] PRIVATE_RUN GPU PX4_INSTANCE SIM_SECONDS [--move [--record]]\n' "$0" >&2
+scene_args=()
+usage() {
+    printf 'Usage: %s [--allow-light-load] [--scene-manifest PATH] [--scene-preset NAME ...] PRIVATE_RUN GPU PX4_INSTANCE SIM_SECONDS [--move [--record]]\n' "$0" >&2
     exit 2
+}
+while [[ ${1:-} == --* ]]; do
+    case "$1" in
+        --allow-light-load) shared=1; shift ;;
+        --scene-manifest) [[ $# -ge 2 ]] || usage; scene_args+=(--scene-manifest "$2"); shift 2 ;;
+        --scene-preset) [[ $# -ge 2 ]] || usage; scene_args+=(--scene-preset "$2"); shift 2 ;;
+        *) usage ;;
+    esac
+done
+if [[ $# != 4 && ! ( $# == 5 && $5 == --move ) && ! ( $# == 6 && $5 == --move && $6 == --record ) ]]; then
+    usage
 fi
 [[ $(id -un) == haowen ]]
 case $(hostname) in
@@ -89,6 +97,9 @@ export HOME="$run/state/home" TMPDIR="$run/state/tmp"
 export XDG_CACHE_HOME="$run/state/cache" XDG_DATA_HOME="$run/state/data"
 export XDG_CONFIG_HOME="$run/state/config" XDG_RUNTIME_DIR="$run/state/runtime" WARP_CACHE_PATH="$run/state/warp"
 ulimit -c 0
+if (( ${#scene_args[@]} )); then
+    printf '%s\n' "${scene_args[@]}" > "$run/scene-args.txt"
+fi
 printf 'Run %s; launcher PID %s; GPU %s; PX4 instance %s; %s simulation seconds\n' "$run" "$$" "$gpu" "$instance" "$seconds"
 set -o noclobber
 # The bridge requests PX4 landing before the outer watchdog can interrupt it.
@@ -98,4 +109,4 @@ exec timeout --signal=INT --kill-after=25s 1920s python -B integrations/isaac_px
     --experience "$root/bin/pegasus-headless.kit" --portable-root "$run/state/kit" \
     --px4 "$root/src/PX4-archive" --basalt-stream "$binary" \
     --basalt-template "$release/data/euroc_ds_calib.json" --basalt-config "$release/data/euroc_config.json" \
-    "${movement[@]}" > "$run/isaac.log" 2>&1
+    "${scene_args[@]}" "${movement[@]}" > "$run/isaac.log" 2>&1

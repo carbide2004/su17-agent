@@ -47,11 +47,13 @@ python -B integrations/drive_sitl.py "$run/mailbox" look climb:0.4 climb:-0.4 fo
 
 飞行中开启额外渲染相机会导致 Basalt 漂移，因此采用「飞时记位姿 + 飞后重渲染」：
 
-1. 启动仿真时在 `--move` 后追加 `--record`，仅把真值位姿写入 `test/poses.csv`。
-2. 飞完后重渲染并合成（对话审计日志须命名为 `demo.jsonl`）：
+1. 启动仿真时默认在 `--move` 后追加 `--record`（仅把真值位姿写入 `test/poses.csv`，零渲染开销）；若加载丰富仓库场景，可同时传 `--scene-manifest scenes/warehouse_rich.json`（及可选 `--scene-preset ...`，脚本会自动把场景参数记到 `scene-args.txt`）：
    ```sh
-   bash integrations/render_flight.sh "$run" "$gpu" video
-   python -B integrations/compose_demo.py "$run" "$run/video" demo.mp4
+   bash integrations/run_5090_sitl.sh --scene-manifest scenes/warehouse_rich.json "$run" "$gpu" "$instance" 120 --move --record
+   ```
+2. 飞完后一条命令重渲染并自动合成 `demo.mp4`（兼容 `demo.jsonl` 与 `conversation.jsonl`；加 `--stride 2` 按 15 Hz 抽帧重渲染可提速 2 倍且保持原播放节奏）：
+   ```sh
+   bash integrations/render_flight.sh --compose demo.mp4 "$run" "$gpu" video --stride 2
    ```
 
 ## 4. 运动与安全约束
