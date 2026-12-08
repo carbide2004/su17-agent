@@ -379,3 +379,56 @@ class TestAgent(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(replies[0]['session_id'], replies[1]['session_id'])
         events = [json.loads(row) for row in audit.getvalue().splitlines()]
         self.assertEqual([e['input_source'] for e in events if e['event'] == 'task_started'], ['proxy', 'proxy'])
+
+    async def test_report_streams_progress_without_ending_turn_and_blocks_consecutive_reports(self):
+        output, audit = StringIO(), StringIO()
+        m = ScriptedModel(
+            call('report', text='第三层有橙色大桶和灰色托盘。'),
+            call('turn', yaw_delta_deg=90),
+            speech('右转看完了，过道有叉车。'),
+        )
+        body = FakeBody()
+        a = Agent(m, body, motion_allowed=True, audit=audit)
+        await interact(a, StringIO('先说第三层有什么，再右转看看过道\n'), output, input_source='proxy')
+        replies = [json.loads(row) for row in output.getvalue().splitlines()]
+        self.assertEqual([r['status'] for r in replies], ['progress', 'spoken'])
+        self.assertEqual(replies[0]['summary'], '第三层有橙色大桶和灰色托盘。')
+        self.assertEqual(replies[1]['summary'], '右转看完了，过道有叉车。')
+        self.assertEqual(replies[0]['task_id'], replies[1]['task_id'])
+        self.assertEqual(len(body.turns), 1)
+        # Immediately after report, report is temporarily disabled so the model cannot loop on it.
+        self.assertIn('report', m.requests[0][1])
+        self.assertNotIn('report', m.requests[1][1])
+        self.assertIn('report', m.requests[2][1])
+        events = [json.loads(row) for row in audit.getvalue().splitlines()]
+        reported = [e for e in events if e['event'] == 'progress_reported']
+        self.assertEqual(len(reported), 1)
+        self.assertEqual(reported[0]['text'], '第三层有橙色大桶和灰色托盘。')
+
+    async def test_duplicate_zoom_in_active_window_is_rejected(self):
+        from io import BytesIO
+        from PIL import Image
+
+        buf = BytesIO()
+        Image.new('RGB', (64, 64), (120, 80, 40)).save(buf, format='JPEG')
+        real_jpeg = buf.getvalue()
+
+        class RealImageBody(FakeBody):
+            async def observe(self, *, after_ns, pose_epoch):
+                frame = await super().observe(after_ns=after_ns, pose_epoch=pose_epoch)
+                return replace(frame, width=64, height=64, image_jpeg=real_jpeg, depth_m=(2.,) * (64 * 64))
+
+        audit = StringIO()
+        m = ScriptedModel(
+            call('look'),
+            call('zoom', frame_id='f1', roi=[.1, .1, .5, .5]),
+            call('zoom', frame_id='f1', roi=[.1, .1, .5, .5]),
+            call('zoom', frame_id='f1', roi=[.5, .1, .9, .5]),
+            speech('字太小看不清。'),
+        )
+        result = await Agent(m, RealImageBody(), audit=audit).run('放大看看')
+        self.assertEqual(result['status'], 'spoken')
+        zoom_results = [json.loads(row)['result'] for row in audit.getvalue().splitlines()
+                        if json.loads(row).get('event') == 'tool_result' and json.loads(row).get('tool') == 'zoom']
+        self.assertEqual([r['status'] for r in zoom_results], ['succeeded', 'rejected', 'succeeded'])
+        self.assertIn('重复 zoom', zoom_results[1]['reason'])

@@ -10,6 +10,7 @@ from typing import Protocol
 from .observation import Frame, MeasurementError, crop_jpeg, mark_jpeg, measure, project_box
 
 ID = {"type": "string", "minLength": 1, "maxLength": 96}
+TEXT = {"type": "string", "minLength": 1, "maxLength": 1000}
 BOX = {"type": "array", "minItems": 4, "maxItems": 4,
        "items": {"type": "number", "minimum": 0, "maximum": 1}}
 MOVE_LIMIT_M = .50
@@ -97,6 +98,10 @@ TOOLS = (
           "没有读数或净空不够会被拒绝，也可能中途刹停，实际升降看 actual_up_m。动过就自动拍新图。",
           {"up_m": {"type": "number", "minimum": -MOVE_LIMIT_M, "maximum": MOVE_LIMIT_M}}, ("up_m",)),
     _tool("hover", "停止运动，等飞控确认在当前位置悬停；不降落。"),
+    _tool("report",
+          "向用户做中途播报但不结束本轮，说完后你会立刻继续下一步动作。"
+          "仅在用户要求先汇报再继续动作，或完成阶段性子任务需告知进展时使用；不要连续播报或复读同样内容。",
+          {"text": TEXT}, ("text",)),
 )
 TRANSLATIONS = ('forward', 'climb')
 OPERATIONS = dict(turn='turn', forward='move', climb='climb')
@@ -285,6 +290,10 @@ class ToolExecutor:
 
     async def execute(self, session, call_id, name, args, *, run, emit, motion_allowed=False):
         """Return the full result and an optional JPEG for the model to see."""
+        if name == 'report':
+            text = args['text'].strip()
+            emit('progress_reported', call_id=call_id, text=text)
+            return dict(status='succeeded', text=text, hint='已播报给用户，请继续执行剩余动作。'), None
         if name == 'look':
             return await self._look(session, call_id, run, emit)
         if name in ('zoom', 'range'):
@@ -296,6 +305,10 @@ class ToolExecutor:
                     image, geometry = crop_jpeg(frame, args['roi'])
                 except ValueError as exc:
                     raise Rejected(str(exc)) from None
+                key = (args['frame_id'], tuple(geometry['source_pixel_bounds']))
+                if hasattr(session, 'active_zoom_keys') and key in session.active_zoom_keys():
+                    raise Rejected('这张图的这个区域刚放大过，画面已在当前对话中，重复 zoom 不会增加分辨率；'
+                                   '请换更近或更正的角度重拍，或直接如实汇报看不清。')
                 return dict(status='succeeded', frame_id=args['frame_id'], **geometry), image
             if frame is not next(reversed(session.frames.values())):
                 raise Rejected('旧图的距离不是现在的距离，只能测最新一张图。目标不在最新图里，先转向或重拍。')

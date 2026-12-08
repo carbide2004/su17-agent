@@ -58,7 +58,9 @@ async def interact(runner, stream, output, *, input_source='operator', supersede
         while read is not None or active is not None or pending:
             if (active is None and pending
                     and not (supersede and read is not None and (read.done() or not lines.empty()))):
-                active = asyncio.create_task(runner.run(pending.popleft(), input_source=input_source))
+                active = asyncio.create_task(
+                    runner.run(pending.popleft(), input_source=input_source,
+                               on_report=lambda msg: _print(msg, output)))
             done, _ = await asyncio.wait([t for t in (read, active) if t is not None],
                                          return_when=asyncio.FIRST_COMPLETED)
             if active in done:
@@ -119,7 +121,8 @@ async def run(args):
                     model_calls=args.model_calls)
     # Reserve the audit filename before sending the first body request.
     with args.audit.open('x', encoding='utf-8') as output:
-        runner = Agent(model, body, limits, audit=output, motion_allowed=args.allow_motion)
+        runner = Agent(model, body, limits, audit=output, motion_allowed=args.allow_motion,
+                       on_report=lambda msg: _print(msg, sys.stdout))
         if args.wait_ready > 0:
             await body.wait_ready(args.wait_ready)
         if args.task is not None:

@@ -14,10 +14,10 @@ CONTEXT = [dict(role='user', text='用户：拍一张前视图', instruction=Tru
 LOOK = {'name': 'look', 'arguments': {}}
 
 
-def completion(text='', call=None, *, finish_reason='stop', content=None):
+def completion(text='', call=None, *, finish_reason='stop', content=None, stop_reason='completed'):
     if content is None:
         content = json.dumps(dict(thought=text, **call) if call else
-                             dict(thought='想', name='speak', arguments=dict(text=text)))
+                             dict(thought='想', name='speak', arguments=dict(stop_reason=stop_reason, text=text)))
     return json.dumps({'choices': [{'finish_reason': finish_reason, 'message': {'content': content}}]}).encode()
 
 
@@ -109,12 +109,19 @@ class QwenClientTests(unittest.TestCase):
 
     def test_speak_is_speech(self):
         text = '你说的「第二层」是从哪边数？'
-        self.wire(http_response(completion(text)))
-        self.assertEqual(self.decide(), dict(text=text, call=None))
+        sock = self.wire(http_response(completion(text, stop_reason='need_user_choice')))
+        self.assertEqual(self.decide(), dict(text=text, call=None, stop_reason='need_user_choice'))
+        _, _, request = sock.request()
+        speak_branch = next(b for b in request['structured_outputs']['json']['anyOf']
+                            if b['properties']['name']['enum'] == ['speak'])
+        self.assertEqual(speak_branch['properties']['arguments']['properties']['stop_reason']['enum'],
+                         ['completed', 'need_user_choice', 'blocked_or_limit'])
 
     def test_rejects_truncated_or_malformed_actions(self):
         for body in (completion('半句', finish_reason='length'), completion(content=''), completion(content='[]'),
-                     completion(content='{"name": "look", "arguments": {}}')):
+                     completion(content='{"name": "look", "arguments": {}}'),
+                     completion(content='{"thought": "想", "name": "speak", "arguments": {"text": "缺理由"}}'),
+                     completion(content='{"thought": "想", "name": "speak", "arguments": {"stop_reason": "progress", "text": "错理由"}}')):
             with self.subTest(body=body), self.assertRaises(BadReply):
                 self.wire(http_response(body))
                 self.decide()

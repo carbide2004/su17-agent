@@ -52,3 +52,11 @@ class ToolSchemaTests(unittest.TestCase):
             self.assertEqual(props['frame_id']['enum'], ['f1', 'f2'])
         with self.assertRaisesRegex(ValueError, 'positive width'):
             parse_call({'name': 'zoom', 'arguments': {'frame_id': 'f1', 'roi': [.5, .5, .25, .75]}}, {'zoom'})
+
+    def test_report_tool_validates_nonempty_text(self):
+        self.assertIn('report', TOOL_NAMES)
+        self.assertEqual(parse_call({'name': 'report', 'arguments': {'text': '先汇报一下。'}}, {'report'}),
+                         ('report', {'text': '先汇报一下。'}))
+        for bad in ('', '   ', 'x' * 1001, 123):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                parse_call({'name': 'report', 'arguments': {'text': bad}}, {'report'})

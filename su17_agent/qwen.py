@@ -21,8 +21,10 @@ class BadReply(QwenError):
 
 SYSTEM_PROMPT = (
     '你是 SU17 无人机（仿真）上的助手，用相机看、用飞控动，和用户对话完成他想做的事。\n'
-    '每步只输出一个 JSON：先在 thought 里用一两句话说这张图里看到了什么、离完成任务还差什么，再选一个动作。'
-    '对用户说话用 speak，说完本轮就结束，所以事情没做完时不要只说打算。\n'
+    '每步只输出一个 JSON：先在 thought 里用一两句话说这张图里看到了什么、离完成任务还差什么，再选一个动作。\n'
+    '对用户说话分两种：说完还要继续执行动作（如用户要求「先汇报再转向/查看」，或需要中途通报阶段进展）时，用 report，本轮不结束，紧接着执行下一步动作；'
+    '只有本轮所有要求都已完成、遇到必须由用户拍板的歧义、或受限无法继续时，才用 speak 结束本轮。'
+    '只要还有未执行的动作，就绝对不要调用 speak，也不要在 speak 里说「现在去转/我再放大看看」。\n'
     'JSON 的文字里引用词语一律用「」，不要用英文双引号，也不要换行。\n'
     '目标不在画面里就自己换方向找；被挡住或看不清，就换个角度、靠近或放大。'
     '只有用户才能决定的歧义才去问，问的时候说明你看到了什么。\n'
@@ -35,9 +37,24 @@ MAX_IMAGES = 6
 _OUTPUT_TOKENS = 1000
 _PROMPT_TOKENS = 2000  # The system prompt, with the list of actions.
 _IMAGE_TOKENS = 1000  # A 1280x720 frame, rounded up.
-_SPEAK = {'name': 'speak', 'description': '对用户说话并结束本轮。', 'parameters': {
-    'type': 'object', 'properties': {'text': {'type': 'string', 'minLength': 1}},
-    'required': ['text'], 'additionalProperties': False}}
+_STOP_REASONS = ('completed', 'need_user_choice', 'blocked_or_limit')
+_SPEAK = {
+    'name': 'speak',
+    'description': '对用户说出最终回复并立刻结束本轮。仅在本轮所有要求都已完成、遇歧义需用户决定、或受限无法继续时使用；还有未执行的动作时改用 report 或直接调动作工具。',
+    'parameters': {
+        'type': 'object',
+        'properties': {
+            'stop_reason': {
+                'type': 'string',
+                'enum': list(_STOP_REASONS),
+                'description': '结束本轮的原因：completed=本轮所有要求都已完成；need_user_choice=需用户决定歧义；blocked_or_limit=被障碍/权限/步数限制无法继续。',
+            },
+            'text': {'type': 'string', 'minLength': 1},
+        },
+        'required': ['stop_reason', 'text'],
+        'additionalProperties': False,
+    },
+}
 _CHAT_PATH = "/v1/chat/completions"
 _DEFAULT_MAX_RESPONSE_BYTES = 1024 * 1024
 _ENDPOINT = re.compile(
@@ -116,7 +133,8 @@ def _wire(message: dict) -> dict:
         call = message.get('call')
         wire['content'] = _encode(
             dict(thought=message['text'], name=call['name'], arguments=call['arguments']) if call
-            else dict(thought='可以回答了。', name='speak', arguments=dict(text=message['text'])))
+            else dict(thought='可以回答了。', name='speak',
+                      arguments=dict(stop_reason=message.get('stop_reason', 'completed'), text=message['text'])))
     if message['role'] == 'tool':
         wire['content'] = '[工具结果] ' + wire['content']
     if 'image' in message:
@@ -169,7 +187,10 @@ class QwenClient:
             action = json.loads(choice['message']['content'])
             thought, name, arguments = (action[key] for key in ('thought', 'name', 'arguments'))
             if name == 'speak':
-                return dict(text=arguments['text'], call=None)
+                stop_reason = arguments.get('stop_reason')
+                if stop_reason not in _STOP_REASONS:
+                    raise BadReply('speak 缺少有效的 stop_reason')
+                return dict(text=arguments['text'], call=None, stop_reason=stop_reason)
             return dict(text=thought, call=dict(name=name, arguments=arguments))
         except (ValueError, KeyError, TypeError, RecursionError):
             raise BadReply('回复不是一个完整动作') from None

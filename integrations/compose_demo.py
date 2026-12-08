@@ -19,9 +19,10 @@ FPS = 30
 W, H = 1920, 1080
 FONT = '/usr/share/fonts/opentype/noto/NotoSansCJK-{}.ttc'
 BG, PANEL, INK, DIM = '#0e1216', '#171d24', '#eef2f5', '#8b98a5'
-USER, AGENT, OK, BAD = '#ffc24b', '#62c6ff', '#6fdc8c', '#ff7d6e'
+USER, AGENT, REPORT, OK, BAD = '#ffc24b', '#62c6ff', '#5ce1e6', '#6fdc8c', '#ff7d6e'
 MOVE_SPEED, IDLE_SPEED, TAKEOFF_SPEED, WAIT_SPEED = 2., 1., 4., 10.
-NAMES = dict(look='拍照', zoom='放大', range='测距', turn='转向', forward='前进', climb='升降', hover='悬停')
+NAMES = dict(look='拍照', zoom='放大', range='测距', turn='转向', forward='前进', climb='升降', hover='悬停',
+             report='播报')
 
 
 def font(size, bold=False):
@@ -54,7 +55,8 @@ def call_text(call):
 def result_text(r, tool):
     if r['status'] == 'succeeded':
         extra = {'turn': lambda: f'实测 {r["actual_yaw_delta_deg"]:+.1f}°' if 'actual_yaw_delta_deg' in r else '到位',
-                 'range': lambda: f'{r["range_m"]:.2f} m，方位 {r["bearing_deg"]:+.0f}°'}
+                 'range': lambda: f'{r["range_m"]:.2f} m，方位 {r["bearing_deg"]:+.0f}°',
+                 'report': lambda: '已播报'}
         if tool in ('forward', 'climb') and 'position_m' in r and 'initial_position_m' in r:
             p, q = r['initial_position_m'], r['position_m']
             return (f'实测 {((q[0]-p[0])**2 + (q[1]-p[1])**2)**.5:.2f} m' if tool == 'forward'
@@ -79,11 +81,12 @@ def main():
         return Image.open(run / 'mailbox/frames' / frames[ref] / 'rgb.jpg').convert('RGB')
 
     first_task = next(e['wall_monotonic_ns'] for e in events if e['event'] == 'task_started')
-    state = dict(user='', thought='', answer='', log=[], still=None, still_name='', moving=False, waiting=False, over=False)
+    state = dict(user='', thought='', report='', answer='', log=[], still=None, still_name='',
+                 moving=False, waiting=False, over=False)
     cards = {}
 
     def panel_bottom():
-        key = ('bottom', state['user'], state['thought'], state['answer'])
+        key = ('bottom', state['user'], state['thought'], state['report'], state['answer'])
         if key not in cards:
             im = Image.new('RGB', (1280, 360), PANEL)
             d = ImageDraw.Draw(im)
@@ -94,7 +97,12 @@ def main():
                     d.text((120, y), line, font=F[30, True], fill=INK)
                     y += 42
                 y += 10
-            text, title, color = (state['answer'], '回答', OK) if state['answer'] else (state['thought'], '思考', AGENT)
+            if state['answer']:
+                text, title, color = state['answer'], '回答', OK
+            elif state['report']:
+                text, title, color = state['report'], '播报', REPORT
+            else:
+                text, title, color = state['thought'], '思考', AGENT
             if text:
                 d.text((28, y), title, font=F[30, True], fill=color)
                 face = F[30, False] if len(text) < 150 else F[26, False]
@@ -187,16 +195,17 @@ def main():
     pending = ''
     for e in events:
         kind = e['event']
-        if kind not in ('task_started', 'model_reply', 'frame_saved', 'tool_result', 'task_result', 'action_requested', 'bad_reply'):
+        if kind not in ('task_started', 'model_reply', 'frame_saved', 'progress_reported',
+                        'tool_result', 'task_result', 'action_requested', 'bad_reply'):
             continue
         play(e['wall_monotonic_ns'])
         if kind == 'task_started':
-            state.update(user=e['instruction'], thought='', answer='', waiting=False)
+            state.update(user=e['instruction'], thought='', report='', answer='', waiting=False)
             hold(2.4)
         elif kind == 'model_reply':
             call = e['reply']['call']
             if call:
-                state.update(thought=e['reply']['text'], answer='')
+                state.update(thought=e['reply']['text'], report='', answer='')
                 pending = call_text(call)
                 state['log'].append((pending, '…', None))
                 hold(max(1.2, min(3.5, len(e['reply']['text']) / 22)))
@@ -206,6 +215,9 @@ def main():
                     ImageDraw.Draw(pic).rectangle((x1*1280, y1*720, x2*1280, y2*720), outline='#ff4d4d', width=6)
                     state.update(still=pic.resize((640, 360)), still_name=f'{call["arguments"]["frame_id"]} 测距框')
                     hold(1.)
+        elif kind == 'progress_reported':
+            state.update(report=e['text'], answer='')
+            hold(max(3., min(9., len(state['report']) / 14)))
         elif kind == 'action_requested':
             state['moving'] = True
         elif kind == 'bad_reply' and state['log']:
@@ -229,7 +241,7 @@ def main():
             elif e['tool'] == 'range':
                 hold(1.2)
         elif kind == 'task_result':
-            state['answer'] = e['result']['summary']
+            state.update(report='', answer=e['result']['summary'])
             hold(max(4., min(13., len(state['answer']) / 12)))
             state['waiting'] = True
     state['over'] = True

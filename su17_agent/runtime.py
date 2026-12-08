@@ -7,11 +7,11 @@ import json
 import math
 import threading
 import time
-from typing import Protocol, TextIO
+from typing import Callable, Protocol, TextIO
 from uuid import uuid4
 
 from .observation import Frame
-from .qwen import BadReply, QwenError
+from .qwen import MAX_IMAGES, BadReply, QwenError
 from .tools import (MOTIONS, TOOL_NAMES, ActionReceipt, Body, BodyState, Rejected, ToolExecutor,
                     UnverifiedMotion, compass, confirmed_receipt, parse_call, schemas)
 
@@ -53,6 +53,8 @@ class _Turn:
     stop_call_id: str | None = None
     pose_epoch: str | None = None
     attempted_action: bool = False
+    last_tool: str | None = None
+    on_report: Callable[[dict], None] | None = None
     state: BodyState | None = None
     result: dict | None = None
 
@@ -84,7 +86,8 @@ class Agent:
     """One live user turn at a time. Speaking always yields to the user."""
 
     def __init__(self, model: Model, body: Body, limits: Limits | None = None, *,
-                 motion_allowed: bool = False, audit: TextIO | None = None):
+                 motion_allowed: bool = False, audit: TextIO | None = None,
+                 on_report: Callable[[dict], None] | None = None):
         self.model, self.body = model, body
         self.limits = limits or Limits()
         self.motion_allowed = motion_allowed is True
@@ -101,6 +104,7 @@ class Agent:
         self._call_number = 0
         self._audit = audit
         self._audit_failed = False
+        self._on_report = on_report
         self._idle_stop: asyncio.Task | None = None
         self._motion_unconfirmed = False
         # HTTP is synchronous. A timed-out request cannot act and cannot spawn a pile of workers.
@@ -134,7 +138,12 @@ class Agent:
         self._call_number += 1
         return f'c{self._call_number}'
 
-    def _tell(self, text, *, frame_id=None, image=None):
+    def active_zoom_keys(self):
+        """Exact (frame_id, source_pixel_bounds) crops currently still visible in the image window."""
+        with_images = [m for m in self.messages if 'image' in m][-MAX_IMAGES:]
+        return {m['zoom_key'] for m in with_images if 'zoom_key' in m}
+
+    def _tell(self, text, *, frame_id=None, image=None, zoom_key=None):
         """Add to what the model reads next: the result of its call, or a note on the latest message."""
         last = self.messages[-1]
         if 'call' in last:
@@ -145,15 +154,18 @@ class Agent:
             last['text'] += '\n' + text
         if image is not None:
             self.messages[-1].update(image=image, frame_id=frame_id)
+        if zoom_key is not None:
+            self.messages[-1]['zoom_key'] = zoom_key
 
-    async def run(self, instruction, *, input_source='operator'):
+    async def run(self, instruction, *, input_source='operator', on_report: Callable[[dict], None] | None = None):
         if self._turn is not None or self._idle_stop is not None:
             raise RuntimeError('finish or stop the current turn first')
         instruction = _text(instruction)
         if input_source not in ('operator', 'proxy'):
             raise ValueError('invalid input source')
         now = asyncio.get_running_loop().time()
-        turn = self._turn = _Turn(uuid4().hex, instruction, now + self.limits.task_seconds, input_source)
+        turn = self._turn = _Turn(uuid4().hex, instruction, now + self.limits.task_seconds, input_source,
+                                  on_report=on_report if on_report is not None else self._on_report)
         self.messages.append(dict(role='user', text=instruction, instruction=True))
         try:
             return await self._drive(turn)
@@ -351,6 +363,8 @@ class Agent:
                                       stop=await self._verified_stop(turn))
                 unavailable = self.executor.unavailable(self.frames, state, motion_allowed=self.motion_allowed,
                                                         motion_unconfirmed=self._motion_unconfirmed)
+                if turn.last_tool == 'report':
+                    unavailable['report'] = '刚播报过，请直接执行下一步动作，或用 speak 结束本轮。'
                 # Do not spend the last model request on a tool whose result it cannot use.
                 last = self.limits.model_calls - turn.model_calls == 1
                 allowed = set() if last else TOOL_NAMES - unavailable.keys()
@@ -380,7 +394,10 @@ class Agent:
                 turn.bad_replies = 0
                 self._check_live(turn)
                 self._log(turn, 'model_reply', call_id=call_id, reply=answer)
-                self.messages.append(dict(role='assistant', text=answer['text']))
+                entry = dict(role='assistant', text=answer['text'])
+                if call is None and answer.get('stop_reason'):
+                    entry['stop_reason'] = answer['stop_reason']
+                self.messages.append(entry)
                 if call is None:
                     return self._done(turn, 'spoken', answer['text'])
                 self.messages[-1]['call'] = dict(call, id=call_id)
@@ -393,6 +410,9 @@ class Agent:
                     self._log(turn, event, **data)
                     if event == 'action_requested':
                         turn.attempted_action, turn.pose_epoch = True, state.pose_epoch
+                    elif event == 'progress_reported' and turn.on_report is not None:
+                        turn.on_report(dict(session_id=self.session_id, task_id=turn.id, status='progress',
+                                            summary=data['text'], body=self.executor.state_dict(state)))
 
                 try:
                     result, image = await self.executor.execute(
@@ -404,9 +424,13 @@ class Agent:
                     result = dict(status='rejected', reason=str(exc))
                 motion_pending = False
                 self._check_live(turn)
+                turn.last_tool = name if result.get('status') == 'succeeded' else None
                 self._log(turn, 'tool_result', call_id=call_id, tool=name, result=result)
                 frame_id = result.get('frame_id')
-                self._tell(_compact(self.executor.brief(result)), frame_id=frame_id, image=image)
+                zoom_key = ((frame_id, tuple(result['source_pixel_bounds']))
+                            if name == 'zoom' and result.get('status') == 'succeeded'
+                            and 'source_pixel_bounds' in result else None)
+                self._tell(_compact(self.executor.brief(result)), frame_id=frame_id, image=image, zoom_key=zoom_key)
                 while len(self.frames) > KEPT_FRAMES:
                     del self.frames[next(iter(self.frames))]
             return self._done(turn, 'not_confirmed', '本轮操作次数已用完。', reason='budget')
