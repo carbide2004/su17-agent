@@ -209,7 +209,7 @@ nohup "${sitl_cmd[@]}" > "$run/sitl-launcher.log" 2>&1 < /dev/null &
 sitl_pid=$!
 
 ready_sitl=0
-for i in $(seq 1 180); do
+for i in $(seq 1 270); do
     if [[ -f "$run/mailbox/status.json" ]] && grep -q '"ready":true' "$run/mailbox/status.json" 2>/dev/null; then
         ready_sitl=1
         echo "  SITL ready & hovering after $((i*2))s (PID $sitl_pid)"

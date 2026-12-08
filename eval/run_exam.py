@@ -39,16 +39,19 @@ HOST_CONFIG = {
         root=Path('/data3/haowen/px4-pegasus'),
         model_run=Path('/data3/haowen/px4-pegasus/runs/iris-model-cu129-SCitvO'),
         action_timeout=60,
+        sitl_ready_timeout=300,
     ),
     'pro-5000': dict(
         root=Path('/data2/haowen/px4-pegasus'),
         model_run=Path('/data2/haowen/px4-pegasus/runs/su17-model-cu129'),
         action_timeout=60,
+        sitl_ready_timeout=300,
     ),
     'ubun': dict(
         root=Path('/nvme3/haowen/px4-pegasus'),
         model_run=Path('/nvme3/haowen/px4-pegasus/runs/su17-model-a800'),
         action_timeout=120,
+        sitl_ready_timeout=540,
     ),
 }
 
@@ -260,6 +263,7 @@ def drive_chat(
     turns: list[dict],
     *,
     action_timeout: int,
+    sitl_ready_timeout: int,
     context_tokens: int,
     turn_timeout_s: float = 480.0,
 ) -> list[dict]:
@@ -340,6 +344,7 @@ def run_single_trial(
     px4_pool: list[int],
     qwen_port: int,
     action_timeout: int,
+    sitl_ready_timeout: int,
     context_tokens: int,
     allow_light_load: bool,
     do_render: bool,
@@ -367,7 +372,7 @@ def run_single_trial(
     sitl_proc = subprocess.Popen(sitl_cmd, stdout=sitl_log, stderr=subprocess.STDOUT, start_new_session=True)
     chat_err = None
     try:
-        wait_sitl_ready(trial_dir, sitl_proc, timeout_s=240)
+        wait_sitl_ready(trial_dir, sitl_proc, timeout_s=sitl_ready_timeout)
         drive_chat(trial_dir, qwen_port, task['turns'], action_timeout=action_timeout, context_tokens=context_tokens)
     except Exception as exc:
         chat_err = f'{type(exc).__name__}: {exc}'
@@ -541,6 +546,7 @@ def main():
                     px4_pool=pool,
                     qwen_port=qwen_port,
                     action_timeout=cfg['action_timeout'],
+                    sitl_ready_timeout=cfg['sitl_ready_timeout'],
                     context_tokens=args.context_tokens,
                     allow_light_load=(g == qwen_gpu),
                     do_render=args.render,
