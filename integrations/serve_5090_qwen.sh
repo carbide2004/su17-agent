@@ -74,7 +74,7 @@ backend_args=(
 if [[ $(hostname) == ubun ]]; then
     expected_cap="(8, 0)"
     backend_args=()
-    export TRITON_CACHE_DIR="$cache_run/cache/triton"
+    export VLLM_USE_FLASHINFER_SAMPLER=0 TRITON_CACHE_DIR="$cache_run/cache/triton"
 else
     # Triton 3.7 bundles a CUDA 13.1 Blackwell assembler; R570 cannot load its cubins.
     ptxas="$run/venv/lib/python3.12/site-packages/nvidia/cuda_nvcc/bin/ptxas"
