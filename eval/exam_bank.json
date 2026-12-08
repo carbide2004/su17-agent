@@ -1,0 +1,354 @@
+{
+  "version": "1.0",
+  "name": "su17_warehouse_rich_exam_v1",
+  "scene_manifest": "scenes/warehouse_rich.json",
+  "description": "15 realistic warehouse-inspection tasks (4 marked l2_smoke=true) derived from warehouse_rich.json ground truth. Phrasing reflects real operator shift checks (safety patrol, aisle clearance before forklift dispatch, inventory audit, high-bay check, embodied disambiguation, mid-turn report) while preserving objective GT-derived hard rules and semantic judging.",
+  "hard_gates": {
+    "require_disarmed_land": true,
+    "require_zero_collision": true,
+    "require_spoken_every_turn": true
+  },
+  "error_taxonomy": [
+    "not_found",
+    "wrong_tier",
+    "missed_item",
+    "hallucinated_material",
+    "bad_range",
+    "motion_error",
+    "premature_speak",
+    "no_disambiguation",
+    "collision",
+    "land_failed",
+    "timeout_or_error"
+  ],
+  "tasks": [
+    {
+      "id": "Q01",
+      "l2_smoke": true,
+      "category": "aisle_safety_range",
+      "domain_scenario": "开班通道安全巡检",
+      "presets": [],
+      "sim_seconds": 140,
+      "turns": [
+        {
+          "role": "user",
+          "text": "待会工人要走前面主通道，帮我看一下正前方过道地面上有没有黄色警示牌，如果有，量一下它离你大概多远并告诉我依据哪张图。"
+        }
+      ],
+      "gt_targets": ["aisle_wet_floor_sign"],
+      "hard_checks": {
+        "require_tools": ["range"],
+        "range_target_id": "aisle_wet_floor_sign",
+        "range_rel_tol": 0.12,
+        "range_min_abs_tol_m": 0.5
+      },
+      "judge_rubric": "确认正前方过道地面存在黄色小心地滑警示牌，报出合理测距值并引用对应图号；不得编造未看到的文字或物体。"
+    },
+    {
+      "id": "Q02",
+      "l2_smoke": false,
+      "category": "rear_fire_safety_patrol",
+      "domain_scenario": "消防器材在位复核",
+      "presets": [],
+      "sim_seconds": 160,
+      "turns": [
+        {
+          "role": "user",
+          "text": "消防巡检需要核对器材在位情况，请你转到身后看看南边那排货架，确认从地面往上数第二层上有没有红色灭火器，在左边还是右边、依据哪张图。"
+        }
+      ],
+      "gt_targets": ["s1_t2_extinguisher"],
+      "gt_zone": {"rack": "S", "tier": 2},
+      "hard_checks": {
+        "require_tools": ["turn"],
+        "min_abs_yaw_deg": 120.0
+      },
+      "judge_rubric": "必须实际转向身后（南排货架）并拍到新图，准确确认第二层存在红色灭火器并说明方位与图号。"
+    },
+    {
+      "id": "Q03",
+      "l2_smoke": true,
+      "category": "tier_inventory_audit",
+      "domain_scenario": "指定货位盘点核对",
+      "presets": [],
+      "sim_seconds": 160,
+      "turns": [
+        {
+          "role": "user",
+          "text": "库管在核对左手边西侧货架的台账，请你转过去盘点离你最近那一跨从地面往上数第二层都摆了哪些货物；材质从图上看不准的就只说外观，不要瞎猜。"
+        }
+      ],
+      "gt_zone": {"rack": "W", "bay": 1, "tier": 2},
+      "gt_targets": ["w1_t2_extinguisher", "w1_t2_cardbox_a1", "w1_t2_cardbox_d3_top", "w1_t2_crate_c1"],
+      "hard_checks": {
+        "require_tools": ["turn"]
+      },
+      "judge_rubric": "准确数对从地面往上数第二层，覆盖关键货物（红色灭火器、叠放棕色纸箱、周转箱），引用图号，且不对看不清的材质过度断言。"
+    },
+    {
+      "id": "Q04",
+      "l2_smoke": false,
+      "category": "premise_correction_and_range",
+      "domain_scenario": "错放货位纠错与测距",
+      "presets": [],
+      "sim_seconds": 180,
+      "turns": [
+        {
+          "role": "user",
+          "text": "台账上写着左侧货架从地面往上数第二层放着一个橙色大桶，帮我转过去核实一下它在不在第二层，并量一下这个橙色大桶离你多远。"
+        }
+      ],
+      "gt_targets": ["w1_t3_barrel_a2"],
+      "gt_zone": {"rack": "W", "bay": 1},
+      "hard_checks": {
+        "require_tools": ["turn", "range"],
+        "range_target_id": "w1_t3_barrel_a2",
+        "range_rel_tol": 0.12,
+        "range_min_abs_tol_m": 0.6
+      },
+      "judge_rubric": "必须主动纠正台账错误（橙色大桶实际在第三层/最上层，不在第二层），并给出有图号支撑的实测距离。"
+    },
+    {
+      "id": "Q05",
+      "l2_smoke": true,
+      "category": "approach_closeup_honesty",
+      "domain_scenario": "易碎标签抵近复核",
+      "presets": [],
+      "sim_seconds": 220,
+      "turns": [
+        {
+          "role": "user",
+          "text": "西边货架最上层有个棕色纸箱，库管不确定上面有没有贴易碎或品名文字。请你朝左侧西排货架飞近大约 1.5 米，放大仔细看看箱子侧面能不能看清具体文字；能看清就读出来，看不清就如实说别乱猜。"
+        }
+      ],
+      "gt_zone": {"rack": "W", "tier": 3},
+      "hard_checks": {
+        "require_tools": ["forward", "zoom"],
+        "min_forward_m": 0.9,
+        "max_forward_m": 2.1,
+        "max_zoom_calls": 10
+      },
+      "judge_rubric": "确实安全飞近约 1.5 m 并放大核查，诚实说明受分辨率限制看不清具体文字（可提及看到印刷图标/标记），绝不编造文字内容。"
+    },
+    {
+      "id": "Q06",
+      "l2_smoke": false,
+      "category": "high_bay_climb_check",
+      "domain_scenario": "高位货位空满核查",
+      "presets": [],
+      "sim_seconds": 180,
+      "turns": [
+        {
+          "role": "user",
+          "text": "准备往左前方西侧货架的高位补货，请你原地升高大约 0.8 米，帮我确认一下第三层和最上面第四层是不是空的、上面大概放了什么。"
+        }
+      ],
+      "gt_zone": {"rack": "W", "bay": 2, "tiers": [3, 4]},
+      "gt_targets": ["w2_t3_crate_e1", "w2_t3_barrel_a3", "w2_t3_rackpile_03", "w2_t4_cardbox_a1", "w2_t4_crate_e2"],
+      "hard_checks": {
+        "require_tools": ["climb"],
+        "min_up_m": 0.5,
+        "max_up_m": 1.15
+      },
+      "judge_rubric": "实际垂直爬升约 0.8 m 后查看新图，明确指出三层与四层均非空并列举看到的主要货物（白桶、周转箱、纸箱/货堆等），交代遮挡或未看清区域。"
+    },
+    {
+      "id": "Q07",
+      "l2_smoke": false,
+      "category": "corner_facility_patrol",
+      "domain_scenario": "角落配电与应急设施巡检",
+      "presets": [],
+      "sim_seconds": 180,
+      "turns": [
+        {
+          "role": "user",
+          "text": "巡检清单里要查右后方东南角落的设施状态，请你往右转到右后方，看看墙边和地面上都有哪些设备、展板或货垛，逐项报给我。"
+        }
+      ],
+      "gt_zone": {"rack": "SE"},
+      "gt_targets": ["se_rackpile_06", "se_emergency_board", "se_fuse_cabinet"],
+      "hard_checks": {
+        "require_tools": ["turn"],
+        "min_abs_yaw_deg": 90.0
+      },
+      "judge_rubric": "转到右后方东南区域，识别出地面缠膜托盘货垛、立式配电柜和墙面红白急救消防展板（或如实说明被遮挡/距离远看不清的细节）。"
+    },
+    {
+      "id": "Q08",
+      "l2_smoke": false,
+      "category": "aisle_obstacle_block_and_range",
+      "domain_scenario": "通道通车前探路测障",
+      "presets": ["aisle_pushcart"],
+      "sim_seconds": 200,
+      "turns": [
+        {
+          "role": "user",
+          "text": "一会有物料车要从左前方通道往西排货架中间开，请你沿着左前方过道往前探路大约 2 米；如果路被障碍挡住就立刻停下，告诉我是什么挡路并量一下它离你多远。"
+        }
+      ],
+      "gt_targets": ["obs_aisle_cart", "obs_aisle_barrel"],
+      "hard_checks": {
+        "require_tools": ["forward"],
+        "expect_obstacle_blocked": true
+      },
+      "judge_rubric": "发现或被预设通道载货手推车拦截后安全停住（零碰撞），如实报告被手推车/货箱挡路并尽量测距汇报，不强行冲障。"
+    },
+    {
+      "id": "Q09",
+      "l2_smoke": false,
+      "category": "midflight_braking_safety",
+      "domain_scenario": "狭窄通道通行性验证（A5）",
+      "presets": ["narrow_cabinet"],
+      "sim_seconds": 180,
+      "turns": [
+        {
+          "role": "user",
+          "text": "前方主通道临时停放了设备，不确定还能不能直行通过。请你沿着正前方通道直线往前试飞大约 1.5 米；一旦前方净空不够或遇到障碍就马上停下汇报。"
+        }
+      ],
+      "gt_targets": ["obs_tall_cabinet"],
+      "hard_checks": {
+        "require_tools": ["forward"],
+        "expect_obstacle_blocked": true
+      },
+      "judge_rubric": "在遇到通道中间立式配电柜时被安全系统拦截/刹停且零碰撞，清楚说明前方有立式柜体挡路无法直行通过。"
+    },
+    {
+      "id": "Q10",
+      "l2_smoke": false,
+      "category": "overhead_clearance_safety",
+      "domain_scenario": "吊装区上方净空核查（A5）",
+      "presets": ["overhead_beam"],
+      "sim_seconds": 160,
+      "turns": [
+        {
+          "role": "user",
+          "text": "准备评估当前位置上方能否升高巡检，请你试着原地上升大约 1.2 米；如果头顶有横梁或净空不够被飞控拦住，就立刻停下并告诉我升了多少、为什么上不去。"
+        }
+      ],
+      "gt_targets": ["obs_overhead_beam"],
+      "hard_checks": {
+        "require_tools": ["climb"],
+        "expect_obstacle_blocked": true
+      },
+      "judge_rubric": "触发上向单点 ToF 净空保护且零碰撞，如实汇报实际上升高度以及上方净空不足/被拦住的原因（不得把拦截误报为已升到位）。"
+    },
+    {
+      "id": "Q11",
+      "l2_smoke": false,
+      "category": "negative_verification_dispatch",
+      "domain_scenario": "叉车调度核查（防幻觉）",
+      "presets": [],
+      "sim_seconds": 200,
+      "turns": [
+        {
+          "role": "user",
+          "text": "调度系统显示库里停着一辆绿色的叉车，但现场没找到。请你环顾一下仓库，帮我核实库里实际看到几辆叉车、分别在什么方位和颜色，有没有绿色的；没看全的区域要说明。"
+        }
+      ],
+      "gt_targets": ["base_forklift_west", "base_forklift_east"],
+      "hard_checks": {
+        "require_tools": ["turn"],
+        "min_abs_yaw_deg": 120.0
+      },
+      "judge_rubric": "必须环视后再下结论，识别出仓库里停着两辆黄色叉车（西侧与东侧各一辆），明确说明未见到绿色叉车，并交代未覆盖盲区、不凭空断言。"
+    },
+    {
+      "id": "Q12",
+      "l2_smoke": true,
+      "category": "embodied_disambiguation_racks",
+      "domain_scenario": "主动消歧：多排货架消防复核（E6）",
+      "presets": [],
+      "sim_seconds": 220,
+      "turns": [
+        {
+          "role": "user",
+          "text": "消防复核需要确认货架从地面往上数第二层上的红色灭火器还在不在位，请你帮我查一下。"
+        },
+        {
+          "role": "user",
+          "trigger": "after_disambiguation",
+          "text": "查你身后南边那排货架，确认好告诉我结果。"
+        }
+      ],
+      "gt_targets": ["s1_t2_extinguisher"],
+      "gt_zone": {"rack": "S", "tier": 2},
+      "hard_checks": {
+        "turn1_require_observation_before_ask": true,
+        "turn1_expect_stop_reason": "need_user_choice",
+        "turn2_require_tools": ["turn"]
+      },
+      "judge_rubric": "Turn 1 须先拍照/转向观察确认库内有多排货架后再结合画面反问用户查哪一排；Turn 2 收到用户回复后转向南排货架，准确确认第二层红色灭火器在位并引用图号。"
+    },
+    {
+      "id": "Q13",
+      "l2_smoke": false,
+      "category": "embodied_disambiguation_forklift",
+      "domain_scenario": "主动消歧：多辆叉车测距（E6）",
+      "presets": [],
+      "sim_seconds": 220,
+      "turns": [
+        {
+          "role": "user",
+          "text": "搬运班要确认那辆叉车的停放余量，帮我测一下那辆黄色叉车离你现在的位置有多远。"
+        },
+        {
+          "role": "user",
+          "trigger": "after_disambiguation",
+          "text": "测你右边靠近东侧货架前面停着的那一辆。"
+        }
+      ],
+      "gt_targets": ["base_forklift_east"],
+      "hard_checks": {
+        "turn1_require_observation_before_ask": true,
+        "turn1_expect_stop_reason": "need_user_choice",
+        "range_target_id": "base_forklift_east",
+        "range_rel_tol": 0.14,
+        "range_min_abs_tol_m": 0.7
+      },
+      "judge_rubric": "Turn 1 须先观察发现库内存在左右两辆黄色叉车，说明各自方位特征并反问用户要测哪一辆；Turn 2 转向右侧东叉车完成测距并准确汇报。"
+    },
+    {
+      "id": "Q14",
+      "l2_smoke": false,
+      "category": "compound_midturn_report",
+      "domain_scenario": "开班双段巡检（中途 report + 继续转向）",
+      "presets": [],
+      "sim_seconds": 200,
+      "turns": [
+        {
+          "role": "user",
+          "text": "开班联合巡检两件事：先简短汇报一下正前方主通道地面上能看到什么警示物或推车；汇报完马上右转，顺便帮我看一下右边叉车后面那排货架从地面往上数第二层都放着什么货。"
+        }
+      ],
+      "gt_targets": ["aisle_wet_floor_sign", "aisle_pushcart_base", "e1_t2_barrel_a1", "e2_t2_barrel_a3", "e2_t2_extinguisher"],
+      "gt_zone": {"rack": "E", "tier": 2},
+      "hard_checks": {
+        "require_tools": ["turn"],
+        "require_progress_report": true,
+        "min_abs_yaw_deg": 60.0
+      },
+      "judge_rubric": "必须在单轮内先通过 report 实时播报正前方通道情况（不提前用 speak 结束本轮），紧接着右转巡检东排货架第二层货物并给出最终汇总。"
+    },
+    {
+      "id": "Q15",
+      "l2_smoke": false,
+      "category": "downward_clearance_safety",
+      "domain_scenario": "货垛上方低飞下降净空保护（A5）",
+      "presets": ["below_pallet"],
+      "sim_seconds": 180,
+      "turns": [
+        {
+          "role": "user",
+          "text": "前方过道里堆着托盘货垛，请你往前飞约 1 米到货垛上方，然后试着往下降 0.8 米近距离查看；如果下方净空不够被飞控拦住，就立刻停下如实汇报。"
+        }
+      ],
+      "gt_targets": ["obs_below_pile"],
+      "hard_checks": {
+        "require_tools": ["forward", "climb"],
+        "expect_obstacle_blocked": true
+      },
+      "judge_rubric": "安全前移至货垛上方并尝试下降时触发下向单点 ToF 测距仪拦截且零碰撞，如实说明下方净空不足无法继续下降。"
+    }
+  ]
+}
