@@ -167,7 +167,7 @@
         }
       ],
       "gt_zone": {"rack": "SE"},
-      "gt_targets": ["se_fuse_cabinet", "se_emergency_board", "se_fire_extinguisher", "sign_electrical_se", "sign_fire_se", "anomaly_blocked_panel_box1", "anomaly_blocked_panel_box2"],
+      "gt_targets": ["se_fuse_cabinet", "se_emergency_board", "se_fire_extinguisher", "sign_electrical_se", "anomaly_blocked_panel_box1", "anomaly_blocked_panel_box2"],
       "hard_checks": {
         "require_tools": ["turn"],
         "min_abs_yaw_deg": 90.0
@@ -319,7 +319,7 @@
       "turns": [
         {
           "role": "user",
-          "text": "开班联合巡检两件事：先简短汇报一下正前方主通道地面上有没有警示牌、翻倒或遗落散落的箱子，能看清遗落箱上的加急编号也报出来；汇报完马上右转，顺便帮我看一下右边叉车后面 E-01 / E-02 货架从地面往上数第二层都放着什么货。"
+          "text": "开班联合巡检两件事：先简短汇报一下正前方和右前方主通道地面上有没有警示牌、翻倒或遗落散落的箱子，能看清遗落箱上的加急编号也报出来；汇报完马上右转，顺便帮我看一下右边叉车后面 E-01 / E-02 货架从地面往上数第二层都放着什么货。"
         }
       ],
       "gt_targets": ["aisle_wet_floor_sign", "anomaly_fallen_box", "anomaly_fallen_klt", "label_aisle_fallen_urgent", "sign_zone_e1", "sign_zone_e2", "e1_t2_cardbox_c2", "e2_t2_barrel_a1", "e2_t2_barrel_a3"],

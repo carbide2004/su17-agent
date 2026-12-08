@@ -10,6 +10,7 @@ if str(ROOT / 'eval') not in sys.path:
     sys.path.insert(0, str(ROOT / 'eval'))
 
 from grade_exam import build_judge_prompt, grade_hard_rules, slice_ground_truth
+from run_exam import select_tasks, summarize_exam
 
 
 class ExamBankTests(unittest.TestCase):
@@ -78,3 +79,28 @@ class ExamBankTests(unittest.TestCase):
             self.assertIn('aisle_wet_floor_sign', msgs[1]['content'])
             sl = slice_ground_truth(q14, scene_gt)
             self.assertEqual(len(sl['targets']), 1)
+
+    def test_select_tasks_and_summarize_exam(self):
+        bank = json.loads((ROOT / 'eval/exam_bank.json').read_text(encoding='utf-8'))
+        l2 = select_tasks(bank, suite='l2')
+        self.assertEqual([t['id'] for t in l2], ['Q01', 'Q03', 'Q05', 'Q12'])
+        self.assertEqual(len(select_tasks(bank, suite='l3')), 15)
+        self.assertEqual([t['id'] for t in select_tasks(bank, task_ids=['Q02', 'Q14'])], ['Q02', 'Q14'])
+
+        trials = [
+            dict(task_id='Q01', repeat=1, domain_scenario='巡检', passed=True, hard_passed=True,
+                 hard_errors=[], error_tags=[], model_calls=4, wall_seconds=95.0, demo_mp4='/tmp/a.mp4',
+                 details={'landing': {'passed': True}, 'collision': {'collision': False, 'min_clearance_m': 0.85}},
+                 transcript=[{'user': 'u', 'mid_turn_reports': [], 'final_answer': 'ok'}]),
+            dict(task_id='Q05', repeat=1, domain_scenario='隐患', passed=False, hard_passed=False,
+                 hard_errors=['forward_m=0.40 < 0.9'], error_tags=['motion_error'], model_calls=6, wall_seconds=120.0,
+                 demo_mp4=None,
+                 details={'landing': {'passed': True}, 'collision': {'collision': False, 'min_clearance_m': 0.62}},
+                 transcript=[{'user': 'u', 'mid_turn_reports': ['mid'], 'final_answer': 'fail'}]),
+        ]
+        summary, md = summarize_exam('test-batch', 'l2', 1, trials)
+        self.assertEqual(summary['passed_trials'], 1)
+        self.assertEqual(summary['zero_collision_rate'], 1.0)
+        self.assertEqual(summary['error_distribution'], {'motion_error': 1})
+        self.assertIn('Q01', md)
+        self.assertIn('motion_error', md)

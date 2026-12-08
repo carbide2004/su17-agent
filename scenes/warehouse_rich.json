@@ -684,13 +684,6 @@
       "sign": {"code": "高压危险 400V", "subtitle": "配电柜#03 严禁遮挡", "theme": "hazard_yellow"},
       "size_wh": [0.76, 0.38], "pos_xyz": [4.90, -11.98, 2.08], "yaw_deg": 90
     },
-    {
-      "id": "sign_fire_se",
-      "role": "landmark", "category": "safety_sign", "color": "red_white", "material_hint": "metal",
-      "label_zh": "东南南墙贴墙消防警示牌", "label_text": "消防器材 严禁遮挡", "rack": "SE", "bay": 1, "tier": 2,
-      "sign": {"code": "消防器材", "subtitle": "严禁堆物遮挡", "theme": "red_white"},
-      "size_wh": [0.64, 0.32], "pos_xyz": [6.35, -11.98, 2.18], "yaw_deg": 90
-    },
 
     {
       "id": "anomaly_leak_drum",
