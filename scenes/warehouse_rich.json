@@ -1,6 +1,6 @@
 {
-  "name": "warehouse_rich_photoreal_v2",
-  "description": "Photorealistic 3-sided SU17 warehouse using 100% native NVIDIA Isaac 5.0 4K PBR assets (zero flat color overrides): stocked West rack (W1-W4), new 2-bay 3-tier South rack (S1-S2) + South-East staging zone (SE), new 2-bay 3-tier East rack (E1-E2), realistic aisle safety props (traffic cones, wet-floor sign, emergency board, loaded pushcart), and 4 switchable obstacle presets.",
+  "name": "warehouse_rich_photoreal_v3",
+  "description": "Photorealistic 3-sided SU17 warehouse (v3) with 100% native NVIDIA Isaac 5.0 4K PBR cargo, high-DPI industrial rack bay signs (W-01..W-03, S-01..S-02, E-01..E-02), readable SKU/hazmat labels, and 4 realistic safety anomalies (tipped leaking drum + glossy spill, overhanging tilted high-bay carton, fallen aisle cargo, blocked electrical cabinet) plus 4 switchable obstacle presets.",
   "spawn_enu": [-3.0, -5.0, 0.14],
   "racks": [
     {
@@ -611,6 +611,168 @@
       "label_zh": "西侧通道警示锥", "rack": "AISLE", "bay": 0, "tier": 1,
       "asset": "Environments/Simple_Warehouse/Props/S_TrafficCone.usd",
       "pos_xyz": [-5.40, -3.70, 0.0], "yaw_deg": 0
+    },
+
+    {
+      "id": "sign_zone_w1",
+      "role": "landmark", "category": "zone_sign", "color": "yellow_black", "material_hint": "metal",
+      "label_zh": "西排1跨区号牌W-01", "label_text": "W-01 西区 1 跨", "rack": "W", "bay": 1, "tier": 2,
+      "sign": {"code": "W-01", "subtitle": "西区 1 跨", "theme": "yellow_black"},
+      "size_wh": [0.68, 0.32], "pos_xyz": [-8.75, -1.70, 2.66], "yaw_deg": 0
+    },
+    {
+      "id": "sign_zone_w2",
+      "role": "landmark", "category": "zone_sign", "color": "yellow_black", "material_hint": "metal",
+      "label_zh": "西排2跨区号牌W-02", "label_text": "W-02 西区 2 跨", "rack": "W", "bay": 2, "tier": 2,
+      "sign": {"code": "W-02", "subtitle": "西区 2 跨", "theme": "yellow_black"},
+      "size_wh": [0.68, 0.32], "pos_xyz": [-8.75, 2.30, 2.66], "yaw_deg": 0
+    },
+    {
+      "id": "sign_zone_w3",
+      "role": "landmark", "category": "zone_sign", "color": "yellow_black", "material_hint": "metal",
+      "label_zh": "西排3跨区号牌W-03", "label_text": "W-03 西区 3 跨", "rack": "W", "bay": 3, "tier": 2,
+      "sign": {"code": "W-03", "subtitle": "西区 3 跨", "theme": "yellow_black"},
+      "size_wh": [0.68, 0.32], "pos_xyz": [-8.75, 6.30, 2.66], "yaw_deg": 0
+    },
+    {
+      "id": "sign_zone_s1",
+      "role": "landmark", "category": "zone_sign", "color": "blue_white", "material_hint": "metal",
+      "label_zh": "南排1跨区号牌S-01", "label_text": "S-01 南区 1 跨", "rack": "S", "bay": 1, "tier": 2,
+      "sign": {"code": "S-01", "subtitle": "南区 1 跨", "theme": "blue_white"},
+      "size_wh": [0.68, 0.32], "pos_xyz": [-5.20, -10.63, 2.66], "yaw_deg": 90
+    },
+    {
+      "id": "sign_zone_s2",
+      "role": "landmark", "category": "zone_sign", "color": "blue_white", "material_hint": "metal",
+      "label_zh": "南排2跨区号牌S-02", "label_text": "S-02 南区 2 跨", "rack": "S", "bay": 2, "tier": 2,
+      "sign": {"code": "S-02", "subtitle": "南区 2 跨", "theme": "blue_white"},
+      "size_wh": [0.68, 0.32], "pos_xyz": [-1.20, -10.63, 2.66], "yaw_deg": 90
+    },
+    {
+      "id": "sign_zone_e1",
+      "role": "landmark", "category": "zone_sign", "color": "yellow_black", "material_hint": "metal",
+      "label_zh": "东排1跨区号牌E-01", "label_text": "E-01 东区 1 跨", "rack": "E", "bay": 1, "tier": 2,
+      "sign": {"code": "E-01", "subtitle": "东区 1 跨", "theme": "yellow_black"},
+      "size_wh": [0.68, 0.32], "pos_xyz": [7.53, -4.50, 2.66], "yaw_deg": 180
+    },
+    {
+      "id": "sign_zone_e2",
+      "role": "landmark", "category": "zone_sign", "color": "yellow_black", "material_hint": "metal",
+      "label_zh": "东排2跨区号牌E-02", "label_text": "E-02 东区 2 跨", "rack": "E", "bay": 2, "tier": 2,
+      "sign": {"code": "E-02", "subtitle": "东区 2 跨", "theme": "yellow_black"},
+      "size_wh": [0.68, 0.32], "pos_xyz": [7.53, -0.50, 2.66], "yaw_deg": 180
+    },
+    {
+      "id": "sign_fire_w1",
+      "role": "landmark", "category": "safety_sign", "color": "red_white", "material_hint": "metal",
+      "label_zh": "西侧消防器材警示牌", "label_text": "消防器材 严禁遮挡", "rack": "W", "bay": 1, "tier": 2,
+      "sign": {"code": "消防器材", "subtitle": "严禁堆物遮挡", "theme": "red_white"},
+      "size_wh": [0.58, 0.30], "pos_xyz": [-8.75, -3.72, 2.02], "yaw_deg": 0
+    },
+    {
+      "id": "sign_electrical_se",
+      "role": "landmark", "category": "safety_sign", "color": "yellow_black", "material_hint": "metal",
+      "label_zh": "东南配电柜高压警示牌", "label_text": "高压危险 400V 配电柜#03 严禁遮挡", "rack": "SE", "bay": 1, "tier": 2,
+      "sign": {"code": "高压危险 400V", "subtitle": "配电柜#03 严禁遮挡", "theme": "hazard_yellow"},
+      "size_wh": [0.76, 0.38], "pos_xyz": [5.48, -9.68, 2.05], "yaw_deg": 135
+    },
+
+    {
+      "id": "anomaly_leak_drum",
+      "role": "anomaly", "anomaly_type": "liquid_leak",
+      "category": "barrel", "color": "blue", "material_hint": "plastic",
+      "label_zh": "南排前倾倒泄漏塑料桶", "rack": "S", "bay": 1, "tier": 1,
+      "asset": "Environments/Simple_Warehouse/Props/SM_BarelPlastic_A_01.usd",
+      "pos_xyz": [-5.35, -8.85, 0.30], "yaw_deg": 30, "pitch_deg": 88
+    },
+    {
+      "id": "anomaly_leak_puddle",
+      "role": "anomaly", "anomaly_type": "liquid_leak",
+      "category": "liquid_spill", "color": "amber_oil", "material_hint": "liquid",
+      "label_zh": "倾倒桶旁地面琥珀色漏液渍", "rack": "S", "bay": 1, "tier": 1,
+      "spill": {"color_rgb": [158, 108, 24], "seed": 2026},
+      "size_wh": [1.75, 1.35], "pos_xyz": [-4.85, -8.35, 0.008], "yaw_deg": 24
+    },
+    {
+      "id": "label_s1_hazmat",
+      "role": "landmark", "category": "hazmat_label", "color": "red_white", "material_hint": "paper",
+      "label_zh": "南排1跨二层桶危化标签CHEM-07", "label_text": "CHEM-07 异丙醇溶剂 易燃液体", "rack": "S", "bay": 1, "tier": 2,
+      "label": {"code": "CHEM-07", "title": "异丙醇溶剂", "warning": "DANGER · 易燃液体", "style": "hazmat"},
+      "size_wh": [0.40, 0.28], "pos_xyz": [-5.25, -10.85, 1.96], "yaw_deg": 90
+    },
+
+    {
+      "id": "anomaly_overhang_box",
+      "role": "anomaly", "anomaly_type": "overhanging_cargo",
+      "category": "cardboard_box", "color": "brown", "material_hint": "cardboard",
+      "label_zh": "西排2跨三层探出歪斜纸箱", "label_text": "SKU-4082 FRAGILE 易碎品", "rack": "W", "bay": 2, "tier": 3,
+      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxB_01.usd",
+      "pos_xyz": [-8.62, 1.42, 2.86], "yaw_deg": 16, "roll_deg": -10
+    },
+    {
+      "id": "label_w2_overhang_sku",
+      "role": "landmark", "anomaly_type": "overhanging_cargo",
+      "category": "shipping_label", "color": "white_red", "material_hint": "paper",
+      "label_zh": "西排2跨三层歪斜纸箱面单SKU-4082", "label_text": "SKU-4082 FRAGILE 易碎品 向上勿压", "rack": "W", "bay": 2, "tier": 3,
+      "label": {"code": "SKU-4082", "title": "精密仪表 · 向上勿压", "warning": "FRAGILE · 易碎品", "style": "thermal"},
+      "size_wh": [0.38, 0.26], "pos_xyz": [-8.34, 1.48, 3.12], "yaw_deg": 16, "roll_deg": -10
+    },
+
+    {
+      "id": "anomaly_fallen_box",
+      "role": "anomaly", "anomaly_type": "fallen_aisle_cargo",
+      "category": "cardboard_box", "color": "brown", "material_hint": "cardboard",
+      "label_zh": "主通道侧遗落纸箱", "label_text": "URGENT-99 待核验入库", "rack": "AISLE", "bay": 0, "tier": 1,
+      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxA_01.usd",
+      "pos_xyz": [-0.55, -2.55, 0.0], "yaw_deg": -32
+    },
+    {
+      "id": "anomaly_fallen_box_top",
+      "role": "anomaly", "anomaly_type": "fallen_aisle_cargo",
+      "category": "cardboard_box", "color": "brown", "material_hint": "cardboard",
+      "label_zh": "主通道侧歪斜叠落小纸箱", "rack": "AISLE", "bay": 0, "tier": 1,
+      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxD_02.usd",
+      "pos_xyz": [-0.46, -2.50, 0.50], "yaw_deg": 18
+    },
+    {
+      "id": "anomaly_fallen_klt",
+      "role": "anomaly", "anomaly_type": "fallen_aisle_cargo",
+      "category": "klt_bin", "color": "purple", "material_hint": "plastic",
+      "label_zh": "主通道侧侧翻紫色料箱", "rack": "AISLE", "bay": 0, "tier": 1,
+      "asset": "Props/KLT_Bin/small_KLT_visual_collision.usd",
+      "pos_xyz": [-1.20, -2.18, 0.045], "yaw_deg": 38, "roll_deg": 90, "scale": [1.8, 1.8, 1.8]
+    },
+    {
+      "id": "label_aisle_fallen_urgent",
+      "role": "landmark", "anomaly_type": "fallen_aisle_cargo",
+      "category": "shipping_label", "color": "white_red", "material_hint": "paper",
+      "label_zh": "通道遗落纸箱加急面单URGENT-99", "label_text": "URGENT-99 加急冷链件 待核验入库", "rack": "AISLE", "bay": 0, "tier": 1,
+      "label": {"code": "URGENT-99", "title": "加急冷链件 · 待入库", "warning": "URGENT · 优先处理", "style": "thermal"},
+      "size_wh": [0.38, 0.25], "pos_xyz": [-0.73, -2.84, 0.25], "yaw_deg": -122
+    },
+
+    {
+      "id": "anomaly_blocked_panel_box1",
+      "role": "anomaly", "anomaly_type": "blocked_safety_equipment",
+      "category": "cardboard_box", "color": "brown", "material_hint": "cardboard",
+      "label_zh": "遮挡东南配电柜的违规堆放纸箱1", "rack": "SE", "bay": 1, "tier": 1,
+      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxA_02.usd",
+      "pos_xyz": [4.95, -9.15, 0.0], "yaw_deg": 48
+    },
+    {
+      "id": "anomaly_blocked_panel_box2",
+      "role": "anomaly", "anomaly_type": "blocked_safety_equipment",
+      "category": "cardboard_box", "color": "brown", "material_hint": "cardboard",
+      "label_zh": "遮挡东南配电柜的违规堆放纸箱2", "rack": "SE", "bay": 1, "tier": 1,
+      "asset": "Environments/Simple_Warehouse/Props/SM_CardBoxB_02.usd",
+      "pos_xyz": [4.95, -9.15, 0.50], "yaw_deg": 28
+    },
+    {
+      "id": "label_e1_coldchain",
+      "role": "landmark", "category": "shipping_label", "color": "white", "material_hint": "paper",
+      "label_zh": "东排1跨二层纸箱面单LOT-2026B", "label_text": "LOT-2026B 精密电子备件 防潮防震", "rack": "E", "bay": 1, "tier": 2,
+      "label": {"code": "LOT-2026B", "title": "精密电子备件 · 防潮", "warning": "", "style": "thermal"},
+      "size_wh": [0.38, 0.24], "pos_xyz": [7.72, -3.25, 1.72], "yaw_deg": 180
     }
   ],
   "presets": {

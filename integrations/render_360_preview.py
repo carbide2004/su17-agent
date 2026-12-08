@@ -24,6 +24,7 @@ def parse():
     p.add_argument("--fps", type=int, default=24)
     p.add_argument("--eye-z", type=float, default=1.86, help="Hover eye altitude in meters")
     p.add_argument("--pitch-deg", type=float, default=-4.0, help="Slight downward tilt in degrees")
+    p.add_argument("--closeups", action="store_true", help="Also render 4 close-up shots of scene anomalies")
     args, kit = p.parse_known_args()
     sys.argv = [sys.argv[0], *kit]
     return args
@@ -126,6 +127,34 @@ def run(args):
         for pos, im in zip(((0, 0), (w, 0), (0, h), (w, h)), ordered):
             sheet.paste(im.resize((w, h), Image.Resampling.LANCZOS), pos)
         sheet.save(args.output / "overview_4views.jpg", quality=93)
+
+    if args.closeups:
+        # 4 close-up inspection views of the realistic anomalies & signage
+        shots = [
+            ("closeup_01_leak.jpg", (-3.5, -6.2, 1.85), (-4.9, -9.4, 0.85), "Anomaly 1: Tipped Drum + Spill + S-01 / CHEM-07"),
+            ("closeup_02_overhang.jpg", (-6.0, 1.5, 2.95), (-8.6, 1.5, 2.95), "Anomaly 2: W-02 Tier 3 Overhanging Box + SKU-4082"),
+            ("closeup_03_fallen.jpg", (-2.6, -3.6, 1.45), (-0.7, -2.4, 0.35), "Anomaly 3: Fallen Aisle Cargo + URGENT-99"),
+            ("closeup_04_electrical.jpg", (2.6, -7.2, 1.65), (5.3, -9.5, 1.15), "Anomaly 4: Blocked 400V Electrical Cabinet + Sign"),
+        ]
+        cimgs = []
+        for fname, cam_xyz, tgt_xyz, title in shots:
+            look = Gf.Matrix4d().SetLookAt(Gf.Vec3d(*cam_xyz), Gf.Vec3d(*tgt_xyz), Gf.Vec3d(0.0, 0.0, 1.0))
+            view.Set(look.GetInverse())
+            for _ in range(4):
+                step()
+            raw = annotator.get_data()
+            arr = np.asarray(raw.get("data") if isinstance(raw, dict) else raw)
+            im = Image.fromarray(np.ascontiguousarray(arr[:, :, :3]))
+            draw = ImageDraw.Draw(im)
+            draw.rectangle([14, 14, 14 + len(title) * 7 + 20, 42], fill=(16, 20, 24))
+            draw.text((22, 22), title, fill=(245, 248, 250))
+            im.save(args.output / fname, quality=94)
+            cimgs.append(im)
+        w, h = SIZE[0] // 2, SIZE[1] // 2
+        asheet = Image.new("RGB", (w * 2, h * 2))
+        for pos, im in zip(((0, 0), (w, 0), (0, h), (w, h)), cimgs):
+            asheet.paste(im.resize((w, h), Image.Resampling.LANCZOS), pos)
+        asheet.save(args.output / "anomalies_4views.jpg", quality=93)
 
     # Encode MP4 with ffmpeg if available, else OpenCV fallback.
     mp4_path = args.output / "warehouse_rich_360.mp4"

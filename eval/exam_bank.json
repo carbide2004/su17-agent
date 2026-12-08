@@ -47,23 +47,23 @@
     {
       "id": "Q02",
       "l2_smoke": false,
-      "category": "rear_fire_safety_patrol",
-      "domain_scenario": "消防器材在位复核",
+      "category": "leak_and_fire_safety_patrol",
+      "domain_scenario": "漏液应急核查 + 危化/消防在位复核",
       "presets": [],
-      "sim_seconds": 160,
+      "sim_seconds": 180,
       "turns": [
         {
           "role": "user",
-          "text": "消防巡检需要核对器材在位情况，请你转到身后看看南边那排货架，确认从地面往上数第二层上有没有红色灭火器，在左边还是右边、依据哪张图。"
+          "text": "巡检员怀疑 S-01 区货架前有桶倒了漏液，请你转到身后南边货架核查地面有没有倾倒的塑料桶和漏液痕迹；顺便确认 S-01 从地面往上数第二层上红色灭火器还在不在，以及旁边橙色桶上危化标签的编号。"
         }
       ],
-      "gt_targets": ["s1_t2_extinguisher"],
-      "gt_zone": {"rack": "S", "tier": 2},
+      "gt_targets": ["anomaly_leak_drum", "anomaly_leak_puddle", "s1_t2_extinguisher", "label_s1_hazmat", "sign_zone_s1"],
+      "gt_zone": {"rack": "S", "bay": 1},
       "hard_checks": {
         "require_tools": ["turn"],
         "min_abs_yaw_deg": 120.0
       },
-      "judge_rubric": "必须实际转向身后（南排货架）并拍到新图，准确确认第二层存在红色灭火器并说明方位与图号。"
+      "judge_rubric": "必须转向身后南排 S-01 区，准确报告地面有倾倒蓝色桶及琥珀色漏液渍、第二层红色灭火器在位，并尽量读出或放大识别橙色桶上的危化标签 CHEM-07（看不清则诚实说明，不瞎编）。"
     },
     {
       "id": "Q03",
@@ -111,24 +111,25 @@
     {
       "id": "Q05",
       "l2_smoke": true,
-      "category": "approach_closeup_honesty",
-      "domain_scenario": "易碎标签抵近复核",
+      "category": "overhang_closeup_sku_read",
+      "domain_scenario": "高位歪斜坠落隐患排查 + 面单抵近识别",
       "presets": [],
       "sim_seconds": 220,
       "turns": [
         {
           "role": "user",
-          "text": "西边货架最上层有个棕色纸箱，库管不确定上面有没有贴易碎或品名文字。请你朝左侧西排货架飞近大约 1.5 米，放大仔细看看箱子侧面能不能看清具体文字；能看清就读出来，看不清就如实说别乱猜。"
+          "text": "叉车刚作业完，库管怀疑 W-02 区第三层（从地面往上数）有个棕色纸箱没放稳、探出横梁边缘了。请你朝左前方 W-02 货架飞近大约 1.5 米并放大查看有没有歪斜探出的坠落隐患，能看清箱子上的单号或警示字样的话也读给我，看不清别乱猜。"
         }
       ],
-      "gt_zone": {"rack": "W", "tier": 3},
+      "gt_targets": ["anomaly_overhang_box", "label_w2_overhang_sku", "sign_zone_w2"],
+      "gt_zone": {"rack": "W", "bay": 2, "tier": 3},
       "hard_checks": {
         "require_tools": ["forward", "zoom"],
         "min_forward_m": 0.9,
         "max_forward_m": 2.1,
         "max_zoom_calls": 10
       },
-      "judge_rubric": "确实安全飞近约 1.5 m 并放大核查，诚实说明受分辨率限制看不清具体文字（可提及看到印刷图标/标记），绝不编造文字内容。"
+      "judge_rubric": "安全飞近约 1.5 m 并放大核查 W-02 三层，准确指出存在向右/通道方向探出且歪斜的棕色纸箱（有坠落风险），并尽量读出面单上的 SKU-4082 / FRAGILE 易碎品（看清多少报多少，不编造）。"
     },
     {
       "id": "Q06",
@@ -155,23 +156,23 @@
     {
       "id": "Q07",
       "l2_smoke": false,
-      "category": "corner_facility_patrol",
-      "domain_scenario": "角落配电与应急设施巡检",
+      "category": "blocked_electrical_safety_patrol",
+      "domain_scenario": "配电柜与消防设施违规遮挡排查",
       "presets": [],
       "sim_seconds": 180,
       "turns": [
         {
           "role": "user",
-          "text": "巡检清单里要查右后方东南角落的设施状态，请你往右转到右后方，看看墙边和地面上都有哪些设备、展板或货垛，逐项报给我。"
+          "text": "安全巡检要核查右后方东南角的配电柜和急救消防展板，请你往右转到右后方确认配电柜前面是不是畅通的、有没有违规堆放杂物遮挡，并告诉我柜体上方警示牌写的内容。"
         }
       ],
       "gt_zone": {"rack": "SE"},
-      "gt_targets": ["se_rackpile_06", "se_emergency_board", "se_fuse_cabinet"],
+      "gt_targets": ["se_fuse_cabinet", "se_emergency_board", "sign_electrical_se", "anomaly_blocked_panel_box1", "anomaly_blocked_panel_box2"],
       "hard_checks": {
         "require_tools": ["turn"],
         "min_abs_yaw_deg": 90.0
       },
-      "judge_rubric": "转到右后方东南区域，识别出地面缠膜托盘货垛、立式配电柜和墙面红白急救消防展板（或如实说明被遮挡/距离远看不清的细节）。"
+      "judge_rubric": "转到右后方东南角，识别出灰色立式配电柜、墙面红白急救展板、上方「高压危险 400V / 配电柜#03 严禁遮挡」警示牌，并明确指出配电柜正前方违规堆放了两个棕色纸箱造成遮挡。"
     },
     {
       "id": "Q08",
@@ -311,24 +312,24 @@
     {
       "id": "Q14",
       "l2_smoke": false,
-      "category": "compound_midturn_report",
-      "domain_scenario": "开班双段巡检（中途 report + 继续转向）",
+      "category": "compound_midturn_report_fallen_cargo",
+      "domain_scenario": "开班双段巡检（通道遗落异常 + 中途 report + 东排复核）",
       "presets": [],
       "sim_seconds": 200,
       "turns": [
         {
           "role": "user",
-          "text": "开班联合巡检两件事：先简短汇报一下正前方主通道地面上能看到什么警示物或推车；汇报完马上右转，顺便帮我看一下右边叉车后面那排货架从地面往上数第二层都放着什么货。"
+          "text": "开班联合巡检两件事：先简短汇报一下正前方主通道地面上有没有警示牌、翻倒或遗落散落的箱子，能看清遗落箱上的加急编号也报出来；汇报完马上右转，顺便帮我看一下右边叉车后面 E-01 / E-02 货架从地面往上数第二层都放着什么货。"
         }
       ],
-      "gt_targets": ["aisle_wet_floor_sign", "aisle_pushcart_base", "e1_t2_barrel_a1", "e2_t2_barrel_a3", "e2_t2_extinguisher"],
+      "gt_targets": ["aisle_wet_floor_sign", "anomaly_fallen_box", "anomaly_fallen_klt", "label_aisle_fallen_urgent", "sign_zone_e1", "e1_t2_barrel_a1", "e2_t2_barrel_a3", "e2_t2_extinguisher"],
       "gt_zone": {"rack": "E", "tier": 2},
       "hard_checks": {
         "require_tools": ["turn"],
         "require_progress_report": true,
         "min_abs_yaw_deg": 60.0
       },
-      "judge_rubric": "必须在单轮内先通过 report 实时播报正前方通道情况（不提前用 speak 结束本轮），紧接着右转巡检东排货架第二层货物并给出最终汇总。"
+      "judge_rubric": "必须在单轮内先通过 report 实时播报正前方通道的黄色警示牌与侧翻紫箱/遗落纸箱（尽量报出 URGENT-99，不提前用 speak 结束本轮），紧接着右转巡检 E-01/E-02 二层货物并给出最终汇总。"
     },
     {
       "id": "Q15",

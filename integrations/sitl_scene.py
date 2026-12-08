@@ -5,10 +5,14 @@ Works completely offline using assets already cached under the warehouse asset r
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 from pathlib import Path
+import tempfile
 from typing import Any
+
+from sitl_textures import render_shipping_label, render_spill_puddle, render_zone_sign
 
 # Default Iris spawn in tools/vio_sitl_static.py (World ENU Z-up, facing +X = East).
 DEFAULT_SPAWN_ENU = (-3.0, -5.0, 0.14)
@@ -116,13 +120,105 @@ def _set_xform(prim, xyz, yaw_deg: float = 0.0, scale=(1.0, 1.0, 1.0), pitch_deg
         xf.AddScaleOp().Set(Gf.Vec3f(*map(float, scale)))
 
 
-def _add_reference_prim(stage, prim_path: str, usd_file: Path, xyz, yaw_deg: float = 0.0, scale=(1.0, 1.0, 1.0)):
+def _add_reference_prim(
+    stage,
+    prim_path: str,
+    usd_file: Path,
+    xyz,
+    yaw_deg: float = 0.0,
+    scale=(1.0, 1.0, 1.0),
+    pitch_deg: float = 0.0,
+    roll_deg: float = 0.0,
+):
     if not usd_file.is_file():
         raise FileNotFoundError(f"Referenced USD asset not found: {usd_file}")
     prim = stage.DefinePrim(prim_path, "Xform")
     prim.GetReferences().AddReference(str(usd_file))
-    _set_xform(prim, xyz, yaw_deg=yaw_deg, scale=scale)
+    _set_xform(prim, xyz, yaw_deg=yaw_deg, scale=scale, pitch_deg=pitch_deg, roll_deg=roll_deg)
     return prim
+
+
+def _make_textured_material(
+    stage,
+    mat_path: str,
+    png_path: Path,
+    *,
+    roughness: float = 0.55,
+    metallic: float = 0.05,
+    use_alpha: bool = False,
+    clearcoat: float = 0.0,
+):
+    from pxr import Sdf, UsdShade
+
+    mat = UsdShade.Material.Define(stage, mat_path)
+    pbr = UsdShade.Shader.Define(stage, f"{mat_path}/PreviewSurface")
+    pbr.CreateIdAttr("UsdPreviewSurface")
+    pbr.CreateInput("roughness", Sdf.ValueTypeNames.Float).Set(float(roughness))
+    pbr.CreateInput("metallic", Sdf.ValueTypeNames.Float).Set(float(metallic))
+    if clearcoat > 0.0:
+        pbr.CreateInput("clearcoat", Sdf.ValueTypeNames.Float).Set(float(clearcoat))
+        pbr.CreateInput("clearcoatRoughness", Sdf.ValueTypeNames.Float).Set(0.04)
+
+    st_reader = UsdShade.Shader.Define(stage, f"{mat_path}/STReader")
+    st_reader.CreateIdAttr("UsdPrimvarReader_float2")
+    st_reader.CreateInput("varname", Sdf.ValueTypeNames.Token).Set("st")
+
+    tex = UsdShade.Shader.Define(stage, f"{mat_path}/DiffuseTex")
+    tex.CreateIdAttr("UsdUVTexture")
+    tex.CreateInput("file", Sdf.ValueTypeNames.Asset).Set(str(png_path))
+    tex.CreateInput("sourceColorSpace", Sdf.ValueTypeNames.Token).Set("sRGB")
+    tex.CreateInput("wrapS", Sdf.ValueTypeNames.Token).Set("clamp")
+    tex.CreateInput("wrapT", Sdf.ValueTypeNames.Token).Set("clamp")
+    tex.CreateInput("st", Sdf.ValueTypeNames.Float2).ConnectToSource(st_reader.ConnectableAPI(), "result")
+
+    pbr.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f).ConnectToSource(tex.ConnectableAPI(), "rgb")
+    if use_alpha:
+        pbr.CreateInput("opacity", Sdf.ValueTypeNames.Float).ConnectToSource(tex.ConnectableAPI(), "a")
+        pbr.CreateInput("opacityThreshold", Sdf.ValueTypeNames.Float).Set(0.05)
+
+    mat.CreateSurfaceOutput().ConnectToSource(pbr.ConnectableAPI(), "surface")
+    return mat
+
+
+def _add_textured_quad_prim(
+    stage,
+    prim_path: str,
+    width_m: float,
+    height_m: float,
+    xyz,
+    *,
+    orientation: str = "vertical",
+    yaw_deg: float = 0.0,
+    pitch_deg: float = 0.0,
+    roll_deg: float = 0.0,
+    double_sided: bool = False,
+):
+    """Create a UV-mapped quad mesh for signs/labels (facing +X) or floor decals (facing +Z)."""
+    from pxr import Gf, Sdf, UsdGeom, Vt
+
+    parent = stage.DefinePrim(prim_path, "Xform")
+    _set_xform(parent, xyz, yaw_deg=yaw_deg, pitch_deg=pitch_deg, roll_deg=roll_deg)
+    mesh = UsdGeom.Mesh.Define(stage, f"{prim_path}/Quad")
+    hw, hh = 0.5 * float(width_m), 0.5 * float(height_m)
+    if orientation == "horizontal":
+        # Lies in XY plane facing +Z (upward); width along X, height along Y.
+        pts = [Gf.Vec3f(-hw, -hh, 0.0), Gf.Vec3f(hw, -hh, 0.0), Gf.Vec3f(hw, hh, 0.0), Gf.Vec3f(-hw, hh, 0.0)]
+        normals = [Gf.Vec3f(0.0, 0.0, 1.0)] * 4
+    else:
+        # Vertical plate facing +X (when yaw=0): left-to-right is -Y -> +Y, bottom-to-top is -Z -> +Z.
+        pts = [Gf.Vec3f(0.0, -hw, -hh), Gf.Vec3f(0.0, hw, -hh), Gf.Vec3f(0.0, hw, hh), Gf.Vec3f(0.0, -hw, hh)]
+        normals = [Gf.Vec3f(1.0, 0.0, 0.0)] * 4
+
+    mesh.CreatePointsAttr(Vt.Vec3fArray(pts))
+    mesh.CreateFaceVertexCountsAttr(Vt.IntArray([4]))
+    mesh.CreateFaceVertexIndicesAttr(Vt.IntArray([0, 1, 2, 3]))
+    mesh.CreateNormalsAttr(Vt.Vec3fArray(normals))
+    mesh.SetNormalsInterpolation(UsdGeom.Tokens.vertex)
+    mesh.CreateDoubleSidedAttr(bool(double_sided))
+    primvars = UsdGeom.PrimvarsAPI(mesh)
+    st = primvars.CreatePrimvar("st", Sdf.ValueTypeNames.TexCoord2fArray, UsdGeom.Tokens.vertex)
+    st.Set(Vt.Vec2fArray([Gf.Vec2f(0.0, 0.0), Gf.Vec2f(1.0, 0.0), Gf.Vec2f(1.0, 1.0), Gf.Vec2f(0.0, 1.0)]))
+    return parent
 
 
 def _add_primitive_prim(stage, prim_path: str, shape: str, size_xyz, xyz, yaw_deg: float = 0.0):
@@ -270,6 +366,11 @@ def apply_scene_manifest(
 
     material_cache: dict[tuple, Any] = {}
     records: list[dict[str, Any]] = []
+    tex_dir = (
+        Path(output_dir) / "scene_textures"
+        if output_dir is not None
+        else Path(tempfile.gettempdir()) / f"su17_scene_tex_{hashlib.sha1(str(manifest_path).encode()).hexdigest()[:8]}"
+    )
 
     for rack in manifest["racks"]:
         records.extend(_build_extra_rack(stage, root_path, asset_root, rack))
@@ -281,9 +382,59 @@ def apply_scene_manifest(
         if isinstance(scale, (int, float)):
             scale = [float(scale)] * 3
         yaw_deg = float(item.get("yaw_deg", 0.0))
+        pitch_deg = float(item.get("pitch_deg", 0.0))
+        roll_deg = float(item.get("roll_deg", 0.0))
         x, y, surface_z = map(float, item["pos_xyz"])
 
-        if "primitive" in item:
+        if "sign" in item:
+            spec = item["sign"]
+            w_m, h_m = map(float, item.get("size_wh", [0.55, 0.28]))
+            png = render_zone_sign(
+                tex_dir / f"sign_{iid}.png",
+                code=spec["code"],
+                subtitle=spec.get("subtitle", ""),
+                theme=spec.get("theme", "yellow_black"),
+            )
+            prim = _add_textured_quad_prim(
+                stage, prim_path, w_m, h_m, (x, y, surface_z),
+                orientation="vertical", yaw_deg=yaw_deg, pitch_deg=pitch_deg, roll_deg=roll_deg,
+                double_sided=bool(item.get("double_sided", True)),
+            )
+            mat = _make_textured_material(stage, f"{looks_path}/Tex_{iid}", png, roughness=0.38, metallic=0.18)
+            _bind_material_strong(prim, mat)
+        elif "label" in item:
+            spec = item["label"]
+            w_m, h_m = map(float, item.get("size_wh", [0.36, 0.24]))
+            png = render_shipping_label(
+                tex_dir / f"label_{iid}.png",
+                code=spec["code"],
+                title=spec.get("title", ""),
+                warning=spec.get("warning", ""),
+                style=spec.get("style", "thermal"),
+            )
+            prim = _add_textured_quad_prim(
+                stage, prim_path, w_m, h_m, (x, y, surface_z),
+                orientation="vertical", yaw_deg=yaw_deg, pitch_deg=pitch_deg, roll_deg=roll_deg,
+                double_sided=False,
+            )
+            mat = _make_textured_material(stage, f"{looks_path}/Tex_{iid}", png, roughness=0.78, metallic=0.02)
+            _bind_material_strong(prim, mat)
+        elif "spill" in item:
+            spec = item["spill"]
+            w_m, h_m = map(float, item.get("size_wh", [1.35, 1.10]))
+            color = tuple(int(c) for c in spec.get("color_rgb", [32, 54, 70]))
+            png = render_spill_puddle(tex_dir / f"spill_{iid}.png", color_rgb=color, seed=int(spec.get("seed", 42)))
+            prim = _add_textured_quad_prim(
+                stage, prim_path, w_m, h_m, (x, y, max(0.005, surface_z)),
+                orientation="horizontal", yaw_deg=yaw_deg, pitch_deg=pitch_deg, roll_deg=roll_deg,
+                double_sided=False,
+            )
+            mat = _make_textured_material(
+                stage, f"{looks_path}/Tex_{iid}", png,
+                roughness=0.05, metallic=0.08, use_alpha=True, clearcoat=1.0,
+            )
+            _bind_material_strong(prim, mat)
+        elif "primitive" in item:
             shape = item["primitive"]
             size_xyz = item["size_xyz"]
             prim = _add_primitive_prim(stage, prim_path, shape, size_xyz, (x, y, surface_z), yaw_deg=yaw_deg)
@@ -292,7 +443,8 @@ def apply_scene_manifest(
             z_min = float(item.get("asset_z_min", ASSET_Z_MIN.get(rel, 0.0)))
             place_z = surface_z - z_min * float(scale[2])
             prim = _add_reference_prim(
-                stage, prim_path, asset_root / rel, (x, y, place_z), yaw_deg=yaw_deg, scale=scale
+                stage, prim_path, asset_root / rel, (x, y, place_z),
+                yaw_deg=yaw_deg, scale=scale, pitch_deg=pitch_deg, roll_deg=roll_deg,
             )
 
         tint = item.get("tint_rgb")
@@ -305,7 +457,7 @@ def apply_scene_manifest(
                 material_cache[key] = _make_material(stage, f"{looks_path}/{mat_name}", tint, rough, metal)
             _bind_material_strong(prim, material_cache[key])
 
-        records.append({
+        rec = {
             "id": iid,
             "prim_path": prim_path,
             "role": item.get("role", "cargo"),
@@ -316,8 +468,14 @@ def apply_scene_manifest(
             "rack": item.get("rack"),
             "bay": item.get("bay"),
             "tier": item.get("tier"),
-            "asset": item.get("asset", f"primitive:{item.get('primitive')}"),
-        })
+            "asset": item.get("asset", "textured_quad" if any(k in item for k in ("sign", "label", "spill"))
+                              else f"primitive:{item.get('primitive')}"),
+        }
+        if item.get("anomaly_type"):
+            rec["anomaly_type"] = item["anomaly_type"]
+        if item.get("label_text"):
+            rec["label_text"] = item["label_text"]
+        records.append(rec)
 
     # Compute exact world AABBs and spawn-relative NED geometry for all added items + key base props.
     bbox_cache = UsdGeom.BBoxCache(
