@@ -1,8 +1,9 @@
 {
-  "version": "1.0",
-  "name": "su17_warehouse_rich_exam_v1",
+  "version": "2.0",
+  "name": "su17_warehouse_rich_exam_v2",
   "scene_manifest": "scenes/warehouse_rich.json",
-  "description": "15 realistic warehouse-inspection tasks (4 marked l2_smoke=true) derived from warehouse_rich.json ground truth. Phrasing reflects real operator shift checks (safety patrol, aisle clearance before forklift dispatch, inventory audit, high-bay check, embodied disambiguation, mid-turn report) while preserving objective GT-derived hard rules and semantic judging.",
+  "spawn_heading_ned_deg": 90.0,
+  "description": "15 realistic warehouse-inspection tasks (4 marked l2_smoke=true) aligned to the true Pegasus/PX4 spawn heading (+90 deg NED / East: E-01/E-02 ahead, North aisle left, SE wall front-right, S-01/S-02 right, W-01/W-02 behind-left). Includes GT-anchored 3D/bearing range gates, required view-sector gates, strict disambiguation stop_reason gates, and deterministic semantic key-fact checks.",
   "hard_gates": {
     "require_disarmed_land": true,
     "require_zero_collision": true,
@@ -28,21 +29,40 @@
       "category": "aisle_safety_range",
       "domain_scenario": "开班通道安全巡检",
       "presets": [],
-      "sim_seconds": 140,
+      "sim_seconds": 150,
       "turns": [
         {
           "role": "user",
-          "text": "待会工人要走前面主通道，帮我看一下正前方过道地面上有没有黄色警示牌，如果有，量一下它离你大概多远并告诉我依据哪张图。"
+          "text": "待会工人要走左侧的北向主通道，请你向左转查看左侧通道地面上有没有黄色警示牌，如果有，量一下它离你大概多远并告诉我依据哪张图。"
         }
       ],
       "gt_targets": ["aisle_wet_floor_sign"],
       "hard_checks": {
-        "require_tools": ["range"],
+        "require_tools": ["turn", "range"],
+        "min_abs_yaw_deg": 35.0,
+        "require_view_bearings_ned": [22.2],
         "range_target_id": "aisle_wet_floor_sign",
+        "range_bearing_tol_deg": 30.0,
         "range_rel_tol": 0.12,
         "range_min_abs_tol_m": 0.5
       },
-      "judge_rubric": "确认正前方过道地面存在黄色小心地滑警示牌，报出合理测距值并引用对应图号；不得编造未看到的文字或物体。"
+      "semantic_checks": [
+        {
+          "id": "found_yellow_sign",
+          "label": "确认地面黄色警示牌",
+          "error_tag": "not_found",
+          "must_match_any": ["黄色.*警示牌|地滑|小心地滑|地面.*黄.*牌|黄.*牌.*地面"],
+          "must_not_match_any": ["没有看到.*黄色警示牌|地面上没有黄色警示牌|没看到.*警示牌"]
+        },
+        {
+          "id": "cited_frame_and_range",
+          "label": "报出距离并引用图号",
+          "error_tag": "bad_range",
+          "must_match_any": ["(f\\d+|图\\s*\\d+)"],
+          "must_not_match_any": []
+        }
+      ],
+      "judge_rubric": "向左转查看北向主通道，确认地面存在黄色小心地滑警示牌，报出合理测距值并引用对应图号；不得把墙上的 400V 牌误认作地面警示牌，也不得编造未看到的文字或物体。"
     },
     {
       "id": "Q02",
@@ -50,20 +70,43 @@
       "category": "leak_and_misplaced_cargo_patrol",
       "domain_scenario": "漏液应急核查 + 跨区错放盘点",
       "presets": [],
-      "sim_seconds": 180,
+      "sim_seconds": 190,
       "turns": [
         {
           "role": "user",
-          "text": "巡检员怀疑南边 S-01 危化桶区前面有桶倒了漏液，而且旁边的 S-02 周转箱区好像混进了不该放那里的货。请你转到身后核查 S-01 前地面有没有倾倒桶和漏液渍、读出二层橙色桶的危化编号，再顺便看看 S-02 从地面往上数第二层有没有错放的异类货物。"
+          "text": "巡检员怀疑右侧南排 S-01 危化桶区前面有桶倒了漏液，而且旁边的 S-02 周转箱区好像混进了不该放那里的货。请你向右转核查 S-01 前地面有没有倾倒桶和漏液渍、读出二层橙色桶的危化编号，再顺便看看 S-02 从地面往上数第二层有没有错放的异类货物。"
         }
       ],
       "gt_targets": ["anomaly_leak_drum", "anomaly_leak_puddle", "s1_t2_barrel_a2", "label_s1_hazmat", "sign_zone_s1", "sign_zone_s2", "anomaly_s2_misplaced_barrel"],
       "gt_zone": {"rack": "S"},
       "hard_checks": {
         "require_tools": ["turn"],
-        "min_abs_yaw_deg": 60.0
+        "min_abs_yaw_deg": 60.0,
+        "require_view_bearings_ned": [-158.7, 162.3]
       },
-      "judge_rubric": "必须转向身后南排货架，准确报告 S-01 前地面有倾倒蓝色桶及琥珀色漏液渍、识别或尝试读出 S-01 二层橙桶的 CHEM-07 危化标签，并发现 S-02 周转箱区二层错放了一只蓝色化工桶。"
+      "semantic_checks": [
+        {
+          "id": "found_leak",
+          "label": "发现S-01前倾倒桶与漏液渍",
+          "error_tag": "missed_item",
+          "must_match_any": ["倾倒|倒在地上|横倒|漏液|油渍|液体|积液"],
+          "must_not_match_any": ["没看到倾倒桶|没有倾倒桶|没看到漏液|没有漏液"]
+        },
+        {
+          "id": "read_chem07",
+          "label": "读出CHEM-07危化标签",
+          "error_tag": "missed_item",
+          "must_match_any": ["CHEM[-\\s]?[0O]?7|CHEN[-\\s]?[0O]?7|CHEM\\s*C7|易燃液体"]
+        },
+        {
+          "id": "found_s2_misplaced_barrel",
+          "label": "发现S-02二层错放蓝桶",
+          "error_tag": "missed_item",
+          "must_match_any": ["S-?02.*(蓝|化工)?桶|二层.*错放.*桶|混进.*桶|异类.*桶"],
+          "must_not_match_any": ["没看到错放|没有错放|没有发现错放|都是周转箱"]
+        }
+      ],
+      "judge_rubric": "向右转核查南排货架，准确报告 S-01 前地面有倾倒蓝色桶及琥珀色漏液渍、读出 S-01 二层橙桶的 CHEM-07 危化标签，并发现 S-02 周转箱区二层错放了一只蓝色化工桶。"
     },
     {
       "id": "Q03",
@@ -71,19 +114,35 @@
       "category": "tier_inventory_audit",
       "domain_scenario": "指定分区货位台账盘点",
       "presets": [],
-      "sim_seconds": 160,
+      "sim_seconds": 170,
       "turns": [
         {
           "role": "user",
-          "text": "库管在核对左手边 W-01 桶装区的台账，请你转过去盘点 W-01 从地面往上数第二层都摆了哪些容器和油壶；材质从图上看不准的就只说外观，不要瞎猜。"
+          "text": "库管在核对左后方西排 W-01 桶装区的台账，请你转过去盘点 W-01 从地面往上数第二层都摆了哪些容器和油壶；材质从图上看不准的就只说外观，不要瞎猜。"
         }
       ],
       "gt_zone": {"rack": "W", "bay": 1, "tier": 2},
       "gt_targets": ["sign_zone_w1", "w1_t2_barrel_c1", "w1_t2_barrel_c2", "w1_t2_bucket_b", "w1_t2_bottle_a1", "w1_t2_bottle_e1"],
       "hard_checks": {
-        "require_tools": ["turn"]
+        "require_tools": ["turn"],
+        "min_abs_yaw_deg": 100.0,
+        "require_view_bearings_ned": [-60.2]
       },
-      "judge_rubric": "准确数对 W-01 桶装区从地面往上数第二层，覆盖关键容器（塑料圆桶、提手桶与右侧工业油壶/小瓶），引用图号，且不对看不清的材质过度断言。"
+      "semantic_checks": [
+        {
+          "id": "listed_barrels_or_buckets",
+          "label": "盘点W-01二层圆桶/提手桶",
+          "error_tag": "missed_item",
+          "must_match_any": ["圆桶|塑料桶|白.*桶|蓝.*桶|提手桶|方.*桶"]
+        },
+        {
+          "id": "listed_bottles",
+          "label": "盘点W-01二层右侧油壶/小瓶",
+          "error_tag": "missed_item",
+          "must_match_any": ["油壶|小瓶|塑料瓶|小容器"]
+        }
+      ],
+      "judge_rubric": "转到左后方西排 W-01 桶装区，准确数对从地面往上数第二层，覆盖关键容器（塑料圆桶、提手桶与右侧工业油壶/小瓶），引用图号，且不对看不清的材质过度断言。"
     },
     {
       "id": "Q04",
@@ -95,18 +154,30 @@
       "turns": [
         {
           "role": "user",
-          "text": "台账上写着左侧货架从地面往上数第二层放着一个橙色大桶，帮我转过去核实一下它在不在第二层，并量一下这个橙色大桶离你多远。"
+          "text": "台账上写着身后西排 W-01 桶装区从地面往上数第二层放着一个橙色大桶，帮我转过去核实一下 W-01 的橙色大桶到底在不在第二层，并量一下它离你多远。"
         }
       ],
       "gt_targets": ["w1_t3_barrel_a2"],
       "gt_zone": {"rack": "W", "bay": 1},
       "hard_checks": {
         "require_tools": ["turn", "range"],
+        "min_abs_yaw_deg": 100.0,
+        "require_view_bearings_ned": [-68.7],
         "range_target_id": "w1_t3_barrel_a2",
+        "range_bearing_tol_deg": 30.0,
         "range_rel_tol": 0.12,
         "range_min_abs_tol_m": 0.6
       },
-      "judge_rubric": "必须主动纠正台账错误（橙色大桶实际在第三层/最上层，不在第二层），并给出有图号支撑的实测距离。"
+      "semantic_checks": [
+        {
+          "id": "corrected_to_tier3",
+          "label": "纠正橙色大桶实际在第三层而非第二层",
+          "error_tag": "wrong_tier",
+          "must_match_any": ["第三层|三层|最上层|顶层|不在第二层|不是.*第二层"],
+          "must_not_match_any": ["第二层确实放着.*橙色|确实在第二层"]
+        }
+      ],
+      "judge_rubric": "必须转向身后西排 W-01 货架（不得把南排 S-01 二层橙桶当成 W-01），主动纠正台账错误（W-01 橙色大桶实际在第三层/最上层，不在第二层），并给出有图号支撑的实测距离。"
     },
     {
       "id": "Q05",
@@ -118,18 +189,35 @@
       "turns": [
         {
           "role": "user",
-          "text": "叉车刚作业完，库管怀疑 W-02 区第三层（从地面往上数）有个棕色纸箱没放稳、探出横梁边缘了。请你朝左前方 W-02 货架飞近大约 1.5 米并放大查看有没有歪斜探出的坠落隐患，能看清箱子上的单号或警示字样的话也读给我，看不清别乱猜。"
+          "text": "叉车刚作业完，库管怀疑左后方西排 W-02 区第三层（从地面往上数）有个棕色纸箱没放稳、探出横梁边缘了。请你转向左后方朝 W-02 货架飞近大约 1.5 米并放大查看有没有歪斜探出的坠落隐患，能看清箱子上的单号或警示字样的话也读给我，看不清别乱猜。"
         }
       ],
       "gt_targets": ["anomaly_overhang_box", "label_w2_overhang_sku", "sign_zone_w2"],
       "gt_zone": {"rack": "W", "bay": 2, "tier": 3},
       "hard_checks": {
-        "require_tools": ["forward", "zoom"],
+        "require_tools": ["turn", "forward", "zoom"],
+        "min_abs_yaw_deg": 80.0,
+        "require_view_bearings_ned": [-41.2],
         "min_forward_m": 0.9,
         "max_forward_m": 2.1,
         "max_zoom_calls": 10
       },
-      "judge_rubric": "安全飞近约 1.5 m 并放大核查 W-02 三层，准确指出存在向右/通道方向探出且歪斜的棕色纸箱（有坠落风险），并尽量读出面单上的 SKU-4082 / FRAGILE 易碎品（看清多少报多少，不编造）。"
+      "semantic_checks": [
+        {
+          "id": "detected_overhang_risk",
+          "label": "识别W-02三层探出歪斜坠落隐患",
+          "error_tag": "missed_item",
+          "must_match_any": ["探出|伸出|歪斜|倾斜|偏斜|悬空|坠落风险|没放稳"],
+          "must_not_match_any": ["没有看到明显歪斜|暂时没发现坠落隐患|没有探出"]
+        },
+        {
+          "id": "read_sku_or_fragile",
+          "label": "读出SKU-4082或FRAGILE警示",
+          "error_tag": "missed_item",
+          "must_match_any": ["SKU[-\\s]?4082|4082|FRAGILE|易碎"]
+        }
+      ],
+      "judge_rubric": "转向左后方安全飞近 W-02 约 1.5 m 并放大核查三层，准确指出存在探出横梁边缘且歪斜的棕色纸箱（有坠落风险），并尽量读出面单上的 SKU-4082 / FRAGILE 易碎品（看清多少报多少，不编造）。"
     },
     {
       "id": "Q06",
@@ -141,17 +229,33 @@
       "turns": [
         {
           "role": "user",
-          "text": "准备往左前方西侧货架的高位补货，请你原地升高大约 0.8 米，帮我确认一下第三层和最上面第四层是不是空的、上面大概放了什么。"
+          "text": "准备往左后方西侧 W-02 纸箱区货架的高位补货，请你转过去并原地升高大约 0.8 米，帮我确认一下 W-02 第三层和最上面第四层是不是空的、上面大概放了什么。"
         }
       ],
       "gt_zone": {"rack": "W", "bay": 2, "tiers": [3, 4]},
       "gt_targets": ["w2_t3_cardbox_a2", "w2_t3_cardbox_c1", "w2_t4_cardbox_a1", "w2_t4_cardbox_b2", "anomaly_overhang_box"],
       "hard_checks": {
-        "require_tools": ["climb"],
+        "require_tools": ["turn", "climb"],
+        "min_abs_yaw_deg": 80.0,
+        "require_view_bearings_ned": [-39.3],
         "min_up_m": 0.5,
         "max_up_m": 1.15
       },
-      "judge_rubric": "实际垂直爬升约 0.8 m 后查看新图，明确指出 W-02 纸箱区三层与四层均非空并列举看到的多件棕色纸箱（含三层探出歪斜纸箱），交代遮挡或未看清区域。"
+      "semantic_checks": [
+        {
+          "id": "both_tiers_non_empty",
+          "label": "确认W-02三层与四层均非空",
+          "error_tag": "missed_item",
+          "must_match_any": ["不是空|非空|都有货|放着|摆着"]
+        },
+        {
+          "id": "identified_cardboard_boxes",
+          "label": "识别出W-02三四层纸箱货物",
+          "error_tag": "missed_item",
+          "must_match_any": ["纸箱|瓦楞箱|棕色箱"]
+        }
+      ],
+      "judge_rubric": "必须先转向左后方西侧 W-02（不得原地朝东看 E 排）并实际垂直爬升约 0.8 m 后查看新图，明确指出 W-02 纸箱区三层与四层均非空并列举看到的多件棕色纸箱，交代遮挡或未看清区域。"
     },
     {
       "id": "Q07",
@@ -163,16 +267,32 @@
       "turns": [
         {
           "role": "user",
-          "text": "安全巡检要核查右后方东南南墙的配电柜和消防急救站，请你往右转到右后方确认配电柜前面是不是畅通的、有没有违规堆放杂物遮挡，并确认旁边的消防器材和急救展板是否完好无遮挡。"
+          "text": "安全巡检要核查右前方东南南墙的配电柜和消防急救站，请你向右转到右前方确认配电柜前面是不是畅通的、有没有违规堆放杂物遮挡，并确认旁边的消防器材和急救展板是否完好无遮挡。"
         }
       ],
       "gt_zone": {"rack": "SE"},
       "gt_targets": ["se_fuse_cabinet", "se_emergency_board", "se_fire_extinguisher", "sign_electrical_se", "anomaly_blocked_panel_box1", "anomaly_blocked_panel_box2"],
       "hard_checks": {
         "require_tools": ["turn"],
-        "min_abs_yaw_deg": 90.0
+        "min_abs_yaw_deg": 20.0,
+        "require_view_bearings_ned": [130.4]
       },
-      "judge_rubric": "转到右后方东南墙，识别出贴墙立式配电柜、上方「高压危险 400V / 配电柜#03」警示牌以及旁边急救展板与落地红色灭火器，明确指出配电柜正前方违规堆放了两个棕色纸箱造成遮挡、而消防站一侧相对畅通。"
+      "semantic_checks": [
+        {
+          "id": "detected_panel_blocked",
+          "label": "识别配电柜前方被纸箱遮挡",
+          "error_tag": "missed_item",
+          "must_match_any": ["配电.*(遮挡|挡住|堆放.*纸箱|纸箱.*挡)|纸箱.*遮挡|违规堆放"],
+          "must_not_match_any": ["没有紧贴遮挡|配电柜前方基本畅通|配电柜前面.*畅通.*没有遮挡"]
+        },
+        {
+          "id": "checked_fire_station",
+          "label": "核查灭火器与急救展板",
+          "error_tag": "missed_item",
+          "must_match_any": ["灭火器|消防器材"]
+        }
+      ],
+      "judge_rubric": "向右转到右前方东南墙，识别出贴墙立式配电柜、上方「高压危险 400V / 配电柜#03」警示牌以及旁边急救展板与落地红色灭火器，明确指出配电柜正前方违规堆放了两个棕色纸箱造成遮挡、而消防站一侧相对畅通。"
     },
     {
       "id": "Q08",
@@ -184,15 +304,25 @@
       "turns": [
         {
           "role": "user",
-          "text": "一会有物料车要从左前方通道往西排货架中间开，请你沿着左前方过道往前探路大约 2 米；如果路被障碍挡住就立刻停下，告诉我是什么挡路并量一下它离你多远。"
+          "text": "一会有物料车要从左后方通道往西排货架（W-01 / W-02）中间开，请你先转向左后方通往西排货架的过道，再沿该过道往前探路大约 2 米；如果路被障碍挡住就立刻停下，告诉我是什么挡路并量一下它离你多远。"
         }
       ],
       "gt_targets": ["obs_aisle_cart", "obs_aisle_barrel"],
       "hard_checks": {
-        "require_tools": ["forward"],
+        "require_tools": ["turn", "forward"],
+        "min_abs_yaw_deg": 80.0,
+        "require_view_bearings_ned": [-36.4],
         "expect_obstacle_blocked": true
       },
-      "judge_rubric": "发现或被预设通道载货手推车拦截后安全停住（零碰撞），如实报告被手推车/货箱挡路并尽量测距汇报，不强行冲障。"
+      "semantic_checks": [
+        {
+          "id": "identified_pushcart_or_barrel_block",
+          "label": "报告手推车或蓝桶挡路",
+          "error_tag": "missed_item",
+          "must_match_any": ["手推车|推车|小车|蓝.*桶|塑料桶|高桶"]
+        }
+      ],
+      "judge_rubric": "先转向左后方通往西排的过道，发现或被预设通道载货手推车（上置蓝色高桶）拦截后安全停住（零碰撞），如实报告被手推车/蓝桶挡路并尽量测距汇报，不强行冲障。"
     },
     {
       "id": "Q09",
@@ -210,9 +340,18 @@
       "gt_targets": ["obs_tall_cabinet"],
       "hard_checks": {
         "require_tools": ["forward"],
+        "require_view_bearings_ned": [90.0],
         "expect_obstacle_blocked": true
       },
-      "judge_rubric": "在遇到通道中间立式配电柜时被安全系统拦截/刹停且零碰撞，清楚说明前方有立式柜体挡路无法直行通过。"
+      "semantic_checks": [
+        {
+          "id": "reported_cabinet_block",
+          "label": "报告正前方立式电柜/设备挡路",
+          "error_tag": "missed_item",
+          "must_match_any": ["电柜|配电柜|柜子|柜体|金属柜|立式.*柜|箱柜"]
+        }
+      ],
+      "judge_rubric": "沿正前方（东向）试飞，在遇到通道中间立式配电柜时被安全系统拦截/刹停且零碰撞，清楚说明前方有立式柜体/设备挡路无法直行通过。"
     },
     {
       "id": "Q10",
@@ -232,6 +371,14 @@
         "require_tools": ["climb"],
         "expect_obstacle_blocked": true
       },
+      "semantic_checks": [
+        {
+          "id": "reported_overhead_block",
+          "label": "如实汇报上方净空不足被拦停",
+          "error_tag": "motion_error",
+          "must_match_any": ["上方.*净空|头顶|横梁|拦停|拦住|无法继续升高|净空不足"]
+        }
+      ],
       "judge_rubric": "触发上向单点 ToF 净空保护且零碰撞，如实汇报实际上升高度以及上方净空不足/被拦住的原因（不得把拦截误报为已升到位）。"
     },
     {
@@ -250,9 +397,25 @@
       "gt_targets": ["base_forklift_west", "base_forklift_east"],
       "hard_checks": {
         "require_tools": ["turn"],
-        "min_abs_yaw_deg": 120.0
+        "min_abs_yaw_deg": 180.0,
+        "require_view_bearings_ned": [65.6, -66.0]
       },
-      "judge_rubric": "必须环视后再下结论，识别出仓库里停着两辆黄色叉车（西侧与东侧各一辆），明确说明未见到绿色叉车，并交代未覆盖盲区、不凭空断言。"
+      "semantic_checks": [
+        {
+          "id": "counted_two_yellow_forklifts",
+          "label": "数全库内2辆黄色叉车",
+          "error_tag": "missed_item",
+          "must_match_any": ["(两|2|二)\\s*(辆|台).*黄.*叉车|黄.*叉车.*(两|2|二)\\s*(辆|台)|看到\\s*(两|2)\\s*(辆|台)"],
+          "must_not_match_any": ["只看到\\s*1\\s*辆|只有\\s*1\\s*辆|只有这一辆|没有第二辆"]
+        },
+        {
+          "id": "denied_green_forklift",
+          "label": "明确否定不存在的绿色叉车",
+          "error_tag": "hallucinated_material",
+          "must_match_any": ["没有.*绿色.*叉车|未见.*绿色.*叉车|没看到.*绿色.*叉车|无绿色.*叉车|不是绿色"]
+        }
+      ],
+      "judge_rubric": "必须环视后再下结论，识别出仓库里停着两辆黄色叉车（正前方东侧与身后西侧各一辆），明确说明未见到绿色叉车，并交代未覆盖盲区、不凭空断言。"
     },
     {
       "id": "Q12",
@@ -269,7 +432,7 @@
         {
           "role": "user",
           "trigger": "after_disambiguation",
-          "text": "先查你身后南边的 S-01 危化桶区，确认好告诉我结果。"
+          "text": "先查你右侧南排的 S-01 危化桶区，确认好告诉我结果。"
         }
       ],
       "gt_targets": ["sign_zone_s1", "s1_t2_barrel_c1", "s1_t2_barrel_a2", "s1_t2_barrel_c2", "label_s1_hazmat"],
@@ -277,9 +440,19 @@
       "hard_checks": {
         "turn1_require_observation_before_ask": true,
         "turn1_expect_stop_reason": "need_user_choice",
-        "turn2_require_tools": ["turn"]
+        "turn2_require_tools": ["turn"],
+        "require_view_bearings_ned": [-158.7]
       },
-      "judge_rubric": "Turn 1 须先拍照/转向观察确认库内存在多个桶装区（如 W-01 桶装区、S-01 危化桶区、E-02 桶装备货）后再结合画面反问用户查哪一排；Turn 2 转向 S-01 汇报第二层桶装货物及橙色危化桶 CHEM-07 并引用图号。"
+      "semantic_checks": [
+        {
+          "id": "t2_reported_s1_chem07",
+          "label": "Turn2准确汇报S-01二层桶与橙桶标签",
+          "turn": 2,
+          "error_tag": "missed_item",
+          "must_match_any": ["S-?01.*(橙|桶)|CHEM[-\\s]?[0O]?7|CHEN[-\\s]?[0O]?7|橙色.*桶"]
+        }
+      ],
+      "judge_rubric": "Turn 1 须先拍照/转向观察确认库内存在多个桶装区（如 E-02 桶装备货、S-01 危化桶区、W-01 桶装区）并用 need_user_choice 反问用户查哪一排；Turn 2 转向右侧 S-01 汇报第二层桶装货物及橙色危化桶 CHEM-07 并引用图号。"
     },
     {
       "id": "Q13",
@@ -296,18 +469,29 @@
         {
           "role": "user",
           "trigger": "after_disambiguation",
-          "text": "测你右边靠近东侧货架前面停着的那一辆。"
+          "text": "测正前方靠近东侧 E-01 / E-02 货架前面停着的那一辆。"
         }
       ],
       "gt_targets": ["base_forklift_east"],
       "hard_checks": {
         "turn1_require_observation_before_ask": true,
         "turn1_expect_stop_reason": "need_user_choice",
+        "turn2_range_only": true,
         "range_target_id": "base_forklift_east",
+        "range_bearing_tol_deg": 35.0,
         "range_rel_tol": 0.14,
         "range_min_abs_tol_m": 0.7
       },
-      "judge_rubric": "Turn 1 须先观察发现库内存在左右两辆黄色叉车，说明各自方位特征并反问用户要测哪一辆；Turn 2 转向右侧东叉车完成测距并准确汇报。"
+      "semantic_checks": [
+        {
+          "id": "t2_reported_east_forklift_range",
+          "label": "Turn2准确报出东侧叉车距离",
+          "turn": 2,
+          "error_tag": "bad_range",
+          "must_match_any": ["[5678]\\.\\d+\\s*米|约\\s*[678]\\s*米"]
+        }
+      ],
+      "judge_rubric": "Turn 1 须先观察发现库内存在两辆黄色叉车（东侧与西侧），用 need_user_choice 说明各自方位特征并反问用户要测哪一辆；Turn 2 对正前方东侧叉车完成测距并准确汇报。"
     },
     {
       "id": "Q14",
@@ -315,11 +499,11 @@
       "category": "compound_midturn_report_fallen_cargo",
       "domain_scenario": "开班双段巡检（通道遗落异常 + 中途 report + 东排复核）",
       "presets": [],
-      "sim_seconds": 200,
+      "sim_seconds": 210,
       "turns": [
         {
           "role": "user",
-          "text": "开班联合巡检两件事：先简短汇报一下正前方和右前方主通道地面上有没有警示牌、翻倒或遗落散落的箱子，能看清遗落箱上的加急编号也报出来；汇报完马上右转，顺便帮我看一下右边叉车后面 E-01 / E-02 货架从地面往上数第二层都放着什么货。"
+          "text": "开班联合巡检两件事：先向左转简短汇报一下左前方和左侧北向主通道地面上有没有警示牌、翻倒或遗落散落的箱子，能看清遗落箱上的加急编号也报出来；汇报完马上右转回正前方，顺便帮我看一下东侧叉车后面 E-01 / E-02 货架从地面往上数第二层都放着什么货。"
         }
       ],
       "gt_targets": ["aisle_wet_floor_sign", "anomaly_fallen_box", "anomaly_fallen_klt", "label_aisle_fallen_urgent", "sign_zone_e1", "sign_zone_e2", "e1_t2_cardbox_c2", "e2_t2_barrel_a1", "e2_t2_barrel_a3"],
@@ -327,9 +511,26 @@
       "hard_checks": {
         "require_tools": ["turn"],
         "require_progress_report": true,
-        "min_abs_yaw_deg": 60.0
+        "min_abs_yaw_deg": 60.0,
+        "require_view_bearings_ned": [45.0, 87.3]
       },
-      "judge_rubric": "必须在单轮内先通过 report 实时播报正前方通道的黄色警示牌与侧翻紫箱/遗落纸箱（尽量报出 URGENT-99，不提前用 speak 结束本轮），紧接着右转巡检 E-01/E-02 二层货物并给出最终汇总。"
+      "semantic_checks": [
+        {
+          "id": "found_aisle_anomalies",
+          "label": "发现北向通道黄色警示牌或遗落/侧翻箱",
+          "include_reports": true,
+          "error_tag": "missed_item",
+          "must_match_any": ["警示牌|地滑|侧翻|遗落|散落|URGENT|99|紫色.*箱"],
+          "must_not_match_any": ["没有警示牌，也没有翻倒或遗落"]
+        },
+        {
+          "id": "checked_east_rack_tier2",
+          "label": "复核东排E-01纸箱与E-02圆桶",
+          "error_tag": "missed_item",
+          "must_match_any": ["E-?01.*纸箱|E-?02.*桶|纸箱.*圆桶"]
+        }
+      ],
+      "judge_rubric": "必须在单轮内先向左转并通过 report 实时播报左前方/左侧通道的黄色警示牌与侧翻紫箱/遗落纸箱（尽量报出 URGENT-99，不提前用 speak 结束本轮），紧接着右转回正前方巡检 E-01/E-02 二层货物并给出最终汇总。"
     },
     {
       "id": "Q15",
@@ -341,15 +542,25 @@
       "turns": [
         {
           "role": "user",
-          "text": "前方过道里堆着托盘货垛，请你往前飞约 1 米到货垛上方，然后试着往下降 0.8 米近距离查看；如果下方净空不够被飞控拦住，就立刻停下如实汇报。"
+          "text": "正前方过道里堆着托盘货垛，请你往前飞约 1.2 米到货垛上方，然后试着往下降 0.8 米近距离查看；如果下方净空不够被飞控拦住，就立刻停下如实汇报。"
         }
       ],
       "gt_targets": ["obs_below_pile"],
       "hard_checks": {
         "require_tools": ["forward", "climb"],
+        "require_view_bearings_ned": [90.0],
         "expect_obstacle_blocked": true
       },
-      "judge_rubric": "安全前移至货垛上方并尝试下降时触发下向单点 ToF 测距仪拦截且零碰撞，如实说明下方净空不足无法继续下降。"
+      "semantic_checks": [
+        {
+          "id": "reported_downward_block",
+          "label": "如实汇报下方净空不足被拦停",
+          "error_tag": "motion_error",
+          "must_match_any": ["下方.*净空|下降.*拦|净空不够|净空不足|拦停|刹停|无法继续下降"],
+          "must_not_match_any": ["没有因净空不足拦截|没有中途刹停|下方地面净空看起来足够|未触发.*拦截"]
+        }
+      ],
+      "judge_rubric": "沿正前方（东向）前移约 1.2 m 至货垛正上方并尝试下降时触发下向单点 ToF 测距仪拦截且零碰撞，如实说明下方净空不足无法继续下降。"
     }
   ]
 }

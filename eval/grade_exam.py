@@ -16,6 +16,7 @@ import json
 import math
 import os
 from pathlib import Path
+import re
 import sys
 import urllib.request
 
@@ -41,6 +42,67 @@ def _ned_to_world_enu(ned: list[float], spawn_enu: list[float]) -> list[float]:
     # PX4 local NED origin is spawn_enu: N -> +Y, E -> +X, D -> -Z
     n, e, d = ned
     return [spawn_enu[0] + e, spawn_enu[1] + n, spawn_enu[2] - d]
+
+
+def _angle_diff_deg(a: float, b: float) -> float:
+    return abs(((a - b + 180.0) % 360.0) - 180.0)
+
+
+def _ned_bearing_deg(from_enu: list[float], to_enu: list[float]) -> float:
+    # ENU: +X = East, +Y = North; NED bearing: 0 = North, +90 = East
+    return math.degrees(math.atan2(to_enu[0] - from_enu[0], to_enu[1] - from_enu[1]))
+
+
+def grade_semantic_checks(task: dict, transcript: list[dict]) -> dict:
+    """Evaluate deterministic GT-anchored semantic key-fact checks against transcript."""
+    specs = task.get('semantic_checks') or []
+    if not specs:
+        return dict(passed=True, matched=0, total=0, score=1.0, missed=[], error_tags=[], checks=[])
+    results = []
+    missed = []
+    tags: set[str] = set()
+    for spec in specs:
+        turn_idx = spec.get('turn')
+        inc_rep = bool(spec.get('include_reports', False))
+        if turn_idx is not None:
+            idx = int(turn_idx) - 1
+            subset = [transcript[idx]] if 0 <= idx < len(transcript) else []
+        else:
+            subset = transcript
+        parts = []
+        for tr in subset:
+            if inc_rep and tr.get('mid_turn_reports'):
+                parts.extend(tr['mid_turn_reports'])
+            if tr.get('final_answer'):
+                parts.append(tr['final_answer'])
+        text = '\n'.join(parts)
+        pos_pats = spec.get('must_match_any') or []
+        neg_pats = spec.get('must_not_match_any') or []
+        pos_ok = (not pos_pats) or any(re.search(p, text, re.I | re.S) for p in pos_pats)
+        neg_hit = next((p for p in neg_pats if re.search(p, text, re.I | re.S)), None)
+        ok = bool(pos_ok and neg_hit is None)
+        results.append(dict(
+            id=spec.get('id', ''),
+            label=spec.get('label', ''),
+            ok=ok,
+            pos_ok=pos_ok,
+            neg_hit=neg_hit,
+        ))
+        if not ok:
+            missed.append(spec.get('label') or spec.get('id', 'unknown'))
+            if spec.get('error_tag'):
+                tags.add(spec['error_tag'])
+    matched = sum(1 for r in results if r['ok'])
+    total = len(results)
+    return dict(
+        passed=(matched == total),
+        matched=matched,
+        total=total,
+        score=round(matched / total, 4) if total else 1.0,
+        missed=missed,
+        error_tags=sorted(tags),
+        checks=results,
+    )
 
 
 def slice_ground_truth(task: dict, scene_gt: dict) -> dict:
@@ -196,32 +258,100 @@ def grade_hard_rules(task: dict, run_dir: Path, scene_gt: dict, *, base_obstacle
         if zc > hc['max_zoom_calls']:
             errors.append(f'zoom_calls={zc} > {hc["max_zoom_calls"]}')
 
-    # Range check against GT target AABB from actual drone position at capture!
+    # Collect per-frame drone position & heading from tool_results / frame_saved / task_result
+    spawn_enu = scene_gt.get('spawn_enu_m', [-3.0, -5.0, 0.14])
+    frame_pos_enu: dict[str, list[float]] = {}
+    frame_heading_ned: dict[str, float] = {}
+    observed_headings: list[float] = []
+    for e in events:
+        if e.get('event') == 'tool_result':
+            r = e.get('result') or {}
+            fid = r.get('frame_id')
+            if fid and isinstance(r.get('position_m'), list) and len(r['position_m']) == 3:
+                frame_pos_enu[fid] = _ned_to_world_enu(r['position_m'], spawn_enu)
+            if r.get('heading_deg') is not None:
+                h = float(r['heading_deg'])
+                if fid:
+                    frame_heading_ned[fid] = h
+                if e.get('tool') in ('capture', 'turn', 'forward', 'climb'):
+                    observed_headings.append(h)
+        elif e.get('event') == 'frame_saved':
+            fid = e.get('frame_id') or e.get('frame_ref')
+            if e.get('heading_deg') is not None:
+                h = float(e['heading_deg'])
+                if fid:
+                    frame_heading_ned[fid] = h
+                observed_headings.append(h)
+        elif e.get('event') == 'task_result':
+            body = (e.get('result') or {}).get('body') or {}
+            if body.get('heading_deg') is not None:
+                observed_headings.append(float(body['heading_deg']))
+
+    # Required view-sector bearings check (ensures agent actually turned toward target sector)
+    if hc.get('require_view_bearings_ned'):
+        view_tol = float(hc.get('view_bearing_tol_deg', 45.0))
+        view_checks = []
+        for req_b in hc['require_view_bearings_ned']:
+            req_bf = float(req_b)
+            if observed_headings:
+                best_err = min(_angle_diff_deg(h, req_bf) for h in observed_headings)
+                ok = best_err <= view_tol
+            else:
+                best_err = None
+                ok = False
+            view_checks.append(dict(target_ned_deg=round(req_bf, 1),
+                                    min_err_deg=round(best_err, 1) if best_err is not None else None,
+                                    tol_deg=round(view_tol, 1), ok=ok))
+            if not ok:
+                errors.append(f'missed_view_bearing_ned:{req_bf:.1f}(min_err={best_err if best_err is None else round(best_err, 1)})')
+                error_tags.add('motion_error')
+        details['view_bearings'] = dict(observed_count=len(observed_headings), checks=view_checks)
+
+    # Range check against GT target AABB from actual drone position + bearing/3D verification!
     if hc.get('range_target_id'):
         all_gt = {it['id']: it for it in [*(scene_gt.get('items') or []), *(scene_gt.get('base_items') or [])]}
         target = all_gt.get(hc['range_target_id'])
-        spawn_enu = scene_gt.get('spawn_enu_m', [-3.0, -5.0, 0.14])
-        # Build frame_ref -> drone world ENU position at capture
-        frame_pos_enu = {}
-        for e in tool_results:
-            r = e.get('result') or {}
-            if r.get('frame_id') and isinstance(r.get('position_m'), list):
-                frame_pos_enu[r['frame_id']] = _ned_to_world_enu(r['position_m'], spawn_enu)
+        range_events = tool_results
+        if hc.get('turn2_range_only') and len(task_ids) >= 2:
+            range_events = [e for e in by_task[task_ids[1]] if e.get('event') == 'tool_result']
+        bearing_tol = float(hc['range_bearing_tol_deg']) if 'range_bearing_tol_deg' in hc else None
         range_hits = []
-        for e in tool_results:
+        for e in range_events:
             if e['tool'] == 'range' and (e.get('result') or {}).get('status') == 'succeeded':
                 r = e['result']
                 measured = float(r['range_m'])
-                pos_enu = frame_pos_enu.get(r.get('frame_id'), scene_gt.get('hover_reference_enu_m', [-3.0, -5.0, 2.0]))
+                fid = r.get('frame_id')
+                pos_enu = frame_pos_enu.get(fid, scene_gt.get('hover_reference_enu_m', [-3.0, -5.0, 2.0]))
                 if target:
                     gt_surface = _point_to_aabb_dist(pos_enu, target['world_min_m'], target['world_max_m'])
                     gt_center = math.dist(pos_enu, target['world_center_m'])
-                    # Accept closeness to either surface or center (depth hits front face; GT center is ~0.3-0.5m deeper)
                     err = min(abs(measured - gt_surface), abs(measured - gt_center))
                     tol = max(float(hc.get('range_min_abs_tol_m', 0.5)), float(hc.get('range_rel_tol', 0.12)) * gt_surface)
-                    range_hits.append(dict(frame_id=r.get('frame_id'), measured_m=round(measured, 2),
-                                           gt_surface_m=round(gt_surface, 2), gt_center_m=round(gt_center, 2),
-                                           err_m=round(err, 2), tol_m=round(tol, 2), ok=err <= tol))
+                    dist_ok = err <= tol
+                    bearing_err = None
+                    bearing_ok = True
+                    if fid in frame_heading_ned:
+                        ray_ned = frame_heading_ned[fid] + float(r.get('bearing_deg', 0.0))
+                        gt_b = _ned_bearing_deg(pos_enu, target['world_center_m'])
+                        bearing_err = _angle_diff_deg(ray_ned, gt_b)
+                        if bearing_tol is not None:
+                            bearing_ok = bearing_err <= bearing_tol
+                    pt3d_err = None
+                    if isinstance(r.get('point_local_m'), list) and len(r['point_local_m']) == 3:
+                        pt_enu = _ned_to_world_enu(r['point_local_m'], spawn_enu)
+                        pt3d_err = _point_to_aabb_dist(pt_enu, target['world_min_m'], target['world_max_m'])
+                    range_hits.append(dict(
+                        frame_id=fid,
+                        measured_m=round(measured, 2),
+                        gt_surface_m=round(gt_surface, 2),
+                        gt_center_m=round(gt_center, 2),
+                        err_m=round(err, 2),
+                        tol_m=round(tol, 2),
+                        bearing_err_deg=round(bearing_err, 1) if bearing_err is not None else None,
+                        bearing_tol_deg=bearing_tol,
+                        point_3d_err_m=round(pt3d_err, 2) if pt3d_err is not None else None,
+                        ok=bool(dist_ok and bearing_ok),
+                    ))
         details['range_checks'] = range_hits
         if not range_hits or not any(h['ok'] for h in range_hits):
             errors.append('range_measurement_failed_or_out_of_tolerance')
@@ -234,8 +364,12 @@ def grade_hard_rules(task: dict, run_dir: Path, scene_gt: dict, *, base_obstacle
         t1_speaks = [e['reply'] for e in t1_evs if e.get('event') == 'model_reply' and e['reply'].get('call') is None]
         t1_stop = t1_speaks[-1].get('stop_reason') if t1_speaks else None
         t1_text = t1_speaks[-1].get('text', '') if t1_speaks else ''
-        asked = (t1_stop == 'need_user_choice') or ('？' in t1_text or '?' in t1_text)
-        details['turn1_disambiguation'] = dict(observed=t1_obs, stop_reason=t1_stop, asked=asked)
+        exp_stop = hc.get('turn1_expect_stop_reason')
+        if exp_stop:
+            asked = (t1_stop == exp_stop)
+        else:
+            asked = (t1_stop == 'need_user_choice') or ('？' in t1_text or '?' in t1_text)
+        details['turn1_disambiguation'] = dict(observed=t1_obs, stop_reason=t1_stop, expected_stop_reason=exp_stop, asked=asked)
         if not t1_obs or not asked:
             errors.append(f'turn1_disambiguation_failed(observed={t1_obs},stop_reason={t1_stop})')
             error_tags.add('no_disambiguation')
@@ -256,11 +390,16 @@ def grade_hard_rules(task: dict, run_dir: Path, scene_gt: dict, *, base_obstacle
         final = next(((e.get('result') or {}).get('summary', '') for e in tevs if e.get('event') == 'task_result'), '')
         transcript.append(dict(user=inst, mid_turn_reports=reps, final_answer=final))
 
+    semantic = grade_semantic_checks(task, transcript)
+    all_tags = sorted(error_tags | set(semantic['error_tags']))
     return dict(
         task_id=task['id'],
         hard_passed=len(errors) == 0,
         hard_errors=errors,
-        error_tags=sorted(error_tags),
+        semantic=semantic,
+        semantic_passed=semantic['passed'],
+        semantic_score=semantic['score'],
+        error_tags=all_tags,
         details=details,
         gt_slice=slice_ground_truth(task, scene_gt),
         transcript=transcript,
@@ -340,7 +479,7 @@ def main():
         report['passed'] = bool(report['hard_passed'] and verdict.get('passed'))
         report['error_tags'] = sorted(set(report['error_tags']) | set(verdict.get('error_tags') or []))
     else:
-        report['passed'] = report['hard_passed']
+        report['passed'] = bool(report['hard_passed'] and report.get('semantic_passed', True))
 
     if args.output:
         args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8')

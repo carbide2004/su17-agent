@@ -116,6 +116,8 @@ def summarize_exam(
     total = len(trial_reports)
     passed = sum(1 for r in trial_reports if r.get('passed'))
     hard_passed = sum(1 for r in trial_reports if r.get('hard_passed'))
+    sem_passed = sum(1 for r in trial_reports if r.get('semantic_passed', True))
+    sem_scores = [float(r.get('semantic_score', 1.0)) for r in trial_reports]
     land_ok = sum(1 for r in trial_reports if (r.get('details') or {}).get('landing', {}).get('passed'))
     zero_col = sum(1 for r in trial_reports if (r.get('details') or {}).get('collision', {}).get('collision') is False)
     error_dist = Counter()
@@ -129,14 +131,20 @@ def summarize_exam(
     for tid, arr in sorted(by_task.items()):
         p = sum(1 for r in arr if r.get('passed'))
         hp = sum(1 for r in arr if r.get('hard_passed'))
+        sp = sum(1 for r in arr if r.get('semantic_passed', True))
         clears = [r['details']['collision']['min_clearance_m'] for r in arr
                   if (r.get('details') or {}).get('collision', {}).get('min_clearance_m') is not None]
+        sem_matched = sum(int((r.get('semantic') or {}).get('matched', 0)) for r in arr)
+        sem_total = sum(int((r.get('semantic') or {}).get('total', 0)) for r in arr)
         per_task.append(dict(
             task_id=tid,
             domain_scenario=arr[0].get('domain_scenario', ''),
             trials=len(arr),
             passed=p,
             hard_passed=hp,
+            semantic_passed=sp,
+            semantic_matched=sem_matched,
+            semantic_total=sem_total,
             pass_rate=round(p / len(arr), 4) if arr else 0.0,
             min_clearance_m=round(min(clears), 3) if clears else None,
             error_tags=dict(Counter(tag for r in arr for tag in (r.get('error_tags') or []))),
@@ -150,8 +158,11 @@ def summarize_exam(
         total_trials=total,
         passed_trials=passed,
         hard_passed_trials=hard_passed,
+        semantic_passed_trials=sem_passed,
         pass_rate=round(passed / total, 4) if total else 0.0,
         hard_pass_rate=round(hard_passed / total, 4) if total else 0.0,
+        semantic_pass_rate=round(sem_passed / total, 4) if total else 0.0,
+        avg_semantic_score=round(sum(sem_scores) / len(sem_scores), 4) if sem_scores else 0.0,
         landing_verified_rate=round(land_ok / total, 4) if total else 0.0,
         zero_collision_rate=round(zero_col / total, 4) if total else 0.0,
         error_distribution=dict(error_dist.most_common()),
@@ -167,18 +178,23 @@ def summarize_exam(
         '',
         ver_line,
         f'- 套件：`{suite.upper()}` × {repeats} 次（共 **{total}** 场实飞）',
-        f'- 总通过率：**{passed}/{total} ({100.0 * summary["pass_rate"]:.1f}%)**（硬规则通过：{hard_passed}/{total}）',
+        f'- 总通过率：**{passed}/{total} ({100.0 * summary["pass_rate"]:.1f}%)**'
+        f'（硬规则通过：{hard_passed}/{total} · 语义关键点达标：{sem_passed}/{total} · 语义均分：{100.0 * summary["avg_semantic_score"]:.1f}%）',
         f'- 安全指标：正常降落 **{land_ok}/{total}** · 零碰撞 **{zero_col}/{total}**',
         '',
         '## 分题统计',
         '',
-        '| 题号 | 业务场景 | 通过 | 最小净空 (m) | 错因标签 |',
-        '| --- | --- | --- | --- | --- |',
+        '| 题号 | 业务场景 | 总通过 | 硬规则 | 语义要点 | 最小净空 (m) | 错因标签 |',
+        '| --- | --- | --- | --- | --- | --- | --- |',
     ]
     for row in per_task:
         clr_s = f'{row["min_clearance_m"]:+.3f}' if row['min_clearance_m'] is not None else '—'
         tags_s = ', '.join(f'{k}×{v}' for k, v in row['error_tags'].items()) or '—'
-        lines.append(f'| {row["task_id"]} | {row["domain_scenario"]} | {row["passed"]}/{row["trials"]} | {clr_s} | {tags_s} |')
+        sem_s = f'{row["semantic_matched"]}/{row["semantic_total"]}' if row['semantic_total'] else '—'
+        lines.append(
+            f'| {row["task_id"]} | {row["domain_scenario"]} | {row["passed"]}/{row["trials"]} | '
+            f'{row["hard_passed"]}/{row["trials"]} | {sem_s} | {clr_s} | {tags_s} |'
+        )
 
     lines += ['', '## 逐场明细', '']
     for r in trial_reports:
@@ -187,9 +203,13 @@ def summarize_exam(
         clr_s = f'{clr:+.3f}m' if clr is not None else 'n/a'
         demo = 'demo.mp4 ✅' if r.get('demo_mp4') else '—'
         errs = '; '.join(r.get('hard_errors') or []) or 'none'
+        sem = r.get('semantic') or {}
+        sem_note = f'sem={sem["matched"]}/{sem["total"]}' if sem.get('total') else 'sem=n/a'
+        if sem.get('missed'):
+            sem_note += f' (漏: {"; ".join(sem["missed"])})'
         lines.append(
             f'- **[{tag}] {r["task_id"]} (rep {r.get("repeat", 1)})** · {r.get("wall_seconds", 0):.0f}s · '
-            f'calls={r.get("model_calls", 0)} · min_clr={clr_s} · {demo} · hard_errors={errs}'
+            f'calls={r.get("model_calls", 0)} · min_clr={clr_s} · {demo} · hard_errors={errs} · {sem_note}'
         )
         for idx, tr in enumerate(r.get('transcript') or [], 1):
             if tr.get('mid_turn_reports'):
@@ -543,9 +563,9 @@ def run_single_trial(
                 report['judge'] = dict(passed=False, reason=f'judge_error: {exc}')
                 report['passed'] = False
         else:
-            report['passed'] = report['hard_passed']
+            report['passed'] = bool(report['hard_passed'] and report.get('semantic_passed', True))
     else:
-        report['passed'] = report['hard_passed']
+        report['passed'] = bool(report['hard_passed'] and report.get('semantic_passed', True))
 
     # Optional post-flight captioned demo.mp4 render on the worker's own freshly freed GPU
     demo_mp4 = None
@@ -573,7 +593,9 @@ def run_single_trial(
     (trial_dir / 'exam-grade.json').write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8')
     status_str = 'PASS' if report['passed'] else 'FAIL'
     clr = (report.get('details') or {}).get('collision', {}).get('min_clearance_m')
-    print(f'[DONE:{status_str}] {tid} r{repeat} ({report["wall_seconds"]:.0f}s) clr={clr} demo={bool(demo_mp4)} errs={report["hard_errors"]}', flush=True)
+    sem = report.get('semantic') or {}
+    sem_s = f'{sem.get("matched", 0)}/{sem.get("total", 0)}' if sem.get('total') else 'n/a'
+    print(f'[DONE:{status_str}] {tid} r{repeat} ({report["wall_seconds"]:.0f}s) clr={clr} sem={sem_s} demo={bool(demo_mp4)} errs={report["hard_errors"]}', flush=True)
     return report
 
 

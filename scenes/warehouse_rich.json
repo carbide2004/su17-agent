@@ -2,6 +2,7 @@
   "name": "warehouse_rich_photoreal_v4",
   "description": "Photorealistic category-slotted 3-sided SU17 warehouse (v4) using 100% native NVIDIA Isaac 5.0 4K PBR assets, beam-flush industrial bay strips (W-01..W-03, S-01..S-02, E-01..E-02), wall-flush electrical/fire stations, readable SKU/hazmat labels, and 5 realistic safety & inventory anomalies (liquid_leak, overhanging_cargo, fallen_aisle_cargo, blocked_safety_equipment, misplaced_cargo) plus 4 switchable obstacle presets.",
   "spawn_enu": [-3.0, -5.0, 0.14],
+  "spawn_heading_ned_deg": 90.0,
   "racks": [
     {
       "id": "S",
@@ -804,14 +805,14 @@
       ]
     },
     "narrow_cabinet": {
-      "description": "Tall standing industrial fuse cabinet mid-aisle to test mid-flight braking.",
+      "description": "Tall standing industrial fuse cabinet 2.5 m dead ahead East (+X) along the spawn heading to test straight-ahead mid-flight braking.",
       "items": [
         {
           "id": "obs_tall_cabinet",
           "role": "obstacle", "category": "fuse_cabinet", "color": "grey", "material_hint": "metal",
           "label_zh": "通道立式电柜障碍", "rack": "OBS", "bay": 0, "tier": 1,
           "asset": "Environments/Simple_Warehouse/Props/SM_FuseBox_01.usd",
-          "pos_xyz": [-3.00, -2.50, 0.0], "yaw_deg": 0, "scale": [1.3, 1.3, 1.3]
+          "pos_xyz": [-0.50, -5.00, 0.0], "yaw_deg": 90, "scale": [1.3, 1.3, 1.3]
         }
       ]
     },
@@ -828,14 +829,14 @@
       ]
     },
     "below_pallet": {
-      "description": "Stacked pallets and cargo pile forward of spawn (~1.1 m tall) to verify downward ToF rangefinder blocking when descending (A5).",
+      "description": "Stacked pallets and cargo pile 1.5 m dead ahead East (+X) of spawn (~1.01 m tall) so flying 1.2 m forward positions the drone directly above it to verify downward ToF blocking (A5).",
       "items": [
         {
           "id": "obs_below_pile",
           "role": "obstacle", "category": "cargo_pile", "color": "mixed", "material_hint": "cardboard_and_plastic",
           "label_zh": "下方障碍货垛", "rack": "OBS", "bay": 0, "tier": 1,
           "asset": "Environments/Simple_Warehouse/Props/SM_RackPile_06.usd",
-          "pos_xyz": [-3.00, -3.50, 0.0], "yaw_deg": 0
+          "pos_xyz": [-1.50, -5.00, 0.0], "yaw_deg": 90
         }
       ]
     }
