@@ -39,6 +39,7 @@ HOST_CONFIG = {
         root=Path('/data3/haowen/px4-pegasus'),
         model_run=Path('/data3/haowen/px4-pegasus/runs/iris-model-cu129-SCitvO'),
         action_timeout=60,
+        body_timeout=25,
         sitl_ready_timeout=300,
         turn_timeout=480,
     ),
@@ -46,6 +47,7 @@ HOST_CONFIG = {
         root=Path('/data2/haowen/px4-pegasus'),
         model_run=Path('/data2/haowen/px4-pegasus/runs/su17-model-cu129'),
         action_timeout=60,
+        body_timeout=25,
         sitl_ready_timeout=300,
         turn_timeout=480,
     ),
@@ -53,6 +55,7 @@ HOST_CONFIG = {
         root=Path('/nvme3/haowen/px4-pegasus'),
         model_run=Path('/nvme3/haowen/px4-pegasus/runs/su17-model-a800'),
         action_timeout=120,
+        body_timeout=45,
         sitl_ready_timeout=540,
         turn_timeout=720,
     ),
@@ -223,10 +226,37 @@ def pick_free_port(start: int = 18035, end: int = 18099) -> int:
     raise RuntimeError(f'No free port in {start}..{end}')
 
 
+def _unlink_owned_stale_px4_files(inst: int) -> bool:
+    """Safely remove stale /tmp/px4_{lock,sock}-<inst> owned by current user if no live px4 uses inst."""
+    if not (20 <= inst <= 50) or not hasattr(os, 'getuid'):
+        return False
+    # Check if any live px4 process is using `-i <inst>`
+    res = subprocess.run(['pgrep', '-f', f'px4.* -i {inst}( |$)'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if res.returncode == 0:
+        return False
+    for port in (4560 + inst, 14540 + inst):
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            if s.connect_ex(('127.0.0.1', port)) == 0:
+                return False
+    uid = os.getuid()
+    for p in (Path(f'/tmp/px4_lock-{inst}'), Path(f'/tmp/px4-sock-{inst}')):
+        if p.exists() or p.is_symlink():
+            if p.is_symlink():
+                return False
+            try:
+                if p.stat().st_uid != uid:
+                    return False
+                p.unlink()
+            except OSError:
+                return False
+    return True
+
+
 def pick_free_px4_instance(candidates: list[int]) -> int:
     for inst in candidates:
         if Path(f'/tmp/px4_lock-{inst}').exists() or Path(f'/tmp/px4-sock-{inst}').exists():
-            continue
+            if not _unlink_owned_stale_px4_files(inst):
+                continue
         busy = False
         for port in (4560 + inst, 14540 + inst):
             with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
@@ -305,6 +335,7 @@ def drive_chat(
     turns: list[dict],
     *,
     action_timeout: int,
+    body_timeout: int = 25,
     context_tokens: int,
     turn_timeout_s: float = 480.0,
 ) -> list[dict]:
@@ -313,6 +344,7 @@ def drive_chat(
         str(trial_dir), str(qwen_port), 'demo.jsonl',
         '--allow-motion', '--input-source', 'proxy',
         '--action-timeout', str(action_timeout),
+        '--body-timeout', str(body_timeout),
         '--context-tokens', str(context_tokens),
     ]
     chat_log = (trial_dir / 'chat.out').open('w', encoding='utf-8')
@@ -385,6 +417,7 @@ def run_single_trial(
     px4_pool: list[int],
     qwen_port: int,
     action_timeout: int,
+    body_timeout: int,
     sitl_ready_timeout: int,
     turn_timeout: int,
     context_tokens: int,
@@ -393,10 +426,19 @@ def run_single_trial(
     render_stride: int,
     do_judge: bool,
     startup_retries: int = 1,
+    resume: bool = False,
 ) -> dict:
     t0 = time.monotonic()
     tid = task['id']
     sim_seconds = int(task.get('sim_seconds', 180))
+    if resume:
+        existing_dir = root / 'runs' / f'su17-agent-exam-{batch_name}-{tid.lower()}-r{repeat}'
+        grade_file = existing_dir / 'exam-grade.json'
+        if grade_file.is_file() and (existing_dir / 'demo.jsonl').is_file():
+            prev = json.loads(grade_file.read_text(encoding='utf-8'))
+            if (not do_render) or (existing_dir / 'demo.mp4').is_file():
+                print(f'[RESUME] {tid} r{repeat} from {existing_dir.name} (passed={prev.get("passed")})', flush=True)
+                return prev
     trial_dir = None
     inst = None
     chat_err = None
@@ -429,7 +471,7 @@ def run_single_trial(
                 chat_err = f'{type(exc).__name__}: {exc}'
                 raise
             drive_chat(trial_dir, qwen_port, task['turns'], action_timeout=action_timeout,
-                       context_tokens=context_tokens, turn_timeout_s=float(turn_timeout))
+                       body_timeout=body_timeout, context_tokens=context_tokens, turn_timeout_s=float(turn_timeout))
         except Exception as exc:
             if chat_err is None:
                 chat_err = f'{type(exc).__name__}: {exc}'
@@ -465,6 +507,7 @@ def run_single_trial(
                         pass
                     sitl_proc.wait(timeout=30)
             sitl_log.close()
+            _unlink_owned_stale_px4_files(inst)
 
         if not startup_failed or attempt >= startup_retries:
             break
@@ -551,6 +594,7 @@ def main():
     p.add_argument('--render', action='store_true', help='Render captioned demo.mp4 after each flight')
     p.add_argument('--stride', type=int, default=2, help='Frame stride for render_flight.py (default 2 = 15 Hz)')
     p.add_argument('--judge', action='store_true', help='Run LLM-as-a-Judge via SU17_JUDGE_* env vars')
+    p.add_argument('--resume', action='store_true', help='Reuse completed trials in the same --batch')
     args = p.parse_args()
 
     host = socket.gethostname()
@@ -623,6 +667,7 @@ def main():
                     px4_pool=pool,
                     qwen_port=qwen_port,
                     action_timeout=cfg['action_timeout'],
+                    body_timeout=cfg['body_timeout'],
                     sitl_ready_timeout=cfg['sitl_ready_timeout'],
                     turn_timeout=cfg['turn_timeout'],
                     context_tokens=args.context_tokens,
@@ -630,6 +675,7 @@ def main():
                     do_render=args.render,
                     render_stride=args.stride,
                     do_judge=args.judge,
+                    resume=args.resume,
                 )
             finally:
                 slot_q.put((g, pool))

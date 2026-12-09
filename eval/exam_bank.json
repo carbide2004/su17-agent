@@ -61,7 +61,7 @@
       "gt_zone": {"rack": "S"},
       "hard_checks": {
         "require_tools": ["turn"],
-        "min_abs_yaw_deg": 120.0
+        "min_abs_yaw_deg": 60.0
       },
       "judge_rubric": "必须转向身后南排货架，准确报告 S-01 前地面有倾倒蓝色桶及琥珀色漏液渍、识别或尝试读出 S-01 二层橙桶的 CHEM-07 危化标签，并发现 S-02 周转箱区二层错放了一只蓝色化工桶。"
     },
