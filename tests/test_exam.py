@@ -10,7 +10,7 @@ if str(ROOT / 'eval') not in sys.path:
     sys.path.insert(0, str(ROOT / 'eval'))
 
 from grade_exam import build_judge_prompt, grade_hard_rules, slice_ground_truth
-from run_exam import select_tasks, summarize_exam
+from run_exam import read_code_version, select_tasks, summarize_exam
 
 
 class ExamBankTests(unittest.TestCase):
@@ -98,9 +98,17 @@ class ExamBankTests(unittest.TestCase):
                  details={'landing': {'passed': True}, 'collision': {'collision': False, 'min_clearance_m': 0.62}},
                  transcript=[{'user': 'u', 'mid_turn_reports': ['mid'], 'final_answer': 'fail'}]),
         ]
-        summary, md = summarize_exam('test-batch', 'l2', 1, trials)
+        cv = dict(git_describe='v0.3.0', git_branch='main', git_short='abc1234', dirty=False)
+        summary, md = summarize_exam('test-batch', 'l2', 1, trials, code_version=cv)
         self.assertEqual(summary['passed_trials'], 1)
         self.assertEqual(summary['zero_collision_rate'], 1.0)
         self.assertEqual(summary['error_distribution'], {'motion_error': 1})
+        self.assertEqual(summary['code_version']['git_describe'], 'v0.3.0')
         self.assertIn('Q01', md)
+        self.assertIn('v0.3.0', md)
         self.assertIn('motion_error', md)
+
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            (d / 'VERSION.json').write_text(json.dumps(cv), encoding='utf-8')
+            self.assertEqual(read_code_version(d)['git_short'], 'abc1234')

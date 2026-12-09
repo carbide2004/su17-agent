@@ -40,20 +40,50 @@ HOST_CONFIG = {
         model_run=Path('/data3/haowen/px4-pegasus/runs/iris-model-cu129-SCitvO'),
         action_timeout=60,
         sitl_ready_timeout=300,
+        turn_timeout=480,
     ),
     'pro-5000': dict(
         root=Path('/data2/haowen/px4-pegasus'),
         model_run=Path('/data2/haowen/px4-pegasus/runs/su17-model-cu129'),
         action_timeout=60,
         sitl_ready_timeout=300,
+        turn_timeout=480,
     ),
     'ubun': dict(
         root=Path('/nvme3/haowen/px4-pegasus'),
         model_run=Path('/nvme3/haowen/px4-pegasus/runs/su17-model-a800'),
         action_timeout=120,
         sitl_ready_timeout=540,
+        turn_timeout=720,
     ),
 }
+
+
+def read_code_version(stage_src: Path, bank: dict | None = None) -> dict:
+    """Read VERSION.json from staged bundle or fall back to live git metadata."""
+    ver_file = stage_src / 'VERSION.json'
+    if ver_file.is_file():
+        try:
+            info = json.loads(ver_file.read_text(encoding='utf-8'))
+            if isinstance(info, dict):
+                return info
+        except ValueError:
+            pass
+    info = dict(git_commit='unknown', git_short='unknown', git_branch='unknown', git_describe='unknown', dirty=None)
+    try:
+        def _git(*args):
+            return subprocess.check_output(['git', '-C', str(stage_src), *args],
+                                           stderr=subprocess.DEVNULL, text=True).strip()
+        info['git_commit'] = _git('rev-parse', 'HEAD')
+        info['git_short'] = _git('rev-parse', '--short', 'HEAD')
+        info['git_branch'] = _git('rev-parse', '--abbrev-ref', 'HEAD')
+        info['git_describe'] = _git('describe', '--tags', '--always')
+        info['dirty'] = bool(_git('status', '--porcelain', '--untracked-files=no'))
+    except Exception:
+        pass
+    if bank:
+        info['exam_bank'] = f"{bank.get('name', 'unknown')}@{bank.get('version', '?')}"
+    return info
 
 
 def select_tasks(bank: dict, *, suite: str = 'l2', task_ids: list[str] | None = None) -> list[dict]:
@@ -72,7 +102,14 @@ def select_tasks(bank: dict, *, suite: str = 'l2', task_ids: list[str] | None = 
     raise ValueError(f'Unknown suite: {suite!r}')
 
 
-def summarize_exam(batch_name: str, suite: str, repeats: int, trial_reports: list[dict]) -> tuple[dict, str]:
+def summarize_exam(
+    batch_name: str,
+    suite: str,
+    repeats: int,
+    trial_reports: list[dict],
+    *,
+    code_version: dict | None = None,
+) -> tuple[dict, str]:
     total = len(trial_reports)
     passed = sum(1 for r in trial_reports if r.get('passed'))
     hard_passed = sum(1 for r in trial_reports if r.get('hard_passed'))
@@ -104,6 +141,7 @@ def summarize_exam(batch_name: str, suite: str, repeats: int, trial_reports: lis
 
     summary = dict(
         batch=batch_name,
+        code_version=code_version or {},
         suite=suite,
         repeats=repeats,
         total_trials=total,
@@ -118,9 +156,13 @@ def summarize_exam(batch_name: str, suite: str, repeats: int, trial_reports: lis
         trials=trial_reports,
     )
 
+    cv = code_version or {}
+    ver_line = (f'- 代码版本：`{cv.get("git_describe", "unknown")}` '
+                f'(branch=`{cv.get("git_branch", "?")}`, commit=`{cv.get("git_short", "?")}`, dirty=`{cv.get("dirty")}`)')
     lines = [
         f'# SU17 Agent 自动考试成绩单（{batch_name}）',
         '',
+        ver_line,
         f'- 套件：`{suite.upper()}` × {repeats} 次（共 **{total}** 场实飞）',
         f'- 总通过率：**{passed}/{total} ({100.0 * summary["pass_rate"]:.1f}%)**（硬规则通过：{hard_passed}/{total}）',
         f'- 安全指标：正常降落 **{land_ok}/{total}** · 零碰撞 **{zero_col}/{total}**',
@@ -344,54 +386,89 @@ def run_single_trial(
     qwen_port: int,
     action_timeout: int,
     sitl_ready_timeout: int,
+    turn_timeout: int,
     context_tokens: int,
     allow_light_load: bool,
     do_render: bool,
     render_stride: int,
     do_judge: bool,
+    startup_retries: int = 1,
 ) -> dict:
     t0 = time.monotonic()
     tid = task['id']
-    trial_dir = root / 'runs' / f'su17-agent-exam-{batch_name}-{tid.lower()}-r{repeat}'
-    stage_private_run(stage_src, trial_dir)
-    inst = pick_free_px4_instance(px4_pool)
     sim_seconds = int(task.get('sim_seconds', 180))
-    manifest_path = trial_dir / 'scenes' / 'warehouse_rich.json'
-
-    sitl_cmd = ['bash', str(trial_dir / 'integrations' / 'run_5090_sitl.sh')]
-    if allow_light_load:
-        sitl_cmd.append('--allow-light-load')
-    sitl_cmd += ['--scene-manifest', str(manifest_path)]
-    for pr in task.get('presets', []):
-        sitl_cmd += ['--scene-preset', pr]
-    sitl_cmd += [str(trial_dir), str(gpu), str(inst), str(sim_seconds), '--move', '--record']
-
-    sitl_log = (trial_dir / 'sitl-launcher.log').open('w', encoding='utf-8')
-    print(f'[START] {tid} r{repeat} | gpu={gpu} inst={inst} presets={task.get("presets", [])} dir={trial_dir.name}', flush=True)
-    sitl_proc = subprocess.Popen(sitl_cmd, stdout=sitl_log, stderr=subprocess.STDOUT, start_new_session=True)
+    trial_dir = None
+    inst = None
     chat_err = None
-    try:
-        wait_sitl_ready(trial_dir, sitl_proc, timeout_s=sitl_ready_timeout)
-        drive_chat(trial_dir, qwen_port, task['turns'], action_timeout=action_timeout, context_tokens=context_tokens)
-    except Exception as exc:
-        chat_err = f'{type(exc).__name__}: {exc}'
-    finally:
-        # Always request clean landing per ISAAC_PX4.md (never kill SITL mid-air)
-        land_req = trial_dir / 'land.request'
-        if not land_req.exists():
-            try:
-                land_req.open('x').close()
-            except OSError:
-                pass
+
+    for attempt in range(startup_retries + 1):
+        suffix = '' if attempt == 0 else f'-try{attempt + 1}'
+        trial_dir = root / 'runs' / f'su17-agent-exam-{batch_name}-{tid.lower()}-r{repeat}{suffix}'
+        stage_private_run(stage_src, trial_dir)
+        inst = pick_free_px4_instance(px4_pool)
+        manifest_path = trial_dir / 'scenes' / 'warehouse_rich.json'
+
+        sitl_cmd = ['bash', str(trial_dir / 'integrations' / 'run_5090_sitl.sh')]
+        if allow_light_load:
+            sitl_cmd.append('--allow-light-load')
+        sitl_cmd += ['--scene-manifest', str(manifest_path)]
+        for pr in task.get('presets', []):
+            sitl_cmd += ['--scene-preset', pr]
+        sitl_cmd += [str(trial_dir), str(gpu), str(inst), str(sim_seconds), '--move', '--record']
+
+        sitl_log = (trial_dir / 'sitl-launcher.log').open('w', encoding='utf-8')
+        print(f'[START] {tid} r{repeat} (try {attempt + 1}) | gpu={gpu} inst={inst} presets={task.get("presets", [])} dir={trial_dir.name}', flush=True)
+        sitl_proc = subprocess.Popen(sitl_cmd, stdout=sitl_log, stderr=subprocess.STDOUT, start_new_session=True)
+        startup_failed = False
+        chat_err = None
         try:
-            sitl_proc.wait(timeout=300)
-        except subprocess.TimeoutExpired:
             try:
-                os.killpg(sitl_proc.pid, signal.SIGINT)
-            except OSError:
-                pass
-            sitl_proc.wait(timeout=30)
-        sitl_log.close()
+                wait_sitl_ready(trial_dir, sitl_proc, timeout_s=sitl_ready_timeout)
+            except Exception as exc:
+                startup_failed = True
+                chat_err = f'{type(exc).__name__}: {exc}'
+                raise
+            drive_chat(trial_dir, qwen_port, task['turns'], action_timeout=action_timeout,
+                       context_tokens=context_tokens, turn_timeout_s=float(turn_timeout))
+        except Exception as exc:
+            if chat_err is None:
+                chat_err = f'{type(exc).__name__}: {exc}'
+        finally:
+            if startup_failed:
+                # Crashed or timed out before airborne hold: clean entire process group (prevents orphaned px4)
+                try:
+                    os.killpg(sitl_proc.pid, signal.SIGTERM)
+                except OSError:
+                    pass
+                try:
+                    sitl_proc.wait(timeout=30)
+                except subprocess.TimeoutExpired:
+                    try:
+                        os.killpg(sitl_proc.pid, signal.SIGKILL)
+                    except OSError:
+                        pass
+                    sitl_proc.wait(timeout=10)
+            else:
+                # Always request clean landing per ISAAC_PX4.md (never kill SITL mid-air)
+                land_req = trial_dir / 'land.request'
+                if not land_req.exists():
+                    try:
+                        land_req.open('x').close()
+                    except OSError:
+                        pass
+                try:
+                    sitl_proc.wait(timeout=300)
+                except subprocess.TimeoutExpired:
+                    try:
+                        os.killpg(sitl_proc.pid, signal.SIGINT)
+                    except OSError:
+                        pass
+                    sitl_proc.wait(timeout=30)
+            sitl_log.close()
+
+        if not startup_failed or attempt >= startup_retries:
+            break
+        print(f'[RETRY] {tid} r{repeat} failed before ready ({chat_err}); retrying cleanly...', flush=True)
 
     # Grade trial
     gt_path = trial_dir / 'test' / 'scene-ground-truth.json'
@@ -483,6 +560,7 @@ def main():
     root: Path = cfg['root']
 
     bank = json.loads(args.bank.read_text(encoding='utf-8'))
+    code_version = read_code_version(args.stage_src, bank)
     tasks = select_tasks(bank, suite=args.suite, task_ids=args.tasks)
     jobs = [(task, rep) for rep in range(1, args.repeats + 1) for task in tasks]
     args.out_dir.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -546,6 +624,7 @@ def main():
                     qwen_port=qwen_port,
                     action_timeout=cfg['action_timeout'],
                     sitl_ready_timeout=cfg['sitl_ready_timeout'],
+                    turn_timeout=cfg['turn_timeout'],
                     context_tokens=args.context_tokens,
                     allow_light_load=(g == qwen_gpu),
                     do_render=args.render,
@@ -563,7 +642,7 @@ def main():
 
         # Keep deterministic order by (repeat, task_id)
         reports.sort(key=lambda r: (r.get('repeat', 1), r['task_id']))
-        summary, md = summarize_exam(args.batch, args.suite, args.repeats, reports)
+        summary, md = summarize_exam(args.batch, args.suite, args.repeats, reports, code_version=code_version)
         (args.out_dir / 'exam-summary.json').write_text(json.dumps(summary, ensure_ascii=False, indent=2), encoding='utf-8')
         (args.out_dir / 'exam-summary.md').write_text(md, encoding='utf-8')
         print('\n' + md, flush=True)
