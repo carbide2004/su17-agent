@@ -10,6 +10,7 @@ import time
 from typing import Callable, Protocol, TextIO
 from uuid import uuid4
 
+from .memory import SpatialMemory
 from .observation import Frame
 from .qwen import MAX_IMAGES, BadReply, QwenError
 from .tools import (MOTIONS, TOOL_NAMES, ActionReceipt, Body, BodyState, Rejected, ToolExecutor,
@@ -101,6 +102,7 @@ class Agent:
         # Roles are user, assistant and tool. A tool result may carry one 'image' with its 'frame_id'.
         self.messages: list[dict] = []
         self.frames: dict[str, Frame] = {}
+        self.memory = SpatialMemory()
         self.frame_number = 0
         self.last_action: tuple[str, ActionReceipt] | None = None
         self._turn: _Turn | None = None
@@ -280,6 +282,12 @@ class Agent:
         seconds = max(0, round(turn.deadline - asyncio.get_running_loop().time()))
         status = dict(mode=state.mode, heading_deg=compass(state.heading_deg) if state.heading_deg is not None else None,
                       position_ned_m=short(state.position_m), hold_confirmed=state.position_hold_confirmed)
+        facing = self.memory.facing_summary(state.heading_deg)
+        if facing:
+            status['facing'] = facing
+        scan = self.memory.scan_summary()
+        if scan:
+            status['scan'] = scan
         if unavailable:
             status['unavailable'] = unavailable
         if turn.cum_forward_m or turn.cum_up_m or turn.cum_yaw_deg:
@@ -368,6 +376,7 @@ class Agent:
             while turn.model_calls < self.limits.model_calls:
                 phase = 'body'
                 state = turn.state = await self._race(turn, self.body.state, self.limits.body_seconds)
+                self.memory.anchor(state.heading_deg, state.position_m)
                 if turn.start_position_m is None and state.position_m is not None:
                     turn.start_position_m = state.position_m
                 if turn.attempted_action and (not state.pose_valid or not state.action_authorized
@@ -450,6 +459,9 @@ class Agent:
                 turn.last_tool = name if result.get('status') == 'succeeded' else None
                 self._log(turn, 'tool_result', call_id=call_id, tool=name, result=result)
                 frame_id = result.get('frame_id')
+                if name in ('look', *MOTIONS) and frame_id:
+                    self.memory.record_capture(frame_id, result.get('heading_deg', state.heading_deg),
+                                               result.get('position_m', state.position_m))
                 zoom_key = ((frame_id, tuple(result['source_pixel_bounds']))
                             if name == 'zoom' and result.get('status') == 'succeeded'
                             and 'source_pixel_bounds' in result else None)
