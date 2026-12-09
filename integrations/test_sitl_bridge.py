@@ -563,12 +563,47 @@ class RangefinderTest(unittest.TestCase):
                 answer = dict(hit=True, distance=3., rigidBody='')
                 sensor = Rangefinder('/World/Iris/body', side, cast=lambda *args: calls.append(args) or answer)
                 self.assertAlmostEqual(sensor.measure((1., 2., 1.), attitude.as_quat()), 3., delta=.15)
-                self.assertEqual(len(calls), 1)
+                self.assertEqual(len(calls), len(sensor.origins_in_body))
+                self.assertGreaterEqual(len(calls), 9)
                 np.testing.assert_allclose(calls[0][0], (1., 2., 1.) + attitude.apply(ORIGIN_IN_BODY_M[side]))
                 np.testing.assert_allclose(calls[0][1], attitude.apply(AXIS_IN_BODY[side]))
                 for change in (dict(hit=False), dict(rigidBody='/World/Iris/body'), dict(distance=.0)):
                     answer = dict(hit=True, distance=3., rigidBody='') | change
                     self.assertTrue(math.isnan(sensor.measure((1., 2., 1.), attitude.as_quat())))
+
+    def test_footprint_catches_overhanging_beam_and_ignores_single_self_hit(self):
+        """Regression for base-v030 Q10: beam at x >= -3.00 must be caught even when drone hovers at x = -3.07."""
+        # Facing East (+X): body +X is world +X, body +Z is world +Z.
+        attitude = Rotation.from_euler('z', 0., degrees=True)
+        def cast_beam(origin, axis, max_dist):
+            # Overhead beam occupies x >= -3.00 at height z = 2.95 (0.87 m above up sensor at z = 2.085).
+            if origin[0] >= -3.00:
+                return dict(hit=True, distance=.87, rigidBody='/World/Su17EnrichedScene/Item_obs_overhead_beam')
+            return dict(hit=True, distance=6.84, rigidBody='/World/Ceiling')
+        up = Rangefinder('/World/Iris/body', 'up', cast=cast_beam)
+        reading = up.measure((-3.07, -5.05, 1.87), attitude.as_quat())
+        self.assertAlmostEqual(reading, .87, delta=.12)
+        self.assertFalse(vertical_clear('up', reading, 1., .5)[0])
+
+        # Single self-occluded ray (e.g. landing skid) must not blind valid perimeter rays,
+        # whereas any external obstacle inside RANGE_MIN_M must fail closed immediately.
+        ray_idx = {'n': 0}
+        def cast_partial_self(origin, axis, max_dist):
+            ray_idx['n'] += 1
+            if ray_idx['n'] == 2:
+                return dict(hit=True, distance=.04, rigidBody='/World/Iris/leg')
+            return dict(hit=True, distance=1.75, rigidBody='/World/Floor')
+        down = Rangefinder('/World/Iris/body', 'down', cast=cast_partial_self)
+        self.assertAlmostEqual(down.measure((0., 0., 1.85), attitude.as_quat()), 1.75, delta=.12)
+
+        ray_idx['n'] = 0
+        def cast_deadband_external(origin, axis, max_dist):
+            ray_idx['n'] += 1
+            if ray_idx['n'] == 5:
+                return dict(hit=True, distance=.05, rigidBody='/World/Obstacle')
+            return dict(hit=True, distance=5.0, rigidBody='/World/Ceiling')
+        up_close = Rangefinder('/World/Iris/body', 'up', cast=cast_deadband_external)
+        self.assertTrue(math.isnan(up_close.measure((0., 0., 1.85), attitude.as_quat())))
 
     def test_clearance_allows_for_tilt_and_margin(self):
         for side in ('up', 'down'):

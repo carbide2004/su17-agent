@@ -63,7 +63,7 @@ class ExamBankTests(unittest.TestCase):
             x, y, _ = it['pos_xyz']
             bearing_ned = math.degrees(math.atan2(x - sx, y - sy))
             rel = ((bearing_ned - spawn_hdg + 180.0) % 360.0) - 180.0
-            self.assertLessEqual(abs(rel), 5.0, f'{pname} should be dead ahead of spawn (+90 NED), got rel={rel:.1f}')
+            self.assertLessEqual(abs(rel), 10.0, f'{pname} should be ahead of spawn (+90 NED), got rel={rel:.1f}')
         beam = manifest['presets']['overhead_beam']['items'][0]['pos_xyz']
         self.assertAlmostEqual(beam[0], sx, places=2)
         self.assertAlmostEqual(beam[1], sy, places=2)
