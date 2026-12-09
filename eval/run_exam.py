@@ -635,11 +635,13 @@ def main():
     try:
         if args.qwen_port is None:
             qwen_run_dir = root / 'runs' / f'su17-agent-exam-{args.batch}-qwen'
+            if args.resume and qwen_run_dir.exists():
+                qwen_run_dir = root / 'runs' / f'su17-agent-exam-{args.batch}-qwen-{time.strftime("%H%M%S")}'
             stage_private_run(args.stage_src, qwen_run_dir)
             qlog = (qwen_run_dir / 'qwen-launcher.log').open('w', encoding='utf-8')
             qwen_proc = subprocess.Popen(
                 ['bash', str(qwen_run_dir / 'integrations' / 'serve_5090_qwen.sh'),
-                 '--cuda-graphs', str(cfg['model_run']), str(qwen_gpu), str(qwen_port),
+                 '--cuda-graphs', '--timeout', '10800', str(cfg['model_run']), str(qwen_gpu), str(qwen_port),
                  str(args.context_tokens), str(qwen_run_dir)],
                 stdout=qlog, stderr=subprocess.STDOUT, start_new_session=True,
             )

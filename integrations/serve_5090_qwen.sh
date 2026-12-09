@@ -3,8 +3,9 @@
 set -e -o pipefail
 execution=(--enforce-eager)
 affinity=()
+timeout_s=2700
 usage() {
-    printf 'Usage: %s [--cuda-graphs] [--cpu-list LIST] MODEL_RUN GPU PORT CONTEXT_TOKENS PRIVATE_AGENT_RUN\n' "$0" >&2
+    printf 'Usage: %s [--cuda-graphs] [--cpu-list LIST] [--timeout SECONDS] MODEL_RUN GPU PORT CONTEXT_TOKENS PRIVATE_AGENT_RUN\n' "$0" >&2
     exit 2
 }
 while [[ ${1:-} == --* ]]; do
@@ -13,6 +14,10 @@ while [[ ${1:-} == --* ]]; do
         --cpu-list)
             [[ ${2:-} =~ ^[0-9]+(-[0-9]+)?(,[0-9]+(-[0-9]+)?)*$ ]] || usage
             affinity=(taskset -c "$2")
+            shift 2 ;;
+        --timeout)
+            [[ ${2:-} =~ ^[0-9]+$ && ${2:-0} -ge 60 && ${2:-0} -le 28800 ]] || usage
+            timeout_s=$2
             shift 2 ;;
         *) usage ;;
     esac
@@ -98,7 +103,7 @@ assert float(a.sum().item()) == 496.0
 print('torch', torch.__version__, 'runtime CUDA', torch.version.cuda, 'cap', expected, 'basic CUDA operation passed', flush=True)
 PY
 set -o noclobber
-exec "${affinity[@]}" timeout --signal=INT --kill-after=15s 2700s "$run/venv/bin/vllm" serve "$model" \
+exec "${affinity[@]}" timeout --signal=INT --kill-after=15s "${timeout_s}s" "$run/venv/bin/vllm" serve "$model" \
     --served-model-name su17-qwen --host 127.0.0.1 --port "$port" \
     --tensor-parallel-size 1 "${execution[@]}" --gpu-memory-utilization "$fraction" \
     --max-model-len "$context" --max-num-seqs 1 "${backend_args[@]}" \
