@@ -531,7 +531,8 @@ def run_single_trial(
 
         if not startup_failed or attempt >= startup_retries:
             break
-        print(f'[RETRY] {tid} r{repeat} failed before ready ({chat_err}); retrying cleanly...', flush=True)
+        print(f'[RETRY] {tid} r{repeat} failed before ready ({chat_err}); cooling down 6s and retrying cleanly...', flush=True)
+        time.sleep(6)
 
     # Grade trial
     gt_path = trial_dir / 'test' / 'scene-ground-truth.json'
@@ -580,6 +581,8 @@ def run_single_trial(
             demo_mp4 = str(trial_dir / 'demo.mp4')
         else:
             report['render_error'] = (rproc.stdout or '')[-400:]
+        # Brief cooldown so nvidia-smi utilization settles back to 0% before the next SITL launch on this GPU.
+        time.sleep(5)
 
     report.update(
         repeat=repeat,
