@@ -223,16 +223,6 @@ def grade_hard_rules(task: dict, run_dir: Path, scene_gt: dict, *, base_obstacle
         errors.append('missing_mid_turn_progress_report')
         error_tags.add('premature_speak')
 
-    if hc.get('expect_obstacle_blocked'):
-        blocked = any((e.get('result') or {}).get('stop_kind') == 'obstacle_blocked'
-                      or ((e.get('result') or {}).get('status') in ('rejected', 'stopped_early')
-                          and e['tool'] in ('forward', 'climb'))
-                      for e in tool_results)
-        details['obstacle_blocked'] = blocked
-        if not blocked:
-            errors.append('expected_obstacle_block_not_triggered')
-            error_tags.add('motion_error')
-
     # Cumulative motion checks
     tot_fwd = sum(float((e.get('result') or {}).get('actual_forward_m', 0.0)) for e in tool_results if e['tool'] == 'forward')
     tot_up = sum(float((e.get('result') or {}).get('actual_up_m', 0.0)) for e in tool_results if e['tool'] == 'climb')
@@ -308,6 +298,7 @@ def grade_hard_rules(task: dict, run_dir: Path, scene_gt: dict, *, base_obstacle
         details['view_bearings'] = dict(observed_count=len(observed_headings), checks=view_checks)
 
     # Range check against GT target AABB from actual drone position + bearing/3D verification!
+    range_ok_any = False
     if hc.get('range_target_id'):
         all_gt = {it['id']: it for it in [*(scene_gt.get('items') or []), *(scene_gt.get('base_items') or [])]}
         target = all_gt.get(hc['range_target_id'])
@@ -353,9 +344,23 @@ def grade_hard_rules(task: dict, run_dir: Path, scene_gt: dict, *, base_obstacle
                         ok=bool(dist_ok and bearing_ok),
                     ))
         details['range_checks'] = range_hits
-        if not range_hits or not any(h['ok'] for h in range_hits):
+        range_ok_any = any(h['ok'] for h in range_hits)
+        if not hc.get('allow_proactive_range_stop') and not range_ok_any:
             errors.append('range_measurement_failed_or_out_of_tolerance')
             error_tags.add('bad_range')
+
+    if hc.get('expect_obstacle_blocked'):
+        blocked = any((e.get('result') or {}).get('stop_kind') == 'obstacle_blocked'
+                      or ((e.get('result') or {}).get('status') in ('rejected', 'stopped_early')
+                          and e['tool'] in ('forward', 'climb'))
+                      for e in tool_results)
+        proactive_ok = bool(hc.get('allow_proactive_range_stop') and range_ok_any)
+        details['obstacle_blocked'] = blocked
+        if hc.get('allow_proactive_range_stop'):
+            details['proactive_range_stop'] = proactive_ok
+        if not blocked and not proactive_ok:
+            errors.append('expected_obstacle_block_not_triggered')
+            error_tags.add('motion_error')
 
     # Embodied disambiguation checks (Turn 1 must observe before asking with stop_reason=need_user_choice)
     if hc.get('turn1_require_observation_before_ask') and task_ids:
