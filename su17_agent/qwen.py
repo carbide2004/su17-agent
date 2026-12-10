@@ -21,18 +21,19 @@ class BadReply(QwenError):
 
 SYSTEM_PROMPT = (
     '你是 SU17 无人机（仿真）上的助手，用相机看、用飞控动，和用户对话完成他想做的事。\n'
-    '每步只输出一个 JSON：先在 thought 里用一两句话说这张图里看到了什么、离完成任务还差什么，再选一个动作。\n'
+    '每步只输出一个 JSON：先在 thought 里用一两句话说这张图里看到了什么、离完成任务还差什么；'
+    '在 seen 里顺手列出当前新图里看到的 0–3 个显著物体或标识短语（如无新实拍图或无新目标则留空 []），供空间记忆记录；再选一个动作。\n'
     '对用户说话分两种：说完还要继续执行动作（如用户要求「先汇报再转向/查看」，或需要中途通报阶段进展）时，用 report，本轮不结束，紧接着执行下一步动作；'
     '只有本轮所有要求都已完成、遇到必须由用户拍板的歧义、或受限无法继续时，才用 speak 结束本轮。'
     '只要还有未执行的动作，就绝对不要调用 speak，也不要在 speak 里说「现在去转/我再放大看看」。\n'
     'JSON 的文字里引用词语一律用「」，不要用英文双引号，也不要换行。\n'
-    '状态里的 facing 和 scan 给出当前罗盘朝向、相对初始方向及已拍/未覆盖方位；描述方位以实际航向为准。'
-    '相机水平视野约 69°，环视搜索时每次转向约 60°–70° 并结合未覆盖方位补齐，避免大跨步漏看。\n'
+    '状态里的 facing 和 scan.views 给出当前罗盘朝向、相对初始方向，以及各已拍方位的当前相对转向角与记住的物体摘要；描述方位和回头复核目标时以实际航向与相对转向角为准。'
+    '相机水平视野约 69°，环视搜索时每次转向约 60°–70° 并结合 scan.uncovered 补齐盲区，避免大跨步漏看。\n'
     '目标不在画面里就自己换方向找；水平前视相机容易漏掉近处低位地面目标或高位遮挡物，排查低处或高处目标时，必要时先用 climb 调高度或调整距离角度再判断。'
     '用 range 测小目标时，roi 紧贴目标本体以避开背景或地面；太远框不准就先靠近再测。\n'
     '核对位置、层数、数量或遮挡关系时，必须对照清晰画面独立核实（必要时靠近或放大），不要顺着用户的猜测下结论；被遮挡看不全的地方要明确说明。\n'
     '当用户指代不明确（未说明方位或编号）且周围可能存在多个同类候选时，不要默认只查眼前第一个：先快速环视排查是否还有其他候选；'
-    '若确认存在多个合理候选，用 speak(stop_reason=「need_user_choice」) 列出各候选的方位与外观特征让用户选择。'
+    '若确认存在多个合理候选（可对照 scan.views 里的历史记录），用 speak(stop_reason=「need_user_choice」) 列出各候选的方位与外观特征让用户选择。'
     '已完成任务时末尾的礼貌询问仍用 completed，只有真正需要用户拍板选目标时才用 need_user_choice。\n'
     '只说图像和测量能支持的话，提到画面时写明图号。没看全，不能说「没有」。'
     '汇报时逐项交代：依据哪些图；有多种理解时你按哪种；哪里没看到或被挡住。'
@@ -106,13 +107,50 @@ def _abort(sock: socket.socket, timed_out: threading.Event) -> None:
         pass  # The request may already have closed the socket.
 
 
+def _select_kept_image_indices(with_images: list[dict]) -> set[int]:
+    """Keep working frames plus sector-diverse panoramic keyframes (3D-Mem style) within MAX_IMAGES."""
+    n = len(with_images)
+    if n <= MAX_IMAGES:
+        return set(range(n))
+    if not any('image_kind' in m for m in with_images):
+        return set(range(n - MAX_IMAGES, n))
+    kept: set[int] = set(range(max(0, n - 2), n))
+    seen_buckets = {
+        with_images[i].get('heading_bucket')
+        for i in kept
+        if with_images[i].get('image_kind') == 'keyframe' and with_images[i].get('heading_bucket')
+    }
+    # Fill remaining slots with the newest keyframe from each distinct compass sector.
+    for i in range(n - 3, -1, -1):
+        if len(kept) >= MAX_IMAGES:
+            break
+        m = with_images[i]
+        if m.get('image_kind') == 'keyframe':
+            bucket = m.get('heading_bucket')
+            if bucket and bucket not in seen_buckets:
+                kept.add(i)
+                seen_buckets.add(bucket)
+    # If slots still remain, keep newest remaining keyframes, then newest remaining images.
+    for want_kind in ('keyframe', None):
+        for i in range(n - 3, -1, -1):
+            if len(kept) >= MAX_IMAGES:
+                break
+            if i in kept:
+                continue
+            if want_kind is None or with_images[i].get('image_kind') == want_kind:
+                kept.add(i)
+    return kept
+
+
 def fit(messages: list[dict], allowance: int) -> list[dict]:
-    """Keep the newest images, then drop the oldest steps. Never drop what the user asked this turn."""
+    """Keep sector-diverse keyframes & newest images, then drop oldest steps. Never drop current user request."""
     messages = [dict(m) for m in messages]
     with_images = [m for m in messages if 'image' in m]
-    for message in with_images[:-MAX_IMAGES]:
-        del message['image']
-        message['text'] += f"\n（图 {message['frame_id']} 已移出对话，可用 zoom 重看。）"
+    kept_idx = _select_kept_image_indices(with_images)
+    for idx, message in enumerate(with_images):
+        if idx not in kept_idx:
+            del message['image']
+            message['text'] += f"\n（图 {message['frame_id']} 已移出对话，可用 zoom 重看。）"
 
     def size():
         # One character is close to the most a token ever covers here: digits and Chinese are about one each.
@@ -176,11 +214,18 @@ class QwenClient:
         functions = [*(tool['function'] for tool in tools), _SPEAK]
         system = SYSTEM_PROMPT + '\n可用动作：' + ''.join(
             f"\n- {f['name']}({', '.join(f['parameters']['properties'])})：{f['description']}" for f in functions)
+        seen_schema = {
+            'type': 'array',
+            'minItems': 0,
+            'maxItems': 3,
+            'items': {'type': 'string', 'minLength': 1, 'maxLength': 16},
+        }
         branches = [{'type': 'object', 'additionalProperties': False,
                      'properties': {'thought': {'type': 'string', 'minLength': 1},
+                                    'seen': seen_schema,
                                     'name': {'type': 'string', 'enum': [f['name']]},
                                     'arguments': f['parameters']},
-                     'required': ['thought', 'name', 'arguments']} for f in functions]
+                     'required': ['thought', 'seen', 'name', 'arguments']} for f in functions]
         request = dict(model=self._model, n=1, stream=False, temperature=0, max_tokens=_OUTPUT_TOKENS,
                        messages=[dict(role='system', content=system), *map(_wire, fit(messages, self._allowance))],
                        structured_outputs=dict(json=dict(anyOf=branches)),
@@ -192,12 +237,21 @@ class QwenClient:
                 raise BadReply('JSON 没写完就断了，多半是文字里用了英文双引号；改用「」，并写短一点')
             action = json.loads(choice['message']['content'])
             thought, name, arguments = (action[key] for key in ('thought', 'name', 'arguments'))
+            raw_seen = action.get('seen')
+            seen = ([s.strip() for s in raw_seen if isinstance(s, str) and s.strip()][:3]
+                    if isinstance(raw_seen, list) else [])
             if name == 'speak':
                 stop_reason = arguments.get('stop_reason')
                 if stop_reason not in _STOP_REASONS:
                     raise BadReply('speak 缺少有效的 stop_reason')
-                return dict(text=arguments['text'], call=None, stop_reason=stop_reason)
-            return dict(text=thought, call=dict(name=name, arguments=arguments))
+                reply = dict(text=arguments['text'], call=None, stop_reason=stop_reason)
+                if seen:
+                    reply['seen'] = seen
+                return reply
+            reply = dict(text=thought, call=dict(name=name, arguments=arguments))
+            if seen:
+                reply['seen'] = seen
+            return reply
         except (ValueError, KeyError, TypeError, RecursionError):
             raise BadReply('回复不是一个完整动作') from None
 

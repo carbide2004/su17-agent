@@ -10,7 +10,7 @@ import time
 from typing import Callable, Protocol, TextIO
 from uuid import uuid4
 
-from .memory import SpatialMemory
+from .memory import SpatialMemory, compass_label
 from .observation import Frame
 from .qwen import MAX_IMAGES, BadReply, QwenError
 from .tools import (MOTIONS, TOOL_NAMES, ActionReceipt, Body, BodyState, Rejected, ToolExecutor,
@@ -149,7 +149,7 @@ class Agent:
         with_images = [m for m in self.messages if 'image' in m][-MAX_IMAGES:]
         return {m['zoom_key'] for m in with_images if 'zoom_key' in m}
 
-    def _tell(self, text, *, frame_id=None, image=None, zoom_key=None):
+    def _tell(self, text, *, frame_id=None, image=None, zoom_key=None, image_kind=None, heading_bucket=None):
         """Add to what the model reads next: the result of its call, or a note on the latest message."""
         last = self.messages[-1]
         if 'call' in last:
@@ -160,6 +160,10 @@ class Agent:
             last['text'] += '\n' + text
         if image is not None:
             self.messages[-1].update(image=image, frame_id=frame_id)
+            if image_kind is not None:
+                self.messages[-1]['image_kind'] = image_kind
+            if heading_bucket is not None:
+                self.messages[-1]['heading_bucket'] = heading_bucket
         if zoom_key is not None:
             self.messages[-1]['zoom_key'] = zoom_key
 
@@ -285,7 +289,7 @@ class Agent:
         facing = self.memory.facing_summary(state.heading_deg)
         if facing:
             status['facing'] = facing
-        scan = self.memory.scan_summary()
+        scan = self.memory.scan_summary(state.heading_deg, state.position_m)
         if scan:
             status['scan'] = scan
         if unavailable:
@@ -417,6 +421,8 @@ class Agent:
                 turn.bad_replies = 0
                 self._check_live(turn)
                 self._log(turn, 'model_reply', call_id=call_id, reply=answer)
+                if answer.get('seen'):
+                    self.memory.record_seen(answer['seen'])
                 entry = dict(role='assistant', text=answer['text'])
                 if call is None and answer.get('stop_reason'):
                     entry['stop_reason'] = answer['stop_reason']
@@ -459,13 +465,28 @@ class Agent:
                 turn.last_tool = name if result.get('status') == 'succeeded' else None
                 self._log(turn, 'tool_result', call_id=call_id, tool=name, result=result)
                 frame_id = result.get('frame_id')
+                image_kind = None
+                heading_bucket = None
                 if name in ('look', *MOTIONS) and frame_id:
-                    self.memory.record_capture(frame_id, result.get('heading_deg', state.heading_deg),
-                                               result.get('position_m', state.position_m))
+                    cap_hdg = result.get('heading_deg', state.heading_deg)
+                    self.memory.record_capture(frame_id, cap_hdg, result.get('position_m', state.position_m))
+                    image_kind = 'keyframe'
+                    if cap_hdg is not None:
+                        heading_bucket = compass_label(cap_hdg)
+                elif name == 'zoom' and result.get('status') == 'succeeded':
+                    image_kind = 'zoom'
+                elif name == 'range' and result.get('status') == 'succeeded':
+                    self.memory.record_range(
+                        frame_id,
+                        result['range_m'],
+                        result.get('bearing_deg', 0.0),
+                        result.get('point_local_m'),
+                    )
                 zoom_key = ((frame_id, tuple(result['source_pixel_bounds']))
                             if name == 'zoom' and result.get('status') == 'succeeded'
                             and 'source_pixel_bounds' in result else None)
-                self._tell(_compact(self.executor.brief(result)), frame_id=frame_id, image=image, zoom_key=zoom_key)
+                self._tell(_compact(self.executor.brief(result)), frame_id=frame_id, image=image,
+                           zoom_key=zoom_key, image_kind=image_kind, heading_bucket=heading_bucket)
                 while len(self.frames) > KEPT_FRAMES:
                     del self.frames[next(iter(self.frames))]
             return self._done(turn, 'not_confirmed', '本轮操作次数已用完。', reason='budget')
