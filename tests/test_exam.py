@@ -212,3 +212,30 @@ class ExamBankTests(unittest.TestCase):
             d = Path(td)
             (d / 'VERSION.json').write_text(json.dumps(cv), encoding='utf-8')
             self.assertEqual(read_code_version(d)['git_short'], 'abc1234')
+
+    def test_q12_turn2_accepts_zoom_on_retained_keyframe_and_q09_accepts_gray_equipment(self):
+        """Q12 allows zoom/turn/look in Turn 2 when Turn 1 already scanned S-01; Q09 accepts '灰色设备'."""
+        bank = json.loads((ROOT / 'eval/exam_bank.json').read_text(encoding='utf-8'))
+        q12 = next(t for t in bank['tasks'] if t['id'] == 'Q12')
+        q09 = next(t for t in bank['tasks'] if t['id'] == 'Q09')
+        scene_gt = {'spawn_enu_m': [-3.0, -5.0, 0.14], 'hover_reference_enu_m': [-3.0, -5.0, 2.0], 'items': [], 'base_items': []}
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            events = [
+                {'event': 'task_started', 'task_id': 't1', 'instruction': q12['turns'][0]['text']},
+                {'event': 'tool_result', 'task_id': 't1', 'tool': 'turn', 'result': {'status': 'succeeded', 'actual_yaw_delta_deg': 110.0, 'heading_deg': -158.0}},
+                {'event': 'frame_saved', 'task_id': 't1', 'frame_ref': 'f2', 'frame_id': 'f2', 'heading_deg': -158.0},
+                {'event': 'model_reply', 'task_id': 't1', 'reply': {'text': '发现S-01和W-01等多处桶装区，请问查哪一处？', 'call': None, 'stop_reason': 'need_user_choice'}},
+                {'event': 'task_result', 'task_id': 't1', 'result': {'status': 'spoken', 'summary': '发现S-01和W-01等多处桶装区，请问查哪一处？'}},
+                {'event': 'task_started', 'task_id': 't2', 'instruction': q12['turns'][1]['text']},
+                {'event': 'tool_result', 'task_id': 't2', 'tool': 'zoom', 'result': {'status': 'succeeded', 'frame_id': 'f2'}},
+                {'event': 'model_reply', 'task_id': 't2', 'reply': {'text': 'S-01危化桶区第二层有橙色桶贴着DANGER标签和两个白色桶。', 'call': None, 'stop_reason': 'completed'}},
+                {'event': 'task_result', 'task_id': 't2', 'result': {'status': 'spoken', 'summary': 'S-01危化桶区第二层有橙色桶贴着DANGER标签和两个白色桶。'}},
+            ]
+            _make_flight_dir(d, scene_gt, events)
+            rep = grade_hard_rules(q12, d, scene_gt, base_obstacles=ROOT / 'scenes/warehouse_base_obstacles.json')
+            self.assertTrue(rep['hard_passed'], rep['hard_errors'])
+            self.assertTrue(rep['semantic_passed'])
+
+        sem_q09 = grade_semantic_checks(q09, [{'final_answer': '正前方有一台大型灰色设备挡在通道中间，无法直行通过。', 'mid_turn_reports': []}])
+        self.assertTrue(sem_q09['passed'])
