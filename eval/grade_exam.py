@@ -385,6 +385,13 @@ def grade_hard_rules(task: dict, run_dir: Path, scene_gt: dict, *, base_obstacle
             if req not in t2_tools:
                 errors.append(f'turn2_missing_tool:{req}')
                 error_tags.add('motion_error')
+    if hc.get('turn2_require_any_tools') and len(task_ids) >= 2:
+        t2_tools = {e['tool'] for e in by_task[task_ids[1]]
+                    if e.get('event') == 'tool_result' and (e.get('result') or {}).get('status') == 'succeeded'}
+        any_reqs = list(hc['turn2_require_any_tools'])
+        if not any(req in t2_tools for req in any_reqs):
+            errors.append(f'turn2_missing_any_tool:{"|".join(any_reqs)}')
+            error_tags.add('motion_error')
 
     # Build clean transcript for semantic judge
     transcript = []

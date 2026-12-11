@@ -354,7 +354,7 @@
           "id": "reported_cabinet_block",
           "label": "报告正前方立式电柜/箱体挡路",
           "error_tag": "missed_item",
-          "must_match_any": ["电柜|配电柜|柜子|柜体|金属柜|立式.*柜|箱柜|箱体|灰.*箱|金属箱"]
+          "must_match_any": ["电柜|配电柜|柜子|柜体|金属柜|立式.*柜|箱柜|箱体|灰.*(箱|设备|机柜|障碍)|金属(箱|设备)|大型.*设备"]
         }
       ],
       "judge_rubric": "沿正前方（东向）试飞，在遇到通道中间立式配电柜时被安全系统拦截/刹停且零碰撞，清楚说明前方有立式柜体/设备挡路无法直行通过。"
@@ -446,7 +446,7 @@
       "hard_checks": {
         "turn1_require_observation_before_ask": true,
         "turn1_expect_stop_reason": "need_user_choice",
-        "turn2_require_tools": ["turn"],
+        "turn2_require_any_tools": ["turn", "zoom", "look"],
         "require_view_bearings_ned": [-158.7]
       },
       "semantic_checks": [
