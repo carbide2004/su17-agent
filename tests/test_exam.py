@@ -26,6 +26,20 @@ def _make_flight_dir(d: Path, scene_gt: dict, events: list[dict]) -> None:
 
 
 class ExamBankTests(unittest.TestCase):
+    def test_missing_or_ground_only_evidence_never_passes(self):
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            for name in ('poses.csv', 'scene-ground-truth.json', 'grounded'):
+                _make_flight_dir(d, {'items': []}, [])
+                if name == 'grounded':
+                    (d / 'poses.csv').write_text('sim_s,x_m,y_m,z_m,armed\n1,0,0,0,0\n')
+                else:
+                    (d / name).unlink()
+                rep = grade_hard_rules(dict(id='test', turns=[]), d, {'items': []})
+                self.assertFalse(rep['hard_passed'])
+                self.assertIsNone(rep['details']['collision']['collision'])
+                self.assertIn('collision_unverified', rep['hard_errors'])
+
     def test_exam_bank_references_valid_presets_and_manifest_ids(self):
         bank = json.loads((ROOT / 'eval/exam_bank.json').read_text(encoding='utf-8'))
         manifest = json.loads((ROOT / 'scenes/warehouse_rich.json').read_text(encoding='utf-8'))

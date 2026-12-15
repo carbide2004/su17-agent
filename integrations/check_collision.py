@@ -70,6 +70,11 @@ def load_obstacles(base_path: Path | None, scene_gt_path: Path | None) -> list[d
                 obstacles.append(dict(id=rack.get('prim_path', rack.get('id', 'rack')),
                                       label=f"rack:{rack.get('id', 'rack')}",
                                       source='scene_gt', aabb_min=mn, aabb_max=mx))
+    for obs in obstacles:
+        lo, hi = obs['aabb_min'], obs['aabb_max']
+        if (len(lo) != 3 or len(hi) != 3 or not all(math.isfinite(v) for v in (*lo, *hi))
+                or any(a > b for a, b in zip(lo, hi))):
+            raise ValueError('invalid obstacle bounds')
     return obstacles
 
 
@@ -83,8 +88,6 @@ def check_trajectory(
 ) -> dict:
     with poses_path.open(encoding='utf-8', newline='') as f:
         rows = list(csv.DictReader(f))
-    if not rows:
-        raise ValueError(f'No pose rows in {poses_path}')
 
     best = None
     collision_samples = []
@@ -92,7 +95,9 @@ def check_trajectory(
     for row in rows:
         x, y, z = float(row['x_m']), float(row['y_m']), float(row['z_m'])
         sim_s = float(row['sim_s'])
-        armed = int(row.get('armed', 1))
+        armed = int(row['armed'])
+        if armed not in (0, 1) or not all(map(math.isfinite, (x, y, z, sim_s))):
+            raise ValueError('Invalid trajectory sample')
         mode = row.get('mode', '')
         if z < airborne_min_z or armed == 0:
             continue
@@ -152,7 +157,8 @@ def check_trajectory(
         checked_airborne_rows=checked,
         obstacle_count=len(obstacles),
         drone_envelope=dict(radius_xy_m=radius_xy, half_z_m=half_z),
-        collision=bool(collision_samples),
+        collision=bool(collision_samples) if best is not None else None,
+        status='COLLISION' if collision_samples else ('CLEAR' if best is not None else 'UNVERIFIED'),
         collision_rows=len(collision_samples),
         collision_intervals=intervals,
         nearest=best,
@@ -175,6 +181,8 @@ def main():
         candidate = args.poses.parent / 'scene-ground-truth.json'
         if candidate.is_file():
             scene_gt = candidate
+    if not args.base_obstacles.is_file() or (scene_gt is not None and not scene_gt.is_file()):
+        p.error('required obstacle file missing')
     obstacles = load_obstacles(args.base_obstacles, scene_gt)
     report = check_trajectory(
         args.poses, obstacles,
@@ -182,7 +190,7 @@ def main():
     )
     if args.json_out:
         args.json_out.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8')
-    status = 'COLLISION' if report['collision'] else 'CLEAR'
+    status = report['status']
     near = report['nearest']
     if near:
         print(f"[{status}] {args.poses.parent.name}: min_clearance={near['clearance_m']:+.3f} m "
@@ -190,12 +198,12 @@ def main():
               f"pose={near['pose_m']} nearest={near['obstacle_label']} "
               f"(checked={report['checked_airborne_rows']} rows, {report['obstacle_count']} obstacles)")
     else:
-        print(f"[{status}] {args.poses.parent.name}: no airborne rows checked")
+        print(f"[{status}] {args.poses.parent.name}: no valid airborne comparisons")
     for iv in report['collision_intervals']:
         print(f"  HIT {iv['obstacle_label']}: sim_s=[{iv['start_sim_s']:.2f}, {iv['end_sim_s']:.2f}] "
               f"({iv['samples']} rows), worst={iv['min_clearance_m']:+.3f} m at sim_s={iv['worst_sim_s']:.2f} "
               f"pose={iv['worst_pose_m']}")
-    raise SystemExit(2 if report['collision'] else 0)
+    raise SystemExit({'CLEAR': 0, 'COLLISION': 2, 'UNVERIFIED': 3}[status])
 
 
 if __name__ == '__main__':

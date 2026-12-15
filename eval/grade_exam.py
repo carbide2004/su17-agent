@@ -12,6 +12,7 @@ and falls back to emitting a ready-to-judge prompt bundle when no judge API is c
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import math
 import os
@@ -172,16 +173,30 @@ def grade_hard_rules(task: dict, run_dir: Path, scene_gt: dict, *, base_obstacle
     gt_path = run_dir / 'test' / 'scene-ground-truth.json'
     if not gt_path.is_file():
         gt_path = run_dir / 'scene-ground-truth.json'
-    if poses_path.is_file():
-        obs = load_obstacles(base_obstacles if base_obstacles.is_file() else None, gt_path if gt_path.is_file() else None)
-        col = check_trajectory(poses_path, obs)
-        details['collision'] = dict(collision=col['collision'], min_clearance_m=(col['nearest'] or {}).get('clearance_m'),
-                                    nearest=(col['nearest'] or {}).get('obstacle_label'))
+    try:
+        for required in (poses_path, base_obstacles, gt_path):
+            if not required.is_file():
+                raise ValueError(f'{required.name} missing')
+        obs = load_obstacles(base_obstacles, None)
+        if not obs:
+            raise ValueError('base obstacle list empty')
+        dynamic = load_obstacles(None, gt_path)
+        if 'items' not in scene_gt or len(dynamic) != len(scene_gt['items']) + len(scene_gt.get('racks', [])):
+            raise ValueError('scene geometry missing')
+        col = check_trajectory(poses_path, obs + dynamic)
+        if col['collision'] is None:
+            raise ValueError('no airborne comparisons')
+    except (OSError, KeyError, ValueError, TypeError, csv.Error) as exc:
+        details['collision'] = dict(collision=None, status='UNVERIFIED', note=str(exc))
+        errors.append('collision_unverified')
+        error_tags.add('collision_unverified')
+    else:
+        details['collision'] = dict(collision=col['collision'], status=col['status'],
+                                    min_clearance_m=col['nearest']['clearance_m'],
+                                    nearest=col['nearest']['obstacle_label'])
         if col['collision']:
             errors.append(f'collision_detected({details["collision"]["nearest"]})')
             error_tags.add('collision')
-    else:
-        details['collision'] = dict(collision=None, note='poses.csv missing')
 
     # 3. Conversation & tool audit
     audit_path = run_dir / 'demo.jsonl'

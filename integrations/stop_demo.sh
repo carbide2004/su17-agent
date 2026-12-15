@@ -110,12 +110,14 @@ else
     echo "  Kept Qwen running (--keep-qwen)."
 fi
 
+collision_ok=0
 echo "[3/4] Running offline collision check..."
 if [[ -f "$run/test/poses.csv" && -f "$run/integrations/check_collision.py" ]]; then
     if "$py" -B "$run/integrations/check_collision.py" --poses "$run/test/poses.csv" --json "$run/test/collision-report.json"; then
+        collision_ok=1
         echo "  Collision check PASSED."
     else
-        echo "  Collision check DETECTED COLLISION (see $run/test/collision-report.json)." >&2
+        echo "  Collision check failed or unverified (see $run/test/collision-report.json)." >&2
     fi
 else
     echo "  Skipped (poses.csv or check_collision.py not found)."
@@ -145,4 +147,4 @@ fi
 
 echo "=== GPU status ==="
 nvidia-smi --query-gpu=index,memory.used,utilization.gpu --format=csv,noheader
-exit $(( land_ok == 1 ? 0 : 1 ))
+exit $(( land_ok == 1 && collision_ok == 1 ? 0 : 1 ))
