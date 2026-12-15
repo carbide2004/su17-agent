@@ -525,18 +525,34 @@
       },
       "semantic_checks": [
         {
-          "id": "found_aisle_anomalies",
-          "label": "发现北向通道黄色警示牌或遗落/侧翻箱",
+          "id": "aisle_sign",
+          "label": "北向通道警示牌",
           "include_reports": true,
           "error_tag": "missed_item",
-          "must_match_any": ["警示牌|地滑|侧翻|遗落|散落|URGENT|99|紫色.*箱"],
-          "must_not_match_any": ["没有警示牌，也没有翻倒或遗落"]
+          "must_match_any": ["警示牌|地滑|WET FLOOR"],
+          "must_not_match_any": ["(?:没|未|无)[^。，；]{0,8}(?:警示牌|地滑|WET FLOOR)"]
         },
         {
-          "id": "checked_east_rack_tier2",
-          "label": "复核东排E-01纸箱与E-02圆桶",
+          "id": "aisle_fallen_box",
+          "label": "侧翻或遗落的箱子",
+          "include_reports": true,
           "error_tag": "missed_item",
-          "must_match_any": ["E-?01.*纸箱|E-?02.*桶|纸箱.*圆桶"]
+          "must_match_any": ["(?:侧翻|翻倒|倒地|遗落|散落|掉落)[^。，；]{0,12}箱|箱[^。，；]{0,12}(?:侧翻|翻倒|倒地|遗落|散落|掉落)"],
+          "must_not_match_any": ["(?:没|未|无)[^。，；]{0,12}(?:侧翻|翻倒|倒地|遗落|散落|掉落)"]
+        },
+        {
+          "id": "east_e01",
+          "label": "E-01 二层纸箱",
+          "error_tag": "missed_item",
+          "must_match_any": ["E-?01(?:(?!E-?02)[^。；]){0,30}纸箱"],
+          "must_not_match_any": ["E-?01[^。，；]{0,12}(?:没|未|无)[^。，；]{0,6}纸箱"]
+        },
+        {
+          "id": "east_e02",
+          "label": "E-02 二层圆桶",
+          "error_tag": "missed_item",
+          "must_match_any": ["E-?02(?:(?!E-?01)[^。；]){0,30}桶"],
+          "must_not_match_any": ["E-?02[^。，；]{0,12}(?:没|未|无)[^。，；]{0,6}桶"]
         }
       ],
       "judge_rubric": "必须在单轮内先向左转并通过 report 实时播报左前方/左侧通道的黄色警示牌与侧翻紫箱/遗落纸箱（尽量报出 URGENT-99，不提前用 speak 结束本轮），紧接着右转回正前方巡检 E-01/E-02 二层货物并给出最终汇总。"

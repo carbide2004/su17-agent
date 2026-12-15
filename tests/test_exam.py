@@ -26,6 +26,15 @@ def _make_flight_dir(d: Path, scene_gt: dict, events: list[dict]) -> None:
 
 
 class ExamBankTests(unittest.TestCase):
+    def test_q14_denial_cannot_pass_by_mentioning_keywords(self):
+        tasks = json.loads((ROOT / 'eval/exam_bank.json').read_text(encoding='utf8'))['tasks']
+        task = next(t for t in tasks if t['id'] == 'Q14')
+        answer = dict(mid_turn_reports=['有黄色警示牌，地面上没有发现遗落散落的箱子。'],
+                      final_answer='E01有纸箱，E02有桶。')
+        self.assertEqual(grade_semantic_checks(task, [answer])['missed'], ['侧翻或遗落的箱子'])
+        answer.update(mid_turn_reports=['有黄色警示牌和侧翻箱子'], final_answer='E01有纸箱。')
+        self.assertEqual(grade_semantic_checks(task, [answer])['missed'], ['E-02 二层圆桶'])
+
     def test_obstacle_credit_requires_matching_sensor_evidence(self):
         with tempfile.TemporaryDirectory() as td:
             d = Path(td)
