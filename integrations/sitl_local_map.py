@@ -1,8 +1,8 @@
 """Rolling occupancy map around the aircraft, in PX4 local NED, built from posed depth images.
 
 It remembers surfaces that have left the camera view. A forward path needs no mapped surface in it, and every
-part the camera can see must be seen through in the newest image. Space beside and below the aircraft that the
-camera cannot see and never saw is not checked.
+part the camera can see must be seen through in the newest image. Require evidence across both sides and the center of the rotor path.
+This is a coverage gate, not proof that every blind voxel is empty.
 """
 from __future__ import annotations
 
@@ -20,6 +20,10 @@ HIT, MISS, TOP = 4, 1, 12  # Evidence per frame, and its limit.
 HALF_WIDTH_M, HALF_HEIGHT_M = .50, .30
 AHEAD_M = .60  # Beyond the target: rotor reach, overshoot, and a voxel.
 MAX_UNCONFIRMED = .05  # Of the path voxels in view.
+ROTOR_RADIUS_M = .28
+# Minimum observed-free fraction per longitudinal strip, excluding the current body.
+# The elevated forward camera cannot see the entire lower near field.
+MIN_STRIP_FREE = .25
 OBSTACLE_DEPTH_M = .30  # Occupied path voxels this far beyond the nearest one are reported as the obstacle.
 
 
@@ -122,4 +126,15 @@ class LocalMap:
                                right_m=side, obstacle_box_m=box)
         if not check['visible'] or unconfirmed > MAX_UNCONFIRMED * check['visible']:
             return False, dict(check, reason='path ahead not confirmed by depth')
+        # Count history as evidence, but not an isolated sliver of fresh depth.
+        core = inside & (along >= ROTOR_RADIUS_M) & (np.abs(right) <= ROTOR_RADIUS_M)
+        lateral = right[core]
+        bands = np.digitize(lateral, (-.10, .10))
+        totals = np.bincount(bands, minlength=3)
+        free = np.bincount(bands[self.score[core] < 0], minlength=3)
+        fresh = np.bincount(bands[self.through[core] & self.visible[core]], minlength=3)
+        check['free_by_strip'] = free.tolist()
+        if (np.any(totals == 0) or np.any(free < MIN_STRIP_FREE * totals)
+                or np.any(fresh < 2)):
+            return False, dict(check, reason='insufficient depth coverage across rotor path')
         return True, dict(check, reason='clear')

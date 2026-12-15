@@ -650,6 +650,21 @@ class LocalMapTest(unittest.TestCase):
         self.assertFalse(clear)
         self.assertIn('not confirmed', check['reason'])
 
+    def test_sparse_or_one_sided_coverage_is_not_a_clear_corridor(self):
+        self.look()
+        inside, _, side = self.map.path(self.start, self.start, self.target)
+        self.map.visible[side < -.1] = False
+        self.map.score[side < -.1] = 0
+        self.assertFalse(self.check()[0])
+        self.map.visible.fill(False)
+        self.map.score.fill(0)
+        one = tuple(np.argwhere(inside)[0])
+        self.map.visible[one] = self.map.through[one] = True
+        self.map.score[one] = -1
+        clear, check = self.check()
+        self.assertFalse(clear)
+        self.assertEqual(check['unseen'], check['total'] - 1)
+
     def test_remembers_a_post_that_left_the_view(self):
         self.look(depth=self.post(1.3, -.35, 0.))
         self.look(.9, depth=self.post(1.3, -.35, .9))
