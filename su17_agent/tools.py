@@ -314,6 +314,17 @@ class ToolExecutor:
                 return dict(status='succeeded', frame_id=args['frame_id'], **geometry), image
             if frame is not next(reversed(session.frames.values())):
                 raise Rejected('旧图的距离不是现在的距离，只能测最新一张图。目标不在最新图里，先转向或重拍。')
+            current = await run(self.body.state)
+            capture = session.capture_state
+            receipt = session.last_action[1] if session.last_action else None
+            if (capture is None or not current.simulation or not current.pose_valid
+                    or frame.pose_epoch != current.pose_epoch or frame.stamp_ns > current.stamp_ns
+                    or (receipt and receipt.pose_epoch == current.pose_epoch and receipt.finished_ns >= frame.stamp_ns)
+                    or not valid_position(capture.position_m) or not valid_position(current.position_m)
+                    or math.dist(capture.position_m, current.position_m) > .10
+                    or not finite_number(capture.heading_deg) or not finite_number(current.heading_deg)
+                    or abs(angle(current.heading_deg - capture.heading_deg)) > 5.):
+                raise Rejected('当前位姿没有有效新图，请先 look 重拍再测距。')
             try:
                 return dict(measure(frame, args['roi']), status='succeeded', frame_id=args['frame_id']), None
             except MeasurementError as exc:
@@ -372,6 +383,7 @@ class ToolExecutor:
         emit('frame_saved', call_id=call_id, frame_ref=ref, frame_id=frame.id, stamp_ns=frame.stamp_ns,
              after_ns=after, after_action_id=action_id)
         session.frames[ref] = frame
+        session.capture_state = verify
         return dict(status='succeeded', frame_id=ref, heading_deg=verify.heading_deg, position_m=verify.position_m,
                     after_action_id=action_id, frame=frame.metadata()), frame.image_jpeg
 

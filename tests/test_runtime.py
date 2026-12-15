@@ -349,6 +349,21 @@ class TestAgent(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(r['reason'], 'motion_unverified')
         self.assertEqual(body.stops, 1)
 
+    async def test_failed_recapture_cannot_leave_a_live_range_after_turn(self):
+        body = FakeBody()
+
+        async def stale():
+            body.old_frame = True
+
+        body.on_turn = stale
+        model = ScriptedModel(call('look'), call('turn', yaw_delta_deg=90),
+                              call('range', frame_id='f1', roi=[.1, .1, .9, .9]), speech('done'))
+        agent = Agent(model, body)
+        await agent.run('inspect')
+        self.assertIn('请先 look', model.said(3))
+        self.assertNotIn('range_m', model.said(3))
+        self.assertFalse(agent.memory.landmarks)
+
     async def test_wrong_frame_time_is_rejected(self):
         body = FakeBody()
         body.old_frame = True

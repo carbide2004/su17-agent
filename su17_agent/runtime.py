@@ -104,6 +104,7 @@ class Agent:
         self.frames: dict[str, Frame] = {}
         self.memory = SpatialMemory()
         self.frame_number = 0
+        self.capture_state: BodyState | None = None
         self.last_action: tuple[str, ActionReceipt] | None = None
         self._turn: _Turn | None = None
         self._seq = 0
