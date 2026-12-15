@@ -438,6 +438,8 @@ class TestAgent(unittest.IsolatedAsyncioTestCase):
             call('look'),
             call('zoom', frame_id='f1', roi=[.1, .1, .5, .5]),
             call('zoom', frame_id='f1', roi=[.1, .1, .5, .5]),
+            call('zoom', frame_id='f1', roi=[.115, .1, .5, .5]),
+            call('zoom', frame_id='f1', roi=[.2, .2, .4, .4]),
             call('zoom', frame_id='f1', roi=[.5, .1, .9, .5]),
             speech('字太小看不清。'),
         )
@@ -445,7 +447,8 @@ class TestAgent(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result['status'], 'spoken')
         zoom_results = [json.loads(row)['result'] for row in audit.getvalue().splitlines()
                         if json.loads(row).get('event') == 'tool_result' and json.loads(row).get('tool') == 'zoom']
-        self.assertEqual([r['status'] for r in zoom_results], ['succeeded', 'rejected', 'succeeded'])
+        self.assertEqual([r['status'] for r in zoom_results],
+                         ['succeeded', 'rejected', 'rejected', 'succeeded', 'succeeded'])
         self.assertIn('重复 zoom', zoom_results[1]['reason'])
 
     async def test_not_settled_is_distinguished_from_obstacle_blocked_and_tracks_cumulative_motion(self):

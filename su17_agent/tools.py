@@ -205,6 +205,14 @@ def parse_call(call, allowed):
     return name, args
 
 
+def similar_crop(a, b):
+    """Ignore boundary jitter (IoU >= 90%), but allow a tighter crop or a different region."""
+    x, y, r, s = a
+    u, v, w, h = b
+    overlap = max(0, min(r, w) - max(x, u)) * max(0, min(s, h) - max(y, v))
+    return overlap >= .9 * ((r - x) * (s - y) + (w - u) * (h - v) - overlap)
+
+
 def obstacle_roi(frame, box):
     """Where a mapped obstacle box from the bridge falls in a frame; None if malformed or out of view."""
     if not (isinstance(box, list) and len(box) == 2 and all(valid_position(corner) for corner in box)
@@ -307,8 +315,8 @@ class ToolExecutor:
                     image, geometry = crop_jpeg(frame, args['roi'])
                 except ValueError as exc:
                     raise Rejected(str(exc)) from None
-                key = (args['frame_id'], tuple(geometry['source_pixel_bounds']))
-                if hasattr(session, 'active_zoom_keys') and key in session.active_zoom_keys():
+                if any(ref == args['frame_id'] and similar_crop(bounds, geometry['source_pixel_bounds'])
+                       for ref, bounds in session.active_zoom_keys()):
                     raise Rejected('这张图的这个区域刚放大过，画面已在当前对话中，重复 zoom 不会增加分辨率；'
                                    '请换更近或更正的角度重拍，或直接如实汇报看不清。')
                 return dict(status='succeeded', frame_id=args['frame_id'], **geometry), image
