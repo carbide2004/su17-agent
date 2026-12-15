@@ -126,6 +126,17 @@ class QwenClientTests(unittest.TestCase):
                 self.wire(http_response(body))
                 self.decide()
 
+    def test_fit_preserves_pending_choice_when_previous_evidence_is_pruned(self):
+        messages = [dict(role='user', text='量哪辆叉车\n[状态] stale', instruction=True),
+                    dict(role='assistant', text='inspect', call=LOOK),
+                    dict(role='tool', text='x' * 9000),
+                    dict(role='assistant', text='黄色还是红色？', stop_reason='need_user_choice'),
+                    dict(role='user', text='黄色那辆', instruction=True)]
+        kept = fit(messages, 8192)
+        self.assertEqual(len(kept), 1)
+        self.assertEqual(kept[0]['text'], '量哪辆叉车\n[上轮追问] 黄色还是红色？\n[用户回复] 黄色那辆')
+        self.assertEqual(messages[-1]['text'], '黄色那辆')
+
     def test_fit_drops_oldest_images_then_steps_but_keeps_the_request(self):
         messages = [dict(role='user', text='旧' * 900, instruction=True), dict(role='assistant', text='说完'),
                     dict(role='user', text='现在的任务', instruction=True)]

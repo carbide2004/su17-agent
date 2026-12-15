@@ -170,8 +170,14 @@ def fit(messages: list[dict], allowance: int) -> list[dict]:
     while size() > allowance:
         current = max(i for i, m in enumerate(messages) if m.get('instruction'))
         if current > 0:
-            # Drop the oldest turn, up to the next thing the user said.
-            del messages[:next(i for i, m in enumerate(messages) if i > 0 and m.get('instruction'))]
+            end = next(i for i, m in enumerate(messages) if i > 0 and m.get('instruction'))
+            reply = messages[end - 1]
+            if reply.get('stop_reason') == 'need_user_choice':
+                # Carry the unresolved dialogue across pruning, including chained choices.
+                request = messages[0]['text'].split('\n[状态]', 1)[0]
+                messages[end]['text'] = (f"{request}\n[上轮追问] {reply['text']}\n"
+                                         f"[用户回复] {messages[end]['text']}")
+            del messages[:end]
         elif len(messages) > 3:
             del messages[1:3]  # The oldest action of this turn and its result.
         elif 'image' in messages[-1]:
