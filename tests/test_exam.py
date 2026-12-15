@@ -49,6 +49,19 @@ class ExamBankTests(unittest.TestCase):
                 _make_flight_dir(d, gt, [dict(event='tool_result', tool='climb', result=result)])
                 self.assertEqual(grade_hard_rules(task, d, gt)['hard_passed'], ok)
 
+    def test_disarm_cannot_override_emergency_or_failed_pad_check(self):
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            gt = {'items': []}
+            _make_flight_dir(d, gt, [])
+            for abort, pad, expected in [(None, None, False), (None, False, False),
+                                         ('control lost', True, False), (None, True, True)]:
+                report = dict(land_exit=0, disarmed_at_end=True, abort_reason=abort,
+                              landing_check=None if pad is None else dict(clear=pad))
+                (d / 'report.json').write_text(json.dumps(report), encoding='utf8')
+                result = grade_hard_rules(dict(id='test', turns=[]), d, gt)
+                self.assertEqual(result['hard_passed'], expected)
+
     def test_missing_or_ground_only_evidence_never_passes(self):
         with tempfile.TemporaryDirectory() as td:
             d = Path(td)

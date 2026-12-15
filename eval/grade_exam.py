@@ -157,9 +157,15 @@ def grade_hard_rules(task: dict, run_dir: Path, scene_gt: dict, *, base_obstacle
     if report_path.is_file():
         rep = json.loads(report_path.read_text(encoding='utf-8'))
         disarmed_log = (not isaac_log.is_file()) or ('SITL_DISARMED' in isaac_log.read_text(encoding='utf-8', errors='replace'))
-        land_ok = rep.get('land_exit') == 0 and rep.get('disarmed_at_end') is True and disarmed_log
+        # Legacy reports predate pad sensing. An explicit missing/failed check
+        # on a new report, or an emergency disarm, is never a normal landing.
+        pad = rep.get('landing_check')
+        pad_ok = 'landing_check' not in rep or (isinstance(pad, dict) and pad.get('clear') is True)
+        land_ok = (rep.get('land_exit') == 0 and rep.get('disarmed_at_end') is True and disarmed_log
+                   and not rep.get('abort_reason') and pad_ok)
         details['landing'] = dict(land_exit=rep.get('land_exit'), disarmed_at_end=rep.get('disarmed_at_end'),
-                                  disarmed_log=disarmed_log, passed=land_ok)
+                                  disarmed_log=disarmed_log, passed=land_ok,
+                                  landing_check=pad, abort_reason=rep.get('abort_reason'))
     else:
         details['landing'] = dict(passed=False, reason='report.json missing')
     if not land_ok:

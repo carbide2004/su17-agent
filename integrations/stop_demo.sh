@@ -78,7 +78,7 @@ fi
 land_ok=0
 if [[ -f "$run/isaac.log" ]] && grep -q "SITL_DISARMED" "$run/isaac.log"; then
     grep "SITL_DISARMED" "$run/isaac.log" | tail -n 1
-    if [[ -f "$run/test/report.json" ]] && "$py" -c 'import json, sys; r=json.load(open(sys.argv[1])); sys.exit(0 if r.get("land_exit")==0 and r.get("disarmed_at_end") is True else 1)' "$run/test/report.json"; then
+    if [[ -f "$run/test/report.json" ]] && "$py" -c 'import json, sys; r=json.load(open(sys.argv[1])); sys.exit(0 if r.get("land_exit")==0 and r.get("disarmed_at_end") is True and not r.get("abort_reason") and (r.get("landing_check") or {}).get("clear") is True else 1)' "$run/test/report.json"; then
         land_ok=1
         echo "  Landing verified: land_exit=0, disarmed_at_end=true"
     fi
