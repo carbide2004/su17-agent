@@ -43,7 +43,7 @@ def add_hooks(legacy, bridge, motion_class):
          '    if args.scene_manifest is not None:\n'
          '        apply_scene_manifest(stage, args.scene_manifest, args.scene, output_dir=root, presets=args.scene_preset)\n'
          '    color = ColorCamera(stage, BODY, cleanup)\n'
-         '    ranges = {side: Rangefinder(BODY, side) for side in ("up", "down")} if bridge.move_enabled else {}\n'
+         '    ranges = {side: Rangefinder(BODY, side) for side in ("up", "down")}\n'
          '    demo = None\n')
     hook('    if args.translate:\n        from vio_sitl_motion import LocalPositionTest\n\n'
          '        motion_test = LocalPositionTest(cleanup, mavutil.mavlink, args.instance)\n',
@@ -71,7 +71,7 @@ def add_hooks(legacy, bridge, motion_class):
          '                               "unseen", "total"])\n'
          '    last_feedback_sample = None\n'
          '    ready_seen = False\n'
-         '    landing_reason = landing_step = None\n')
+         '    landing_reason = landing_step = landing_check = None\n')
     hook('    for i in range(limit+2):\n',
          '    for i in range(limit + LANDING_GRACE_S*HZ + 2):\n')
     hook('        imu_sample = latest()\n',
@@ -137,6 +137,32 @@ def add_hooks(legacy, bridge, motion_class):
                     landing_step = i
                     landing_reason = abort_reason or landing_reason
                     print(f"SITL_LANDING reason={landing_reason} sim_s={i/HZ:.3f} armed={link.armed}", flush=True)
+                if not abort_reason and land is None and link.armed:
+                    bridge.begin_landing_hold()
+                    motion_test.update(t, link._current_utime)
+                    if bridge.fault or not bridge.landing_pending:
+                        abort_reason = bridge.fault or "no authorized hold before landing"
+                        bridge.stop(abort_reason)
+                        break
+                    if not bridge.confirmed or bridge.mode != "airborne_hold":
+                        if i - landing_step >= 5*HZ:
+                            abort_reason = "landing hold timed out"
+                            bridge.stop(abort_reason)
+                            break
+                        if i % (HZ//OFFBOARD_HZ) == 0:
+                            position, yaw = bridge.setpoint()
+                            motion_test.send_setpoint(link._current_utime, position, yaw)
+                            setpoints.writerow([t, *(position if position is not None else ("", "", "")), yaw, bridge.mode])
+                        continue
+                    landing_check = ranges["down"].landing_check(
+                        vehicle.state.position, vehicle.state.attitude, -bridge.feedback.position[2])
+                    print(f"SITL_LANDING_CHECK sim_s={i/HZ:.3f} {landing_check}", flush=True)
+                    if not landing_check["clear"]:
+                        # Terminate the simulated trial as failed. Never command a blind
+                        # descent or silently substitute an unapproved lateral maneuver.
+                        abort_reason = "landing denied: " + landing_check["reason"]
+                        bridge.stop(abort_reason)
+                        break
                 bridge.stop(abort_reason)
                 if land is None and link.armed:
                     land = executor.submit(commander, "land")
@@ -187,7 +213,7 @@ def add_hooks(legacy, bridge, motion_class):
          '        abort_reason = "PX4 did not establish airborne hold"\n')
     hook('              "land_exit": land.result() if land and land.done() else None,\n',
          '              "land_exit": land.result() if land and land.done() else None,\n'
-         '              "landing_reason": landing_reason, "disarmed_at_end": not link.armed,\n')
+         '              "landing_reason": landing_reason, "landing_check": landing_check, "disarmed_at_end": not link.armed,\n')
     hook('sent < CAM_HZ * args.seconds * .8', 'sent < CAM_HZ * (i/HZ) * .8')
     hook(' armed={link.armed} z={xyz[2]:.3f}', ' armed={link.armed} mailbox={bridge.mode}')
 

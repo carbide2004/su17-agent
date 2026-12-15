@@ -59,6 +59,44 @@ class Rangefinder:
             cast = get_physx_scene_query_interface().raycast_closest
         self.cast = cast
 
+    def landing_check(self, position, attitude_xyzw, height_m):
+        """SITL only: compare the downward footprint with PX4 height above takeoff.
+
+        The final descent is not a climb command: the floor must be present at the
+        expected distance. Sample the surrounding pad as well as the rotor disc
+        to reserve room for drift during the handoff to PX4 land.
+        """
+        from scipy.spatial.transform import Rotation
+
+        if self.side != 'down' or not math.isfinite(height_m) or height_m < .25:
+            return dict(clear=False, reason='invalid landing height')
+        rotation = Rotation.from_quat(attitude_xyzw)
+        axis = tuple(map(float, rotation.apply(AXIS_IN_BODY['down'])))
+        if -axis[2] < .995:
+            return dict(clear=False, reason='not level for landing')
+        offsets = list(self.origins_in_body)
+        for radius, count in ((.60, 24), (.90, 36)):
+            for i in range(count):
+                theta = 2 * math.pi * i / count
+                offsets.append((radius * math.cos(theta), radius * math.sin(theta), ORIGIN_IN_BODY_M['down'][2]))
+        heights = []
+        for offset in offsets:
+            delta = rotation.apply(offset)
+            origin = tuple(map(float, np.asarray(position) + delta))
+            hit = self.cast(origin, axis, RANGE_MAX_M)
+            if not hit['hit'] or str(hit.get('rigidBody', '')).startswith(self.aircraft):
+                return dict(clear=False, reason='incomplete landing footprint')
+            distance = float(hit['distance'])
+            if not math.isfinite(distance) or not RANGE_MIN_M <= distance <= RANGE_MAX_M:
+                return dict(clear=False, reason='invalid downward range')
+            heights.append(-axis[2] * distance - float(delta[2]))
+        # Common sensor bias and estimator drift affect absolute height; a step
+        # across the footprint remains detectable independently of that bias.
+        nearest, farthest = min(heights), max(heights)
+        clear = (farthest - nearest <= .10 and nearest >= height_m - .15 and farthest <= height_m + .20)
+        return dict(clear=clear, reason='clear' if clear else 'uneven or elevated landing surface',
+                    height_m=height_m, nearest_m=nearest, farthest_m=farthest, rays=len(heights))
+
     def measure(self, position, attitude_xyzw):
         """Cast the rotor-footprint ray array along the body vertical axis and return nearest distance, or NaN."""
         from scipy.spatial.transform import Rotation

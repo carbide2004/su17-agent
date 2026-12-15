@@ -182,6 +182,7 @@ class SitlMailbox:
         self.last_tick_wall_ns = monotonic_ns()
         self.motion = self.interrupted_motion = self.motion_error = None
         self.stop_latched = False
+        self.landing_pending = False
         self.depth_pending = self.range_pending = self.depth_stamp = self.mapped_stamp = None
         self.local_map = LocalMap()
         self.depth_clear = False
@@ -264,8 +265,19 @@ class SitlMailbox:
         self.depth_pending = self.range_pending = None
         self.reset_settle()
 
+    def begin_landing_hold(self):
+        """Own the mailbox until shutdown. Brake through the normal confirmed stop path."""
+        if self.landing_pending or not self.ready or not self.action_authorized:
+            return
+        self.landing_pending = True
+        self._accept(dict(id=uuid4().hex, op='stop'))
+
     def poll(self):
-        req = read_request(self.root / 'request.json')
+        if self.landing_pending:
+            return
+        self._accept(read_request(self.root / 'request.json'))
+
+    def _accept(self, req):
         if req is None or req['id'] in self.seen_ids:
             return
         operation = req.get('op')

@@ -81,6 +81,14 @@ python -B integrations/drive_sitl.py "$run/mailbox" look climb:0.4 climb:-0.4 fo
 - **帧与坐标**：`capture` 返回同帧 RGB-D（行优先 float32，光学 Z 轴，无效为 NaN）与 Basalt 位姿，使用固定安装外参和启动对齐转换到 PX4 NED，不取仿真机体真值。
 - 每次前进和升降检查均记录在 `test/clearance-checks.csv`。完整阈值见 [hyperparameters.md](../docs/hyperparameters.md)。
 
+### 正常降落与故障收尾
+
+收到 land.request 或达到时间预算时，桥接先锁住新请求并通过 stop 确认悬停，再用模拟下视传感器检查降落区。
+原有 13 条射线外，降落额外采样半径 0.60 / 0.90 m 的两圈，检查覆盖、高差及与 PX4 起飞基准的高度一致性。
+检查结果写入 SITL_LANDING_CHECK 和 report.json 的 landing_check。缺测、地面起伏或悬停超时会终止本次仿真并判失败，
+不会自动横移找落点。已有飞控故障的紧急处置独立于正常收尾，不能记为正常降落。
+这是静态仓库的仿真保护，离线轨迹碰撞检查仍须独立通过。
+
 ## 5. 桥接 CPU 测试
 
 ```sh

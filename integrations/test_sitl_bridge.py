@@ -247,6 +247,21 @@ class MotionTest(BridgeFixture, unittest.TestCase):
         self.bridge.observe_depth(stamp, np.full((72, 128), value, dtype='<f4'),
                                   dict(fx=93., fy=93., cx=63.5, cy=35.5), body_from_camera)
 
+    def test_landing_interrupts_translation_and_locks_out_later_commands(self):
+        self.clear_ahead = True
+        self.move(.3)
+        self.advance(3)
+        self.assertEqual(self.bridge.mode, 'moving')
+        self.bridge.begin_landing_hold()
+        self.assertFalse(self.bridge.confirmed)
+        self.assertEqual(self.bridge.mode, 'stopping')
+        self.move(.2)
+        self.advance(20)
+        self.assertEqual(self.bridge.mode, 'airborne_hold')
+        self.assertTrue(self.bridge.confirmed)
+        self.assertTrue(self.bridge.landing_pending)
+        self.assertEqual(self.last_setpoint[0], self.xyz)
+
     def test_rejects_anything_but_forward(self):
         for fields in (dict(front_m=-.2), dict(front_m=.01), dict(front_m=.2, up_m=.2), dict(front_m=.2, right_m=.2)):
             with self.subTest(fields=fields):
@@ -555,6 +570,20 @@ class ClimbTest(BridgeFixture, unittest.TestCase):
 
 
 class RangefinderTest(unittest.TestCase):
+    def test_landing_needs_a_level_floor_across_the_pad_at_takeoff_datum(self):
+        def check(surface):
+            def cast(origin, axis, limit):
+                z = surface(*origin[:2])
+                return dict(hit=z is not None, distance=origin[2] - (z or 0.))
+            sensor = Rangefinder('/World/Iris/body', 'down', cast=cast)
+            return sensor.landing_check((0., 0., 1.9), (0., 0., 0., 1.), 1.85)
+
+        self.assertTrue(check(lambda x, y: 0.)['clear'])
+        self.assertFalse(check(lambda x, y: .5)['clear'])
+        self.assertFalse(check(lambda x, y: None if x > .3 else 0.)['clear'])
+        # Q08: the top of the cart is 0.3774 m above the warehouse floor.
+        self.assertFalse(check(lambda x, y: .3774 if x < -.15 and y > .10 else 0.)['clear'])
+
     def test_beam_follows_the_tilted_body_and_ignores_the_aircraft(self):
         attitude = Rotation.from_euler('xyz', [5., -4., 70.], degrees=True)
         for side in ('up', 'down'):
