@@ -118,7 +118,7 @@ def _abort(sock: socket.socket, timed_out: threading.Event) -> None:
         pass  # The request may already have closed the socket.
 
 
-def _select_kept_image_indices(with_images: list[dict]) -> set[int]:
+def select_kept_image_indices(with_images: list[dict]) -> set[int]:
     """Keep working frames plus sector-diverse panoramic keyframes (3D-Mem style) within MAX_IMAGES."""
     n = len(with_images)
     if n <= MAX_IMAGES:
@@ -157,7 +157,7 @@ def fit(messages: list[dict], allowance: int) -> list[dict]:
     """Keep sector-diverse keyframes & newest images, then drop oldest steps. Never drop current user request."""
     messages = [dict(m) for m in messages]
     with_images = [m for m in messages if 'image' in m]
-    kept_idx = _select_kept_image_indices(with_images)
+    kept_idx = select_kept_image_indices(with_images)
     for idx, message in enumerate(with_images):
         if idx not in kept_idx:
             del message['image']

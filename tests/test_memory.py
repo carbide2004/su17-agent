@@ -102,6 +102,22 @@ class SpatialMemoryTests(unittest.TestCase):
         self.assertNotIn('z1', kept_ids)
         self.assertNotIn('z2', kept_ids)
 
+    def test_panorama_keeps_source_frame_across_cache_eviction(self):
+        agent = Agent(ScriptedModel(), FakeBody())
+        agent.messages.append(dict(role='user', instruction=True, text='scan'))
+        for i in range(16):
+            ref = f'f{i}'
+            agent.frames[ref] = object()
+            agent.messages.append(dict(role='tool', text=ref, image=JPEG, frame_id=ref,
+                                       image_kind='keyframe', heading_bucket='东' if i else '北'))
+            agent._trim_frames()
+        self.assertEqual(len(agent.frames), 12)
+        self.assertIn('f0', agent.frames)
+        self.assertNotIn('f1', agent.frames)
+        kept = fit(agent.messages, 100_000)
+        self.assertTrue(all(m['frame_id'] in agent.frames for m in kept if 'image' in m))
+        self.assertIn('已过期', kept[2]['text'])
+
     def test_qwen_client_parses_optional_seen_field(self):
         client = QwenClient('http://localhost:8000/v1', 'local-qwen')
         content = json.dumps({

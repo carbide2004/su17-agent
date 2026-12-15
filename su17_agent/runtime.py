@@ -12,7 +12,7 @@ from uuid import uuid4
 
 from .memory import SpatialMemory, compass_label
 from .observation import Frame
-from .qwen import MAX_IMAGES, BadReply, QwenError
+from .qwen import BadReply, QwenError, select_kept_image_indices
 from .tools import (MOTIONS, TOOL_NAMES, ActionReceipt, Body, BodyState, Rejected, ToolExecutor,
                     UnverifiedMotion, compass, confirmed_receipt, parse_call, schemas)
 
@@ -147,8 +147,23 @@ class Agent:
 
     def active_zoom_keys(self):
         """Exact (frame_id, source_pixel_bounds) crops currently still visible in the image window."""
-        with_images = [m for m in self.messages if 'image' in m][-MAX_IMAGES:]
-        return {m['zoom_key'] for m in with_images if 'zoom_key' in m}
+        return {m['zoom_key'] for m in self._active_images() if 'zoom_key' in m}
+
+    def _active_images(self):
+        images = [m for m in self.messages if 'image' in m]
+        return [images[i] for i in select_kept_image_indices(images)]
+
+    def _trim_frames(self):
+        if len(self.frames) <= KEPT_FRAMES:
+            return
+        pinned = {m['frame_id'] for m in self._active_images()}
+        while len(self.frames) > KEPT_FRAMES:
+            expired = next(ref for ref in self.frames if ref not in pinned)
+            del self.frames[expired]
+            for msg in self.messages:
+                if msg.get('frame_id') == expired and 'image' in msg:
+                    del msg['image']
+                    msg['text'] += f'\n（图 {expired} 已过期，需要重新拍摄。）'
 
     def _tell(self, text, *, frame_id=None, image=None, zoom_key=None, image_kind=None, heading_bucket=None):
         """Add to what the model reads next: the result of its call, or a note on the latest message."""
@@ -488,8 +503,7 @@ class Agent:
                             and 'source_pixel_bounds' in result else None)
                 self._tell(_compact(self.executor.brief(result)), frame_id=frame_id, image=image,
                            zoom_key=zoom_key, image_kind=image_kind, heading_bucket=heading_bucket)
-                while len(self.frames) > KEPT_FRAMES:
-                    del self.frames[next(iter(self.frames))]
+                self._trim_frames()
             return self._done(turn, 'not_confirmed', '本轮操作次数已用完。', reason='budget')
         except _Stop:
             return self._done(turn, 'cancelled', '本轮已取消。', reason='user_stop', stop=await self._verified_stop(turn))
