@@ -101,6 +101,7 @@ class SpatialLandmark:
     point_local_m: tuple[float, float, float] | None = None
     range_m: float | None = None
     source: str = 'vlm'
+    roi: tuple[float, ...] | None = None
 
 
 class SpatialMemory:
@@ -165,6 +166,7 @@ class SpatialMemory:
         point_local_m: tuple[float, float, float] | None = None,
         range_m: float | None = None,
         source: str = 'detector',
+        roi: tuple[float, ...] | None = None,
     ) -> None:
         """Store a semantic/3D landmark from VLM notes, depth range, or an optional external detector."""
         cleaned = _clean_notes([label])
@@ -180,9 +182,10 @@ class SpatialMemory:
             position_m=pos,
             point_local_m=pt,
             range_m=round(float(range_m), 2) if range_m is not None else None,
-            source=source,
+            source=source, roi=roi,
         )
-        self.landmarks = [x for x in self.landmarks if not (x.frame_id == frame_id and x.label == lbl and x.source == source)]
+        self.landmarks = [x for x in self.landmarks
+                          if (x.frame_id, x.label, x.source, x.roi) != (frame_id, lbl, source, roi)]
         self.landmarks.append(lm)
         if len(self.landmarks) > MAX_LANDMARKS:
             self.landmarks = self.landmarks[-MAX_LANDMARKS:]
@@ -212,6 +215,7 @@ class SpatialMemory:
         bearing_deg: float = 0.0,
         point_local_m: list[float] | tuple[float, float, float] | None = None,
         label: str | None = None,
+        roi: list[float] | None = None,
     ) -> None:
         """Attach a verified 3D depth measurement to the corresponding frame's landmark record."""
         idx = self._find_frame_index(frame_id or self.latest_frame_id)
@@ -219,7 +223,7 @@ class SpatialMemory:
             return
         frame = self.frames[idx]
         ray_heading = compass(frame.heading_deg + float(bearing_deg))
-        tag = label or (frame.notes[0] if frame.notes else f'测距点@{frame.frame_id}')
+        tag = label or '匿名测距点'
         pt = tuple(point_local_m) if isinstance(point_local_m, (list, tuple)) and len(point_local_m) == 3 else None
         self.record_landmark(
             tag,
@@ -228,7 +232,7 @@ class SpatialMemory:
             position_m=frame.position_m,
             point_local_m=pt,
             range_m=range_m,
-            source='range',
+            source='range', roi=tuple(roi) if roi is not None else None,
         )
 
     def facing_summary(self, heading_deg: float | None) -> str | None:
@@ -253,57 +257,40 @@ class SpatialMemory:
             return None
         uncovered = [label for label, _ in COMPASS_OCTANTS if label not in self._covered]
 
-        # Sector-deduplicated Memory Snapshots (latest representative frame per compass octant,
-        # preserving notes from earlier frames in the same sector if the newest frame has none).
-        by_sector: dict[str, ObservedFrame] = {}
-        sector_notes: dict[str, list[str]] = {}
-        for f in self.frames:
-            by_sector[f.compass] = f
-            if f.notes:
-                lst = sector_notes.setdefault(f.compass, [])
-                for n in f.notes:
-                    if n not in lst:
-                        lst.append(n)
-
-        # Map latest 3D/range landmark per frame_id for live Global-to-Ego distance/bearing projection.
-        range_by_frame: dict[str, SpatialLandmark] = {}
-        for lm in self.landmarks:
-            if lm.source in ('range', 'detector') and (lm.point_local_m is not None or lm.range_m is not None):
-                range_by_frame[lm.frame_id] = lm
-
-        views: list[str] = []
+        # Keep the observation direction independent of individual measurement rays.
+        by_sector = {f.compass: f for f in self.frames}
+        views = []
         for f in by_sector.values():
-            target_hdg = f.heading_deg
-            dist_note = ''
-            lm = range_by_frame.get(f.frame_id)
-            if lm is not None:
-                if lm.point_local_m is not None and current_position_m is not None:
-                    dn = lm.point_local_m[0] - current_position_m[0]
-                    de = lm.point_local_m[1] - current_position_m[1]
-                    dd = lm.point_local_m[2] - current_position_m[2]
-                    if math.hypot(dn, de) >= 0.25:
-                        target_hdg = compass(math.degrees(math.atan2(de, dn)))
-                    dist_note = f'~{math.sqrt(dn * dn + de * de + dd * dd):.1f}m'
-                elif lm.range_m is not None:
-                    target_hdg = lm.heading_deg
-                    dist_note = f'~{lm.range_m:.1f}m'
+            cue = _ego_turn_cue(f.heading_deg, current_heading_deg)
+            view = f'{f.frame_id}[{f.compass}{f.heading_deg:.0f}°' + (f',{cue}' if cue else '') + ']'
+            if f.notes:
+                view += ':' + '/'.join(f.notes)
+            views.append(view)
 
-            ego_cue = _ego_turn_cue(target_hdg, current_heading_deg)
-            head_part = f'{f.frame_id}[{f.compass}{f.heading_deg:.0f}°'
-            if ego_cue:
-                head_part += f',{ego_cue}'
-            if dist_note:
-                head_part += f',{dist_note}'
-            head_part += ']'
-            notes = list(f.notes) or sector_notes.get(f.compass, [])[:MAX_NOTES_PER_FRAME]
-            if notes:
-                head_part += ':' + '/'.join(notes[:MAX_NOTES_PER_FRAME])
-            views.append(head_part)
+        points = []
+        for lm in self.landmarks:
+            if lm.source not in ('range', 'detector'):
+                continue
+            point = dict(frame_id=lm.frame_id, label=lm.label)
+            if lm.roi is not None:
+                point['roi'] = list(lm.roi)
+            if lm.point_local_m is not None and current_position_m is not None:
+                dn, de, dd = (v - c for v, c in zip(lm.point_local_m, current_position_m))
+                point['distance_m'] = round(math.hypot(dn, de, dd), 2)
+                if math.hypot(dn, de) >= .25:
+                    point['turn'] = _ego_turn_cue(compass(math.degrees(math.atan2(de, dn))), current_heading_deg)
+            elif lm.range_m is not None:
+                point['original_range_m'] = lm.range_m
+            else:
+                continue
+            points.append(point)
 
         summary = dict(
             covered=f'{len(self._covered)}/{len(COMPASS_OCTANTS)}',
             views=views,
         )
+        if points:
+            summary['points'] = points[-8:]
         if uncovered:
             summary['uncovered'] = uncovered
         return summary

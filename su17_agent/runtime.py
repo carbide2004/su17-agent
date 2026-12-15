@@ -422,8 +422,8 @@ class Agent:
                 turn.bad_replies = 0
                 self._check_live(turn)
                 self._log(turn, 'model_reply', call_id=call_id, reply=answer)
-                if answer.get('seen'):
-                    self.memory.record_seen(answer['seen'])
+                if answer.get('seen') and message.get('image'):
+                    self.memory.record_seen(answer['seen'], message['frame_id'])
                 entry = dict(role='assistant', text=answer['text'])
                 if call is None and answer.get('stop_reason'):
                     entry['stop_reason'] = answer['stop_reason']
@@ -481,7 +481,7 @@ class Agent:
                         frame_id,
                         result['range_m'],
                         result.get('bearing_deg', 0.0),
-                        result.get('point_local_m'),
+                        result.get('point_local_m'), roi=args['roi'],
                     )
                 zoom_key = ((frame_id, tuple(result['source_pixel_bounds']))
                             if name == 'zoom' and result.get('status') == 'succeeded'

@@ -61,8 +61,22 @@ class SpatialMemoryTests(unittest.TestCase):
         # f1's 3D point at (0, 7, -1.85) is now 5.0 m away at East (90 deg) -> 左转90°!
         scan = mem.scan_summary(current_heading_deg=180.0, current_position_m=(0.0, 2.0, -1.85))
         joined = ' | '.join(scan['views'])
-        self.assertIn('f1[东90°,左转90°,~5.0m]:黄色叉车/货架A', joined)
-        self.assertIn('f2[南180°,正前,~4.2m]:橙色桶', joined)
+        self.assertIn('f1[东90°,左转90°]:黄色叉车/货架A', joined)
+        self.assertIn('f2[南180°,正前]:橙色桶', joined)
+        self.assertEqual(scan['points'][0]['distance_m'], 5.)
+        self.assertEqual(scan['points'][0]['turn'], '左转90°')
+        self.assertEqual(scan['points'][1]['label'], '灭火器')
+        self.assertEqual(scan['points'][1]['original_range_m'], 4.2)
+
+    def test_two_anonymous_rois_do_not_inherit_first_seen_object(self):
+        mem = SpatialMemory()
+        mem.record_capture('f1', 0.)
+        mem.record_seen(['推车', '圆桶'])
+        for x in (.1, .6):
+            mem.record_range('f1', 2 + x, roi=[x, .2, x + .1, .3])
+        points = mem.scan_summary(0.)['points']
+        self.assertEqual([p['roi'][0] for p in points], [.1, .6])
+        self.assertEqual({p['label'] for p in points}, {'匿名测距点'})
 
     def test_keyframe_preserving_fit_protects_panoramic_snapshots_from_zoom_flood(self):
         messages = [dict(role='user', text='任务', instruction=True)]
