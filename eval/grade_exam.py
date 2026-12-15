@@ -365,10 +365,22 @@ def grade_hard_rules(task: dict, run_dir: Path, scene_gt: dict, *, base_obstacle
             error_tags.add('bad_range')
 
     if hc.get('expect_obstacle_blocked'):
-        blocked = any((e.get('result') or {}).get('stop_kind') == 'obstacle_blocked'
-                      or ((e.get('result') or {}).get('status') in ('rejected', 'stopped_early')
-                          and e['tool'] in ('forward', 'climb'))
-                      for e in tool_results)
+        expected = hc.get('obstacle_sensor', 'depth')
+        blocked = False
+        for event in tool_results:
+            result = event.get('result') or {}
+            check = result.get('depth_check') or {}
+            if (result.get('status') not in ('rejected', 'stopped_early')
+                    or result.get('stop_kind') != 'obstacle_blocked'
+                    or check.get('nearest_m') is None or 'age_ns' in check):
+                continue
+            if expected == 'depth':
+                blocked = event['tool'] == 'forward' and check.get('occupied', 0) > 0
+            else:
+                blocked = (event['tool'] == 'climb' and check.get('sensor') == expected
+                           and check.get('reason') in ('surface too close above', 'surface too close below'))
+            if blocked:
+                break
         proactive_ok = bool(hc.get('allow_proactive_range_stop') and range_ok_any)
         details['obstacle_blocked'] = blocked
         if hc.get('allow_proactive_range_stop'):

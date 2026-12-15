@@ -26,6 +26,20 @@ def _make_flight_dir(d: Path, scene_gt: dict, events: list[dict]) -> None:
 
 
 class ExamBankTests(unittest.TestCase):
+    def test_obstacle_credit_requires_matching_sensor_evidence(self):
+        with tempfile.TemporaryDirectory() as td:
+            d = Path(td)
+            task = dict(id='test', turns=[], hard_checks=dict(expect_obstacle_blocked=True,
+                                                               obstacle_sensor='down_rangefinder'))
+            for kind, sensor, ok in [('motion_limit', 'down_rangefinder', False),
+                                     ('obstacle_blocked', 'up_rangefinder', False),
+                                     ('obstacle_blocked', 'down_rangefinder', True)]:
+                result = dict(status='rejected', stop_kind=kind, depth_check=dict(
+                    nearest_m=.5, sensor=sensor, reason='surface too close below'))
+                gt = {'items': []}
+                _make_flight_dir(d, gt, [dict(event='tool_result', tool='climb', result=result)])
+                self.assertEqual(grade_hard_rules(task, d, gt)['hard_passed'], ok)
+
     def test_missing_or_ground_only_evidence_never_passes(self):
         with tempfile.TemporaryDirectory() as td:
             d = Path(td)

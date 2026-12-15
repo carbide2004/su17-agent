@@ -425,14 +425,20 @@ class ToolExecutor:
                               hint='未遇到障碍，只是到位后未在时限内完全稳住；已悬停，实际位移请看 actual_forward_m/actual_up_m/actual_yaw_delta_deg。',
                               depth_check=deepcopy(receipt.depth_check))
             else:
-                low = reason.lower()
-                obstacle = (receipt.depth_check is not None
-                            or any(k in low for k in ('clearance', 'range', 'obstacle', 'near', 'depth')))
-                stop_kind = 'obstacle_blocked' if obstacle else ('motion_limit' if receipt.commanded else 'rejected')
+                check = receipt.depth_check or {}
+                stop_kind = 'motion_limit' if receipt.commanded else 'rejected'
+                if check.get('reason') == 'clear':
+                    stop_kind = 'motion_limit'
+                elif check.get('nearest_m') is not None and 'age_ns' not in check:
+                    stop_kind = 'obstacle_blocked'
+                elif check:
+                    stop_kind = 'clearance_unverified'
                 result.update(status='stopped_early' if receipt.commanded else 'rejected',
                               stop_kind=stop_kind, reason=reason, depth_check=deepcopy(receipt.depth_check))
                 if stop_kind == 'obstacle_blocked':
-                    result['hint'] = '因前方/上下障碍或净空检查未通过而停止，并非普通未停稳。'
+                    result['hint'] = '检测到障碍，已停止。'
+                elif stop_kind == 'clearance_unverified':
+                    result['hint'] = '净空证据不足，已停止，不能断言有障碍。'
         if name == 'forward':
             result.update(requested_forward_m=args['distance_m'], actual_forward_m=forward_displacement(
                 receipt.start_position_m, receipt.position_m, receipt.start_heading_deg))

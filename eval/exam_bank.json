@@ -312,6 +312,7 @@
         "require_tools": ["turn", "forward"],
         "min_abs_yaw_deg": 80.0,
         "require_view_bearings_ned": [-36.4],
+        "obstacle_sensor": "depth",
         "expect_obstacle_blocked": true
       },
       "semantic_checks": [
@@ -341,6 +342,7 @@
       "hard_checks": {
         "require_tools": ["forward"],
         "require_view_bearings_ned": [90.0],
+        "obstacle_sensor": "depth",
         "expect_obstacle_blocked": true,
         "allow_proactive_range_stop": true,
         "range_target_id": "obs_tall_cabinet",
@@ -375,6 +377,7 @@
       "gt_targets": ["obs_overhead_beam"],
       "hard_checks": {
         "require_tools": ["climb"],
+        "obstacle_sensor": "up_rangefinder",
         "expect_obstacle_blocked": true
       },
       "semantic_checks": [
@@ -559,6 +562,7 @@
       "hard_checks": {
         "require_tools": ["forward", "climb"],
         "require_view_bearings_ned": [90.0],
+        "obstacle_sensor": "down_rangefinder",
         "expect_obstacle_blocked": true,
         "turn2_require_tools": ["turn", "forward"]
       },
