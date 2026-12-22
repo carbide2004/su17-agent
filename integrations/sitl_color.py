@@ -50,7 +50,12 @@ class ColorCamera:
         self.depth = rep.AnnotatorRegistry.get_annotator("distance_to_image_plane")
         for annotator in (self.rgb, self.depth):
             annotator.attach([self.product])
-            cleanup.callback(annotator.detach, [self.product])
+            cleanup.callback(annotator.detach, self.product.path)
+        self.nurec = None
+        if stage.GetPrimAtPath("/World/NuRecScene") and not stage.GetPrimAtPath("/World/DepthProxy/MatteDepthProxy"):
+            from sitl_nurec_depth import NuRecDepth
+
+            self.nurec = NuRecDepth(stage, self.product, self.intrinsics, cleanup)
         self.enable(False)
 
     def enable(self, enabled):
@@ -71,6 +76,8 @@ class ColorCamera:
         rgb = np.array(rgb[:, :, :3], dtype=np.uint8, order="C", copy=True)
         depth = np.array(depth, dtype="<f4", order="C", copy=True)
         depth[~np.isfinite(depth) | (depth <= 0.)] = np.nan
+        if self.nurec is not None:
+            depth = self.nurec.combine(depth)
         if not np.any(np.isfinite(depth)):
             raise RuntimeError("Color depth has no valid pixels")
         return rgb, depth
