@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import inspect
+import math
 import os
 from pathlib import Path
 import sys
@@ -39,6 +40,8 @@ def add_hooks(legacy, bridge, motion_class):
             raise RuntimeError(f"vio_sitl_static.py changed at SITL hook: {anchor!r}")
         source = source.replace(anchor, replacement, 1)
 
+    hook('args.instance, [-3, -5, .14], [0, 0, 0, 1], config=cfg)',
+         'args.instance, [*args.spawn_xy, .14], [0, 0, 0, 1], config=cfg)')
     hook('    demo = None\n',
          '    if args.scene_manifest is not None:\n'
          '        apply_scene_manifest(stage, args.scene_manifest, args.scene, output_dir=root, presets=args.scene_preset)\n'
@@ -211,6 +214,9 @@ def add_hooks(legacy, bridge, motion_class):
          '    mode = "agent"\n'
          '    if not ready_seen and abort_reason is None:\n'
          '        abort_reason = "PX4 did not establish airborne hold"\n')
+    hook('report = {"scene": "Warehouse with Forklifts",',
+         'report = {"scene": "Warehouse with Forklifts" if args.scene.name == "warehouse_with_forklifts.usd" else args.scene.stem, '
+         '"scene_usd": str(args.scene), "spawn_xy_m": args.spawn_xy,')
     hook('              "land_exit": land.result() if land and land.done() else None,\n',
          '              "land_exit": land.result() if land and land.done() else None,\n'
          '              "landing_reason": landing_reason, "landing_check": landing_check, "disarmed_at_end": not link.armed,\n')
@@ -243,11 +249,15 @@ def main():
         parser.add_argument(f"--{name}", type=Path, required=True)
     parser.add_argument("--gpu", type=int, required=True)
     parser.add_argument("--instance", type=int, required=True)
+    parser.add_argument("--spawn-xy", type=float, nargs=2, default=(-3., -5.), metavar=("X", "Y"),
+                        help="Iris launch centre in the USD stage, in metres")
     parser.add_argument("--enable-move-body", action="store_true", help="Enable forward and vertical movement in SITL only")
     parser.add_argument("--record-demo", action="store_true", help="Log simulated poses to OUTPUT/poses.csv for rendering after the flight")
     parser.add_argument("--scene-manifest", type=Path, help="Optional JSON manifest to enrich the warehouse scene and export ground truth")
     parser.add_argument("--scene-preset", action="append", default=[], help="Optional obstacle/scenario preset name from the scene manifest")
     args, kit = parser.parse_known_args()
+    if not all(map(math.isfinite, args.spawn_xy)):
+        parser.error("--spawn-xy requires finite coordinates")
     if not (45 <= args.seconds <= 900 and 10 <= args.instance <= 50 and 0 <= args.gpu < 8):
         parser.error("require --seconds 45–900, --instance 10–50 and --gpu 0–7")
     if args.wall_seconds is not None and args.wall_seconds <= 0:

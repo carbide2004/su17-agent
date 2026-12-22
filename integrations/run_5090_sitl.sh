@@ -2,14 +2,17 @@
 # Launch only on the selected GPU and in a fresh private run directory.
 set -e -o pipefail
 shared=0
+base_scene=""
 scene_args=()
 usage() {
-    printf 'Usage: %s [--allow-light-load] [--scene-manifest PATH] [--scene-preset NAME ...] PRIVATE_RUN GPU PX4_INSTANCE SIM_SECONDS [--move [--record]]\n' "$0" >&2
+    printf 'Usage: %s [--allow-light-load] [--scene ABSOLUTE_USD] [--spawn-xy X Y] [--scene-manifest PATH] [--scene-preset NAME ...] PRIVATE_RUN GPU PX4_INSTANCE SIM_SECONDS [--move [--record]]\n' "$0" >&2
     exit 2
 }
 while [[ ${1:-} == --* ]]; do
     case "$1" in
         --allow-light-load) shared=1; shift ;;
+        --scene) [[ $# -ge 2 && $2 == /* && -f $2 && -r $2 ]] || usage; base_scene=$2; shift 2 ;;
+        --spawn-xy) [[ $# -ge 3 ]] || usage; scene_args+=(--spawn-xy "$2" "$3"); shift 3 ;;
         --scene-manifest) [[ $# -ge 2 ]] || usage; scene_args+=(--scene-manifest "$2"); shift 2 ;;
         --scene-preset) [[ $# -ge 2 ]] || usage; scene_args+=(--scene-preset "$2"); shift 2 ;;
         *) usage ;;
@@ -70,6 +73,9 @@ for path in integrations tools d435i.usda integrations/isaac_px4_sitl.py; do
     [[ -O $path && ! -L $path && $(realpath -e "$path") == "$run/$path" ]]
 done
 scene="$root/cache/warehouse-forklifts-PO2X0K/Assets/Isaac/5.0/Isaac/Environments/Simple_Warehouse/warehouse_with_forklifts.usd"
+if [[ -n $base_scene ]]; then
+    scene="$base_scene"
+fi
 release="$root/basalt-0.1.7.3lvQBt/release"
 binary="$root/tmp/basalt-stream-build.rIXIc3/bridge-8hQXQT/basalt_stream"
 vulkan=/usr/share/vulkan/icd.d/nvidia_icd.json
