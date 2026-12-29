@@ -757,6 +757,8 @@ class LegacyTest(unittest.TestCase):
         tools = checkout / 'tools'
         if not (tools / 'vio_sitl_static.py').is_file():
             tools = checkout.parent / 'tools'
+        if not (tools / 'vio_sitl_static.py').is_file():
+            self.skipTest('vio_sitl_static.py is outside this standalone repo checkout')
         sys.path.insert(0, str(tools))
         self.addCleanup(sys.path.remove, str(tools))
         import vio_sitl_static as legacy
