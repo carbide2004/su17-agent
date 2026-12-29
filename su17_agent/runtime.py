@@ -92,7 +92,8 @@ class Agent:
 
     def __init__(self, model: Model, body: Body, limits: Limits | None = None, *,
                  motion_allowed: bool = False, audit: TextIO | None = None,
-                 on_report: Callable[[dict], None] | None = None):
+                 on_report: Callable[[dict], None] | None = None,
+                 memory_history: bool = True):
         self.model, self.body = model, body
         self.limits = limits or Limits()
         self.motion_allowed = motion_allowed is True
@@ -103,6 +104,7 @@ class Agent:
         self.messages: list[dict] = []
         self.frames: dict[str, Frame] = {}
         self.memory = SpatialMemory()
+        self.memory_history = memory_history
         self.frame_number = 0
         self.capture_state: BodyState | None = None
         self.last_action: tuple[str, ActionReceipt] | None = None
@@ -192,6 +194,8 @@ class Agent:
         now = asyncio.get_running_loop().time()
         turn = self._turn = _Turn(uuid4().hex, instruction, now + self.limits.task_seconds, input_source,
                                   on_report=on_report if on_report is not None else self._on_report)
+        if self.memory_history:
+            self.memory.begin_turn(turn.id, instruction, input_source)
         self.messages.append(dict(role='user', text=instruction, instruction=True))
         try:
             return await self._drive(turn)
@@ -305,9 +309,13 @@ class Agent:
         facing = self.memory.facing_summary(state.heading_deg)
         if facing:
             status['facing'] = facing
-        scan = self.memory.scan_summary(state.heading_deg, state.position_m)
+        scan = self.memory.scan_summary(state.heading_deg, state.position_m,
+                                        available_frame_ids=self.frames,
+                                        history_query=self.memory.history_query(turn.instruction) if self.memory_history else '')
         if scan:
             status['scan'] = scan
+        if self.memory_history and self.memory.task_summary() is not None:
+            status['memory_task'] = self.memory.task_summary()
         if unavailable:
             status['unavailable'] = unavailable
         if turn.cum_forward_m or turn.cum_up_m or turn.cum_yaw_deg:
@@ -396,6 +404,8 @@ class Agent:
             while turn.model_calls < self.limits.model_calls:
                 phase = 'body'
                 state = turn.state = await self._race(turn, self.body.state, self.limits.body_seconds)
+                if self.memory_history:
+                    self.memory.synchronize_pose_epoch(state.pose_epoch)
                 self.memory.anchor(state.heading_deg, state.position_m)
                 if turn.start_position_m is None and state.position_m is not None:
                     turn.start_position_m = state.position_m
@@ -438,13 +448,16 @@ class Agent:
                 self._check_live(turn)
                 self._log(turn, 'model_reply', call_id=call_id, reply=answer)
                 if answer.get('seen') and message.get('image'):
-                    self.memory.record_seen(answer['seen'], message['frame_id'])
+                    self.memory.record_seen(answer['seen'], message['frame_id'], call_id=call_id)
                 entry = dict(role='assistant', text=answer['text'])
                 if call is None and answer.get('stop_reason'):
                     entry['stop_reason'] = answer['stop_reason']
                 self.messages.append(entry)
                 if call is None:
-                    return self._done(turn, 'spoken', answer['text'])
+                    result = self._done(turn, 'spoken', answer['text'])
+                    if self.memory_history and result['status'] == 'spoken' and answer.get('stop_reason') == 'need_user_choice':
+                        self.memory.record_question(turn.id, turn.instruction, answer['text'])
+                    return result
                 self.messages[-1]['call'] = dict(call, id=call_id)
                 phase = 'body'
                 motion_pending = name == 'hover'
@@ -485,7 +498,8 @@ class Agent:
                 heading_bucket = None
                 if name in ('look', *MOTIONS) and frame_id:
                     cap_hdg = result.get('heading_deg', state.heading_deg)
-                    self.memory.record_capture(frame_id, cap_hdg, result.get('position_m', state.position_m))
+                    self.memory.record_capture(frame_id, cap_hdg, result.get('position_m', state.position_m),
+                                               call_id=call_id)
                     image_kind = 'keyframe'
                     if cap_hdg is not None:
                         heading_bucket = compass_label(cap_hdg)
